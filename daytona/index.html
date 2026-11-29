@@ -105,8 +105,57 @@
         </div>
     </div>
 
-    <script src="daytona.js"></script>
-    <script src="pip.js"></script>
+    <script>
+        // Run the newest published version. A browser may keep these files for 10 minutes, so ask the
+        // server when each one last changed and load that version. If the check fails or is slow,
+        // the files load the ordinary way.
+        (function () {
+            var scripts = ['daytona.js', 'pip.js']; // loaded in this order
+            var started = false;
+            function changedAt(url) {
+                return fetch(url, { method: 'HEAD', cache: 'no-store' })
+                    .then(function (r) { return r.ok ? Date.parse(r.headers.get('last-modified')) || 0 : 0; })
+                    .catch(function () { return 0; });
+            }
+            function versioned(url, stamp) { return stamp ? url + '?v=' + stamp : url; }
+            function start(stamps) {
+                if (started) return;
+                started = true;
+                scripts.forEach(function (url, i) {
+                    var s = document.createElement('script');
+                    s.src = versioned(url, stamps[i]);
+                    s.async = false;
+                    document.body.appendChild(s);
+                });
+            }
+            // True once per newer version, when the page itself is an older saved copy.
+            function pageIsOld(stamp) {
+                if (!(stamp - Date.parse(document.lastModified) > 1000)) return false;
+                try {
+                    if (sessionStorage.getItem('dtPageVersion') === String(stamp)) return false;
+                    sessionStorage.setItem('dtPageVersion', String(stamp));
+                } catch (e) { return false; }
+                return true;
+            }
+            function newestStyles(stamp) {
+                var old = document.querySelector('link[href="daytona.css"]');
+                if (!old || !stamp) return;
+                var fresh = old.cloneNode();
+                fresh.href = versioned('daytona.css', stamp);
+                fresh.onload = function () { old.remove(); };
+                old.parentNode.insertBefore(fresh, old.nextSibling);
+            }
+            setTimeout(function () { start([]); }, 3000);
+            try {
+                Promise.all([location.pathname, 'daytona.css'].concat(scripts).map(changedAt)).then(function (stamps) {
+                    if (started) return;
+                    if (pageIsOld(stamps[0])) { location.reload(); return; }
+                    newestStyles(stamps[1]);
+                    start(stamps.slice(2));
+                });
+            } catch (e) { start([]); }
+        })();
+    </script>
 </body>
 
 </html>
