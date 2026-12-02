@@ -810,8 +810,7 @@
         ghost.innerHTML = showing() ? esc(v) + '<span class="rest">' + esc(suggestion.slice(v.length)) + '</span>' : '';
         ghost.scrollTop = textarea.scrollTop;
         hint.textContent = '';
-        if (showing()) hint.innerHTML = 'Suggested caption in grey. Press <kbd>Tab</kbd> to accept it, or type your own.';
-        else if (suggestion && v !== suggestion) {
+        if (!showing() && suggestion && v !== suggestion) {
           hint.append('Want the suggestion back? ');
           const a = el('a', '', 'Use suggested caption');
           a.onclick = () => { textarea.value = suggestion; update(); textarea.focus(); };
@@ -887,13 +886,13 @@
       let when;
       if (now) {
         const where = platforms.map((x) => x === 'facebook' ? 'Facebook' : 'Instagram').join(' and ');
-        if (!confirm(`Post this to ${where} right now${noCaption}?`)) return;
+        if (!confirm(`Post this to ${where} right now${noCaption}?`)) { if (noCaption) focusCaption(); return; }
         when = new Date().toISOString();
       } else {
         if (!$('ap-time').value) throw new Error('Pick a date and time');
         const t = new Date($('ap-time').value);
         if (t <= new Date()) throw new Error('That time has passed. Pick a later time, or choose Post right now.');
-        if (!caption && !confirm(`Schedule this for ${fmtWhen(t.toISOString())}${noCaption}?`)) return;
+        if (!caption && !confirm(`Schedule this for ${fmtWhen(t.toISOString())}${noCaption}?`)) { focusCaption(); return; }
         when = t.toISOString();
       }
       const image_url = drawnLive(p) ? await uploadImage(p.id, p) : p.image_url;
@@ -905,6 +904,12 @@
       $('dlg-approve').close();
       toast(data.status === 'publishing' ? 'Sent for posting' : 'Scheduled for ' + fmtWhen(data.scheduled_at));
     });
+
+    // after "Cancel" on the no-caption question: put the cursor in the caption box
+    function focusCaption() {
+      const box = $('ap-caption');
+      setTimeout(() => { box.focus(); box.setSelectionRange(box.value.length, box.value.length); box.scrollIntoView({ block: 'center' }); }, 0);
+    }
 
     async function unschedule(p) {
       const { data, error } = await supabase.from('planetcom_posts').update({ status: 'pending', scheduled_at: null }).eq('id', p.id).select().single();
