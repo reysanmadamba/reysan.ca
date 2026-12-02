@@ -14,8 +14,14 @@ const cta = {
   both: 'One call for both: Planetcom.ca or 780-467-5253'
 };
 
+const CTAS = {
+  creative: ['We fix that.', 'We can change that.', "Let's fix that.", 'Time for lift-off.', "Let's talk."],
+  it: ['We fix that.', "Let's fix that.", 'Book an IT Assessment.', 'Get it secured.', 'Call us today.'],
+  both: ['We fix that.', 'We can change that.', "Let's talk.", 'One call does it.']
+};
+let n = 0;
 const post = (department, label, headline, subline, body) => ({
-  department, label, headline, subline,
+  department, label, headline, subline, cta: CTAS[department][n++ % CTAS[department].length],
   caption: `${body}\n\n${cta[department]}\n\n${tags[department]}`
 });
 

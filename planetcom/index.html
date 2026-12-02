@@ -87,6 +87,7 @@
     #review-bar input[type=date] { width: auto; padding: 5px 9px; color-scheme: dark; }
     #review-bar button.on { border-color: var(--orange); color: var(--orange); }
     #day-info { font-size: 13px; }
+    .pager { display: flex; gap: 10px; align-items: center; justify-content: center; margin: 14px 0; font-size: 14px; color: var(--muted); }
     .batch-head { display: flex; align-items: center; gap: 12px; margin: 22px 0 12px; color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: .03em; }
     .batch-head::before, .batch-head::after { content: ''; flex: 1; border-top: 1px dashed var(--line); }
     .batch-head.new { color: var(--orange); }
@@ -269,6 +270,7 @@
         <label class="field">Label<input id="rv-label" maxlength="40"></label>
         <label class="field">Headline<textarea id="rv-headline" rows="2" maxlength="80"></textarea></label>
         <label class="field">Sub-line<textarea id="rv-subline" rows="2" maxlength="140"></textarea></label>
+        <label class="field">Call to action (big line near the bottom)<input id="rv-cta" maxlength="40" placeholder="We fix that."></label>
         <label class="field">Caption
           <div class="ghostwrap"><div class="ghost" aria-hidden="true"></div><textarea id="rv-caption" maxlength="2200"></textarea></div>
           <div class="ghost-hint" id="rv-caption-hint"></div>
@@ -368,7 +370,7 @@
       headlineWidth: 800, headlineLines: 4, headlineLeading: 0.805,
       sublineX: 113.81 * PT, sublineY: fromTop(543.23), sublineSize: 30.11 * PT, sublineLeading: 1.152,
       sublineWidth: 640, sublineGapAfterHeadline: 147, sublineMaxBottom: 1060,
-      ctaX: 114.26 * PT, ctaY: fromTop(222.04), ctaSize: 43.35 * PT,
+      ctaX: 114.26 * PT, ctaY: fromTop(222.04), ctaSize: 43.35 * PT, ctaWidth: 760,
       urlX: 113.81 * PT, urlY: fromTop(192.97), urlSize: 20.99 * PT,
       cta: 'We fix that.', url: 'Planetcomcreative.ca'
     };
@@ -460,7 +462,11 @@
         subLines.forEach((l, i) => ctx.fillText(l, L.sublineX, startY + i * subSize * L.sublineLeading));
       }
 
-      ctx.fillStyle = t.cta; ctx.font = `700 ${L.ctaSize}px "Fira Sans"`; ctx.fillText(L.cta, L.ctaX, L.ctaY);
+      const cta = prettyQuotes(post.cta) || L.cta;
+      let ctaSize = L.ctaSize;
+      ctx.font = `700 ${ctaSize}px "Fira Sans"`;
+      while (ctaSize > 34 && ctx.measureText(cta).width > L.ctaWidth) { ctaSize -= 2; ctx.font = `700 ${ctaSize}px "Fira Sans"`; }
+      ctx.fillStyle = t.cta; ctx.fillText(cta, L.ctaX, L.ctaY);
       ctx.fillStyle = t.url; ctx.font = `200 ${L.urlSize}px "Fira Sans"`; ctx.fillText(t.site || L.url, L.urlX, L.urlY);
     }
 
@@ -489,7 +495,7 @@
     const friendly = (msg) => /webhook url is not set/i.test(msg || '')
       ? 'Posting isn\'t connected yet (Make isn\'t set up). Nothing was posted; schedule it for later or try again once Make is connected.'
       : msg;
-    const withDefaults = (p) => ({ ...p, department: p.department || 'creative', suggested_caption: p.suggested_caption || '' });
+    const withDefaults = (p) => ({ ...p, department: p.department || 'creative', suggested_caption: p.suggested_caption || '', cta: p.cta || '' });
 
     async function load() {
       const { data, error } = await supabase.from('planetcom_posts').select('*').order('created_at', { ascending: true });
@@ -569,6 +575,18 @@
       $('day-info').textContent = `${label}: ${shown} post${shown === 1 ? '' : 's'} to review` + (reviewDay && total > shown ? ` (${total} on all dates)` : '');
     }
 
+    const REVIEW_PAGE = 20, POSTED_PAGE = 12;
+    let reviewPage = 1, postedPage = 1;
+    function pager(total, page, size, go) {
+      const pages = Math.max(1, Math.ceil(total / size));
+      const box = el('div', 'pager');
+      if (pages === 1) return box;
+      const prev = el('button', 'small', '◀ Prev'); prev.disabled = page <= 1; prev.onclick = () => go(page - 1);
+      const next = el('button', 'small', 'Next ▶'); next.disabled = page >= pages; next.onclick = () => go(page + 1);
+      box.append(prev, el('span', '', `Page ${page} of ${pages}`), next);
+      return box;
+    }
+
     function renderReview() {
       const grid = $('review-grid'); grid.textContent = '';
       const all = posts.filter((p) => inTab(p, 'review'));
@@ -579,7 +597,7 @@
         grid.append(el('div', 'empty', all.length ? 'Nothing generated on this day. Try another day or All dates.' : 'Nothing waiting for review. Suggest posts or try an idea above.'));
         return;
       }
-      // split into batches (list is newest first)
+      // split the whole day into batches (list is newest first), then show one page
       const batches = [];
       for (const p of list) {
         const t = new Date(p.created_at).getTime();
@@ -587,23 +605,32 @@
         if (cur && cur.oldest - t <= BATCH_GAP_MS) { cur.posts.push(p); cur.oldest = t; }
         else batches.push({ newest: t, oldest: t, posts: [p] });
       }
+      const pages = Math.max(1, Math.ceil(list.length / REVIEW_PAGE));
+      reviewPage = Math.min(Math.max(1, reviewPage), pages);
+      const onPage = new Set(list.slice((reviewPage - 1) * REVIEW_PAGE, reviewPage * REVIEW_PAGE));
+      const go = (n) => { reviewPage = n; renderReview(); $('review-bar').scrollIntoView({ block: 'start' }); };
+      grid.append(pager(list.length, reviewPage, REVIEW_PAGE, go));
       const newestOverall = Math.max(...all.map((p) => new Date(p.created_at).getTime()));
       batches.forEach((b, i) => {
+        const here = b.posts.filter((p) => onPage.has(p));
+        if (!here.length) return;
         const isNew = i === 0 && b.newest === newestOverall && (lastGeneratedAt && b.newest >= lastGeneratedAt - 1000 || b.newest > Date.now() - 6 * 3600000);
         const when = new Date(b.newest).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
         const n = `${b.posts.length} post${b.posts.length === 1 ? '' : 's'}`;
-        grid.append(el('div', 'batch-head' + (isNew ? ' new' : ''), (isNew ? 'Newly generated · ' : 'Generated ') + when + ' · ' + n));
+        const cont = here[0] !== b.posts[0] ? ' (continued)' : '';
+        grid.append(el('div', 'batch-head' + (isNew ? ' new' : ''), (isNew ? 'Newly generated · ' : 'Generated ') + when + ' · ' + n + cont));
         const g = el('div', 'grid');
-        b.posts.slice().sort((x, y) => new Date(x.created_at) - new Date(y.created_at)).forEach((p) => g.append(reviewCard(p)));
+        here.slice().reverse().forEach((p) => g.append(reviewCard(p)));
         grid.append(g);
       });
+      grid.append(pager(list.length, reviewPage, REVIEW_PAGE, go));
     }
 
-    $('day-pick').addEventListener('change', () => { reviewDay = $('day-pick').value || null; renderReview(); });
-    $('day-prev').onclick = () => { reviewDay = shiftDay(reviewDay || todayKey(), -1); renderReview(); };
-    $('day-next').onclick = () => { if (reviewDay) { reviewDay = shiftDay(reviewDay, 1); renderReview(); } };
-    $('day-today').onclick = () => { reviewDay = todayKey(); renderReview(); };
-    $('day-all').onclick = () => { reviewDay = null; renderReview(); };
+    $('day-pick').addEventListener('change', () => { reviewDay = $('day-pick').value || null; reviewPage = 1; renderReview(); });
+    $('day-prev').onclick = () => { reviewDay = shiftDay(reviewDay || todayKey(), -1); reviewPage = 1; renderReview(); };
+    $('day-next').onclick = () => { if (reviewDay) { reviewDay = shiftDay(reviewDay, 1); reviewPage = 1; renderReview(); } };
+    $('day-today').onclick = () => { reviewDay = todayKey(); reviewPage = 1; renderReview(); };
+    $('day-all').onclick = () => { reviewDay = null; reviewPage = 1; renderReview(); };
     reviewDay = todayKey();
 
     // ---- Scheduled
@@ -709,13 +736,20 @@
 
     async function renderPosted(force) {
       const grid = $('posted-grid'); grid.textContent = '';
+      $('view-posted').querySelectorAll(':scope > .pager').forEach((e) => e.remove());
       const list = posts.filter((p) => inTab(p, 'posted')).sort((a, b) => new Date(b.posted_at) - new Date(a.posted_at));
       const banner = $('posted-banner');
       if (!list.length) { grid.append(el('div', 'empty', 'Nothing posted yet.')); banner.classList.add('hidden'); return; }
       const token = await getMetaToken();
       banner.classList.toggle('hidden', !!token);
       banner.textContent = 'Add a Meta Page access token in Settings to see likes, comments and reach here.';
-      for (const p of list) {
+      const pages = Math.max(1, Math.ceil(list.length / POSTED_PAGE));
+      postedPage = Math.min(Math.max(1, postedPage), pages);
+      const go = (n) => { postedPage = n; renderPosted(); window.scrollTo({ top: 0 }); };
+      const bottom = pager(list.length, postedPage, POSTED_PAGE, go);
+      grid.before(pager(list.length, postedPage, POSTED_PAGE, go));
+      grid.after(bottom);
+      for (const p of list.slice((postedPage - 1) * POSTED_PAGE, postedPage * POSTED_PAGE)) {
         const card = el('div', 'card');
         const body = el('div', 'body');
         const meta = el('div'); meta.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap';
@@ -859,17 +893,17 @@
     let revising = null, rvDept = 'creative';
     const rvForm = () => ({
       department: rvDept, label: $('rv-label').value.trim(), headline: $('rv-headline').value.trim(),
-      subline: $('rv-subline').value.trim(), caption: $('rv-caption').value.trim()
+      subline: $('rv-subline').value.trim(), cta: $('rv-cta').value.trim(), caption: $('rv-caption').value.trim()
     });
     let rvTimer;
     const rvPreview = () => { clearTimeout(rvTimer); rvTimer = setTimeout(() => renderPost($('rv-canvas'), rvForm()), 100); };
-    for (const id of ['rv-label', 'rv-headline', 'rv-subline']) $(id).addEventListener('input', rvPreview);
+    for (const id of ['rv-label', 'rv-headline', 'rv-subline', 'rv-cta']) $(id).addEventListener('input', rvPreview);
     const setPills = (box, value) => box.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.d === value));
     $('rv-dept').querySelectorAll('button').forEach((b) => b.onclick = () => { rvDept = b.dataset.d; setPills($('rv-dept'), rvDept); rvPreview(); });
 
     function openRevise(p) {
       revising = p; rvDept = p.department || 'creative'; setPills($('rv-dept'), rvDept);
-      $('rv-label').value = p.label || ''; $('rv-headline').value = p.headline || ''; $('rv-subline').value = p.subline || '';
+      $('rv-label').value = p.label || ''; $('rv-headline').value = p.headline || ''; $('rv-subline').value = p.subline || ''; $('rv-cta').value = p.cta || 'We fix that.';
       rvCaption.set(p.caption, p.suggested_caption);
       revising._suggestion = p.suggested_caption;
       $('rv-note').value = p.revision_note || '';
@@ -881,7 +915,7 @@
       const f = rvForm();
       if (!f.headline) throw new Error('Headline is empty');
       const { data, error } = await supabase.from('planetcom_posts')
-        .update({ ...f, suggested_caption: revising._suggestion || '', image_url: null, revision_note: $('rv-note').value.trim() || null })
+        .update(ctaSafe({ ...f, suggested_caption: revising._suggestion || '', image_url: null, revision_note: $('rv-note').value.trim() || null }))
         .eq('id', revising.id).select().single();
       if (error) throw error;
       replace(data); $('dlg-revise').close(); toast('Saved');
@@ -891,7 +925,7 @@
       const f = rvForm();
       const [post] = await writePosts({ department: f.department, count: 1, revise: { ...f, caption: f.caption || revising._suggestion, note: $('rv-note').value.trim() } });
       if (!post) throw new Error('No rewrite came back, try again');
-      $('rv-label').value = post.label; $('rv-headline').value = post.headline; $('rv-subline').value = post.subline;
+      $('rv-label').value = post.label; $('rv-headline').value = post.headline; $('rv-subline').value = post.subline; $('rv-cta').value = post.cta || 'We fix that.';
       revising._suggestion = post.caption;
       rvCaption.set('', post.caption);
       rvPreview();
@@ -983,6 +1017,7 @@
       }
       tab = 'review';
       reviewDay = todayKey();
+      reviewPage = 1;
       lastGeneratedAt = Date.now();
       const added = await addPosts(written, (i) => { status.textContent = `Adding ${i} of ${written.length}…`; });
       status.textContent = '';
@@ -1013,14 +1048,24 @@
         progress?.(done + 1);
         const row = {
           status: 'pending', department: ['creative', 'it', 'both'].includes(it.department) ? it.department : 'creative',
-          label: String(it.label || ''), headline: String(it.headline || ''), subline: String(it.subline || ''),
+          label: String(it.label || ''), headline: String(it.headline || ''), subline: String(it.subline || ''), cta: String(it.cta || ''),
           caption: '', suggested_caption: String(it.caption || ''), platforms: ['facebook', 'instagram']
         };
-        const { data, error } = await supabase.from('planetcom_posts').insert(row).select().single();
+        const { data, error } = await supabase.from('planetcom_posts').insert(ctaSafe(row)).select().single();
         if (error) throw error;
         posts.push(withDefaults(data)); done++;
       }
       return done;
+    }
+
+    // Until planetcom-posts-v3.sql is run there's no cta column; then the call
+    // to action is shown but not saved.
+    let ctaColumn = true;
+    const ctaSafe = (row) => { if (ctaColumn) return row; const { cta, ...rest } = row; return rest; };
+    async function checkCtaColumn() {
+      const { error } = await supabase.from('planetcom_posts').select('cta').limit(1);
+      ctaColumn = !error;
+      if (!ctaColumn) toast('Run planetcom-posts-v3.sql in Supabase so each post can keep its own call to action.', true);
     }
 
     async function uploadImage(id, post) {
@@ -1113,6 +1158,7 @@
         return;
       }
       $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+      await checkCtaColumn();
       await load();
     }
     $('login-form').onsubmit = async (e) => {
