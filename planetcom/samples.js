@@ -8,9 +8,15 @@ const tags = {
   both: '#smallbusiness #webdesign #ITsupport'
 };
 
+const cta = {
+  creative: "Let's talk: Planetcomcreative.ca or 780-467-5253",
+  it: 'Talk to our team: Planetcom.ca or 780-467-5253',
+  both: 'One call for both: Planetcom.ca or 780-467-5253'
+};
+
 const post = (department, label, headline, subline, body) => ({
   department, label, headline, subline,
-  caption: `${body}\n\nBook a free check at Planetcomcreative.ca\n\n${tags[department]}`
+  caption: `${body}\n\n${cta[department]}\n\n${tags[department]}`
 });
 
 export const SAMPLE_POSTS = [

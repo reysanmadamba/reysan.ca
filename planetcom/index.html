@@ -50,20 +50,24 @@
     #tabs .count { margin-left: 6px; font-size: 12px; background: var(--line); color: var(--text); border-radius: 100px; padding: 1px 7px; }
     main { padding: 20px 24px 80px; max-width: 1400px; margin: 0 auto; }
 
-    /* generate panel */
-    #gen { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 20px; display: grid; grid-template-columns: 1fr auto; gap: 14px 20px; align-items: end; }
-    #gen h2 { margin: 0 0 2px; font-size: 16px; grid-column: 1 / -1; }
-    #gen .opts { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; grid-column: 1 / -1; font-size: 14px; }
-    #gen .opts label { display: inline-flex; gap: 6px; align-items: center; }
-    #gen .opts input[type=radio] { width: auto; }
-    #gen .opts input[type=number] { width: 70px; }
-    #gen-status { font-size: 13px; color: var(--muted); grid-column: 1 / -1; min-height: 18px; }
+    /* generate panels */
+    .gen-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 8px; }
+    @media (max-width: 900px) { .gen-wrap { grid-template-columns: 1fr; } }
+    .gen-box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+    .gen-box h2 { margin: 0; font-size: 16px; }
+    .gen-sub { margin: -8px 0 0; font-size: 13px; }
+    .gen-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+    .gen-row label { display: inline-flex; gap: 6px; align-items: center; }
+    .gen-row input[type=radio] { width: auto; }
+    .gen-row select { width: auto; }
+    #gen-status { font-size: 13px; color: var(--muted); min-height: 22px; margin-bottom: 8px; }
     .pills { display: inline-flex; border: 1px solid var(--line); border-radius: 100px; overflow: hidden; }
     .pills button { border: none; border-radius: 0; background: none; padding: 6px 14px; font-size: 14px; color: var(--muted); }
     .pills button.on { color: #1c1c1e; font-weight: 600; }
     .pills button.on[data-d=creative] { background: var(--orange); }
     .pills button.on[data-d=it] { background: var(--blue); }
     .pills button.on[data-d=both] { background: #fff; }
+    .pills button.on[data-d=random], .pills button.on[data-d=auto] { background: var(--green); color: #fff; }
     .dept { font-size: 11px; font-weight: 600; border-radius: 100px; padding: 2px 8px; }
     .dept-creative { background: #3d2a14; color: var(--orange); }
     .dept-it { background: #12313c; color: var(--blue); }
@@ -164,27 +168,37 @@
     </header>
     <main>
       <div id="view-review">
-        <div id="gen">
-          <h2>Generate posts</h2>
-          <div class="opts">
-            <span>Which department is this for?</span>
-            <div class="pills" id="gen-dept">
-              <button data-d="creative" class="on">Creative</button>
-              <button data-d="it">IT Managed</button>
-              <button data-d="both">Both</button>
+        <div class="gen-wrap">
+          <div class="gen-box">
+            <h2>Suggest posts for me</h2>
+            <p class="muted gen-sub">No idea right now? Get posts based on Planetcom's real services and work.</p>
+            <div class="gen-row"><span>Department</span>
+              <div class="pills" id="sug-dept">
+                <button data-d="creative" class="on">Creative</button><button data-d="it">IT Managed</button><button data-d="both">Both</button><button data-d="random">Random</button>
+              </div>
             </div>
+            <div class="gen-row"><span>How many</span>
+              <select id="sug-count"><option>5</option><option selected>10</option><option>15</option><option>20</option><option>30</option><option>40</option></select>
+            </div>
+            <div class="gen-row">
+              <label><input type="radio" name="sug-mode" value="add" checked> Add to the list</label>
+              <label><input type="radio" name="sug-mode" value="replace"> Replace the posts waiting for review</label>
+            </div>
+            <button id="sug-go" class="primary">Suggest posts</button>
           </div>
-          <label class="field" style="margin:0">Ideas or direction (optional)
-            <textarea id="gen-idea" rows="2" placeholder="e.g. focus on restaurants this month, mention our spring website refresh, keep it light"></textarea>
-          </label>
-          <button id="gen-go" class="primary" style="height:44px">Generate</button>
-          <div class="opts">
-            <label>How many <input id="gen-count" type="number" min="1" max="40" value="20"></label>
-            <label><input type="radio" name="gen-mode" value="replace" checked> Replace the posts still waiting for review</label>
-            <label><input type="radio" name="gen-mode" value="add"> Add to the list</label>
+          <div class="gen-box">
+            <h2>Have an idea?</h2>
+            <p class="muted gen-sub">A trend, meme, punchline, holiday or industry. You'll get 5 posts that tie it back to Planetcom.</p>
+            <textarea id="idea-text" rows="3" placeholder="e.g. there's a viral video of a monkey dancing today, give me posts about that"></textarea>
+            <div class="gen-row"><span>Department</span>
+              <div class="pills" id="idea-dept">
+                <button data-d="auto" class="on">Best fit</button><button data-d="creative">Creative</button><button data-d="it">IT Managed</button><button data-d="both">Both</button>
+              </div>
+            </div>
+            <button id="idea-go" class="primary">Generate 5 from my idea</button>
           </div>
-          <div id="gen-status"></div>
         </div>
+        <div id="gen-status"></div>
         <div id="review-grid" class="grid"></div>
       </div>
       <div id="view-scheduled" class="hidden"><div id="sched-list"></div></div>
@@ -344,8 +358,8 @@
     const ORANGE = '#f79320', BLUE = '#15bef0', WHITE = '#ffffff', INK = '#252525';
     const TEMPLATES = {
       creative: { src: 'template.png', label: ORANGE, headline: ORANGE, sub: WHITE, cta: ORANGE, url: WHITE, check: null },
-      it: { src: 'template-it.png', label: BLUE, headline: WHITE, sub: WHITE, cta: BLUE, url: WHITE, check: BLUE },
-      both: { src: 'template-both.png', label: INK, headline: INK, sub: INK, cta: ORANGE, url: INK, check: INK, fallback: 'white' }
+      it: { src: 'template-it.png', label: BLUE, headline: WHITE, sub: WHITE, cta: BLUE, url: WHITE, check: BLUE, site: 'Planetcom.ca' },
+      both: { src: 'template-both.png', label: INK, headline: INK, sub: INK, cta: ORANGE, url: INK, check: INK, fallback: 'white', site: 'Planetcom.ca' }
     };
     const DEPT_NAME = { creative: 'Creative', it: 'IT Managed', both: 'Both' };
 
@@ -430,7 +444,7 @@
       }
 
       ctx.fillStyle = t.cta; ctx.font = `700 ${L.ctaSize}px "Fira Sans"`; ctx.fillText(L.cta, L.ctaX, L.ctaY);
-      ctx.fillStyle = t.url; ctx.font = `200 ${L.urlSize}px "Fira Sans"`; ctx.fillText(L.url, L.urlX, L.urlY);
+      ctx.fillStyle = t.url; ctx.font = `200 ${L.urlSize}px "Fira Sans"`; ctx.fillText(t.site || L.url, L.urlX, L.urlY);
     }
 
     // ---------------------------------------------------------------------
@@ -507,7 +521,7 @@
     function renderReview() {
       const grid = $('review-grid'); grid.textContent = '';
       const list = posts.filter((p) => inTab(p, 'review'));
-      if (!list.length) { grid.append(el('div', 'empty', 'Nothing waiting for review. Generate a batch above.')); return; }
+      if (!list.length) { grid.append(el('div', 'empty', 'Nothing waiting for review. Suggest posts or try an idea above.')); return; }
       for (const p of list) {
         const card = el('div', 'card');
         const body = el('div', 'body');
@@ -819,12 +833,14 @@
     // ---------------------------------------------------------------------
     // Generate: ask the writer for posts, or use samples until it's set up
     // ---------------------------------------------------------------------
-    let genDept = 'creative';
-    $('gen-dept').querySelectorAll('button').forEach((b) => b.onclick = () => { genDept = b.dataset.d; setPills($('gen-dept'), genDept); });
+    let sugDept = 'creative', ideaDept = 'auto';
+    $('sug-dept').querySelectorAll('button').forEach((b) => b.onclick = () => { sugDept = b.dataset.d; setPills($('sug-dept'), sugDept); });
+    $('idea-dept').querySelectorAll('button').forEach((b) => b.onclick = () => { ideaDept = b.dataset.d; setPills($('idea-dept'), ideaDept); });
 
     const FOCUS = {
       creative: ['getting enquiries and sales', 'trust, proof and reviews', 'phones and speed', 'being found on Google', 'design, brand and first impressions', 'keeping the site up to date'],
       it: ['passwords and sign-in security', 'backups and recovery', 'support and downtime', 'email and Microsoft 365 accounts', 'networks, Wi-Fi and devices', 'old hardware and planning'],
+      random: ['websites and online presence', 'security and backups', 'the website and IT together', 'branding, labels and design', 'support, phones and the office', 'cloud, email and Microsoft 365'],
       both: ['domains, hosting and email', 'security across the website and office', 'one partner instead of many vendors', 'growth the setup can\'t keep up with', 'from website form to inbox', 'keeping everything current']
     };
 
@@ -838,7 +854,7 @@
         }).catch(() => null);
         if (r) {
           const j = await r.json().catch(() => ({}));
-          if (r.ok && Array.isArray(j.posts)) return j.posts.map((p) => ({ ...p, department: req.department }));
+          if (r.ok && Array.isArray(j.posts)) return j.posts;
           if (j.reason !== 'not_configured' && r.status !== 404 && r.status !== 405) {
             const err = new Error(j.error || 'The writer failed, try again');
             err.offTopic = j.reason === 'off_topic';
@@ -852,35 +868,41 @@
 
     function samplePosts(req) {
       const used = new Set(posts.map((p) => (p.headline || '').toLowerCase()).concat((req.avoid || []).map((h) => h.toLowerCase())));
-      let pool = SAMPLE_POSTS.filter((s) => s.department === req.department && !used.has(s.headline.toLowerCase()));
-      if (!pool.length) pool = SAMPLE_POSTS.filter((s) => s.department === req.department);
+      const fits = (s) => ['random', 'auto'].includes(req.department) || s.department === req.department;
+      let pool = SAMPLE_POSTS.filter((s) => fits(s) && !used.has(s.headline.toLowerCase()));
+      if (!pool.length) pool = SAMPLE_POSTS.filter(fits);
       pool = pool.slice().sort(() => Math.random() - 0.5);
       return pool.slice(0, req.count || 1).map((s) => ({ ...s, sample: true }));
     }
 
-    $('gen-go').onclick = () => busy($('gen-go'), async () => {
+    // Shared by both panels: writes posts in requests of up to 10, then adds them.
+    async function generate({ department, count, idea, replace }) {
       const status = $('gen-status');
-      const count = Math.min(40, Math.max(1, Number($('gen-count').value) || 20));
-      const mode = document.querySelector('input[name=gen-mode]:checked').value;
-      const idea = $('gen-idea').value.trim();
-      const replacing = mode === 'replace' ? posts.filter((p) => inTab(p, 'review')) : [];
+      const replacing = replace ? posts.filter((p) => inTab(p, 'review')) : [];
       if (replacing.length && !confirm(`Replace the ${replacing.length} post${replacing.length === 1 ? '' : 's'} waiting for review with a new batch?`)) return;
+      const needsWriter = 'The idea box needs the AI writer, which isn\'t connected yet.';
+      if (idea && writerOffline) throw new Error(needsWriter);
 
-      status.textContent = 'Writing posts…';
+      status.textContent = idea ? 'Writing 5 posts from your idea…' : 'Writing posts…';
       const avoid = posts.filter((p) => !replacing.includes(p)).map((p) => p.headline).filter(Boolean);
+      const focusList = FOCUS[department] || FOCUS.random;
+      const start = Math.floor(Math.random() * focusList.length);
       const chunks = [];
       for (let n = count, i = 0; n > 0; n -= PER_REQUEST, i++) {
-        chunks.push({ department: genDept, count: Math.min(PER_REQUEST, n), idea, avoid, focus: FOCUS[genDept][i % FOCUS[genDept].length] });
+        chunks.push({ department, count: Math.min(PER_REQUEST, n), idea: idea || undefined, avoid, focus: idea ? undefined : focusList[(start + i) % focusList.length] });
       }
       // samples come from one shared pool, so ask for them in one go
       const results = writerOffline
-        ? [{ status: 'fulfilled', value: samplePosts({ department: genDept, count, avoid }) }]
+        ? [{ status: 'fulfilled', value: samplePosts({ department, count, avoid }) }]
         : await Promise.allSettled(chunks.map(writePosts));
-      // the writer only does Planetcom posts; if it refused the direction, add nothing
+      // the writer only does Planetcom posts; if it refused, add nothing
       const refused = results.find((r) => r.status === 'rejected' && r.reason?.offTopic);
       if (refused) throw refused.reason;
       let written = results.filter((r) => r.status === 'fulfilled').flatMap((r) => r.value);
-      if (written.some((p) => p.sample) && written.length < count) written = samplePosts({ department: genDept, count, avoid });
+      if (written.some((p) => p.sample)) {
+        if (idea) throw new Error(needsWriter);
+        if (written.length < count) written = samplePosts({ department, count, avoid });
+      }
       const failed = results.find((r) => r.status === 'rejected');
       if (!written.length) throw new Error(failed?.reason?.message || 'Nothing came back, try again');
       const seen = new Set();
@@ -899,6 +921,18 @@
       toast(`${added} new post${added === 1 ? '' : 's'} to review`
         + (sample ? ' (built-in samples: the AI writer isn\'t connected yet)' : '')
         + (failed ? '. Some failed to write.' : ''));
+    }
+
+    $('sug-go').onclick = () => busy($('sug-go'), () => generate({
+      department: sugDept,
+      count: Number($('sug-count').value) || 10,
+      replace: document.querySelector('input[name=sug-mode]:checked').value === 'replace'
+    }));
+    $('idea-go').onclick = () => busy($('idea-go'), async () => {
+      const idea = $('idea-text').value.trim();
+      if (!idea) throw new Error('Type your idea first');
+      await generate({ department: ideaDept, count: 5, idea });
+      $('idea-text').value = '';
     });
 
     // Inserts posts as text only; their images are drawn live until approved.
@@ -1019,7 +1053,7 @@
     };
     supabase.auth.onAuthStateChange((_e, s) => { if (s) session = s; });
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && session && !document.querySelector('dialog[open]') && !$('gen-go').disabled) load();
+      if (!document.hidden && session && !document.querySelector('dialog[open]') && !$('sug-go').disabled && !$('idea-go').disabled) load();
     });
 
     // for checking the page from the browser console
