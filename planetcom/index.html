@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Planetcom — Post Queue</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Sans+Condensed:wght@400;600;700;800&family=Fira+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #1c1c1e;
+      --panel: #26262a;
+      --line: #3a3a40;
+      --text: #f2f2f2;
+      --muted: #a0a0a8;
+      --orange: #f7941d;
+      --green: #3fb27f;
+      --red: #e5534b;
+      --blue: #4c9bf0;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 'Fira Sans', system-ui, sans-serif; }
+    button, input, textarea, select { font: inherit; }
+    button { cursor: pointer; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 8px; padding: 8px 14px; }
+    button:hover:not(:disabled) { border-color: var(--muted); }
+    button:disabled { opacity: .5; cursor: default; }
+    button.primary { background: var(--orange); border-color: var(--orange); color: #1c1c1e; font-weight: 600; }
+    button.good { background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; }
+    button.bad { color: var(--red); border-color: #5a2f2d; }
+    input, textarea, select { width: 100%; background: #19191b; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; }
+    textarea { resize: vertical; }
+    label.field { display: block; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
+    label.field > input, label.field > textarea { margin-top: 4px; color: var(--text); font-size: 15px; }
+    .hidden { display: none !important; }
+
+    #login { max-width: 360px; margin: 12vh auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 28px; }
+    #login h1 { margin: 0 0 4px; font: 700 26px 'Fira Sans Condensed'; color: var(--orange); }
+    #login p { margin: 0 0 20px; color: var(--muted); }
+    .msg { color: var(--red); font-size: 14px; min-height: 20px; margin-top: 8px; }
+
+    header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px 24px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 5; }
+    header h1 { margin: 0 auto 0 0; font: 700 22px 'Fira Sans Condensed'; }
+    header h1 span { color: var(--orange); }
+    #who { color: var(--muted); font-size: 13px; }
+
+    #tabs { display: flex; gap: 6px; padding: 14px 24px 0; flex-wrap: wrap; }
+    #tabs button { border-radius: 100px; padding: 6px 14px; font-size: 14px; }
+    #tabs button.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+    #tabs .count { opacity: .65; margin-left: 4px; }
+
+    #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; padding: 18px 24px 60px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; }
+    .card:hover { border-color: var(--muted); }
+    .card .thumb { aspect-ratio: 4 / 5; background: #111; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
+    .card .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .card .body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
+    .card .head { font: 700 16px/1.2 'Fira Sans Condensed'; text-transform: uppercase; }
+    .card .cap { color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; }
+    .chip { border-radius: 100px; padding: 2px 9px; border: 1px solid var(--line); color: var(--muted); }
+    .st { font-weight: 600; border: none; }
+    .st-pending { background: #3d3420; color: #f5c56b; }
+    .st-approved { background: #1f3a2d; color: #6fd3a2; }
+    .st-scheduled { background: #1e2f45; color: #8bbcf5; }
+    .st-publishing { background: #2e2545; color: #b9a2f5; }
+    .st-posted { background: #2a2a2e; color: #cfcfd4; }
+    .st-denied, .st-failed { background: #3e2120; color: #f19a94; }
+    .empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 60px 0; }
+
+    dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(1040px, 96vw); max-height: 94vh; }
+    dialog::backdrop { background: rgba(0,0,0,.6); }
+    .dlg-head { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+    .dlg-head h2 { margin: 0 auto 0 0; font: 700 19px 'Fira Sans Condensed'; }
+    .dlg-body { display: grid; grid-template-columns: minmax(0, 420px) 1fr; gap: 22px; padding: 20px; overflow: auto; max-height: calc(94vh - 130px); }
+    @media (max-width: 760px) { .dlg-body { grid-template-columns: 1fr; } }
+    #preview { width: 100%; border-radius: 8px; display: block; background: #111; }
+    .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .checks label { display: inline-flex; align-items: center; gap: 6px; margin-right: 16px; color: var(--text); }
+    .checks input { width: auto; }
+    .dlg-foot { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 14px 20px; border-top: 1px solid var(--line); }
+    .dlg-foot .spacer { flex: 1; }
+    .note { background: #19191b; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+    .note.err { border-color: #5a2f2d; color: #f19a94; }
+    .counter { float: right; }
+    #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 18px; border-radius: 100px; font-size: 14px; z-index: 50; }
+    #toast.err { background: var(--red); color: #fff; }
+  </style>
+</head>
+<body>
+  <section id="login" class="hidden">
+    <h1>Planetcom</h1>
+    <p>Post queue. Sign in to review.</p>
+    <form id="login-form">
+      <label class="field">Email<input id="login-email" type="email" autocomplete="username" required></label>
+      <label class="field">Password<input id="login-pass" type="password" autocomplete="current-password" required></label>
+      <button class="primary" style="width:100%">Sign in</button>
+      <div class="msg" id="login-msg"></div>
+    </form>
+  </section>
+
+  <section id="app" class="hidden">
+    <header>
+      <h1><span>Planetcom</span> post queue</h1>
+      <span id="who"></span>
+      <button id="btn-import">Import batch</button>
+      <button id="btn-new" class="primary">New post</button>
+      <button id="btn-signout">Sign out</button>
+    </header>
+    <nav id="tabs"></nav>
+    <main id="grid"></main>
+  </section>
+
+  <dialog id="editor">
+    <div class="dlg-head">
+      <h2 id="ed-title">Post</h2>
+      <span id="ed-status" class="chip st"></span>
+      <button id="ed-close" aria-label="Close">✕</button>
+    </div>
+    <div class="dlg-body">
+      <div>
+        <canvas id="preview" width="1080" height="1350"></canvas>
+        <div class="hint">The image updates as you type. It's saved when you save or approve.</div>
+      </div>
+      <div>
+        <div id="ed-note" class="note hidden"></div>
+        <label class="field">Label (small line above the headline)<input id="f-label" maxlength="40"></label>
+        <label class="field">Headline<textarea id="f-headline" rows="2" maxlength="80"></textarea></label>
+        <label class="field">Sub-line<textarea id="f-subline" rows="2" maxlength="140"></textarea></label>
+        <label class="field">Caption <span class="counter" id="cap-count"></span><textarea id="f-caption" rows="7" maxlength="2200"></textarea></label>
+        <div class="field checks" style="margin-bottom:12px">
+          <div style="color:var(--muted);font-size:13px;margin-bottom:4px">Post to</div>
+          <label><input type="checkbox" id="f-fb"> Facebook</label>
+          <label><input type="checkbox" id="f-ig"> Instagram</label>
+        </div>
+        <label class="field">Date and time (your local time)<input id="f-when" type="datetime-local"></label>
+      </div>
+    </div>
+    <div class="dlg-foot" id="ed-actions"></div>
+  </dialog>
+
+  <dialog id="importer">
+    <div class="dlg-head">
+      <h2>Import batch</h2>
+      <button id="imp-close" aria-label="Close">✕</button>
+    </div>
+    <div style="padding:20px">
+      <p style="margin-top:0;color:var(--muted)">Paste the batch Claude gave you. Each post is added as Pending, with its image rendered on the template.</p>
+      <textarea id="imp-text" rows="14" placeholder='[{"label":"Website check","headline":"It isn&#39;t bringing in leads.","subline":"...","caption":"...","scheduled_at":"2026-12-08T10:00"}]'></textarea>
+      <div class="msg" id="imp-msg"></div>
+    </div>
+    <div class="dlg-foot"><span class="spacer"></span><button id="imp-go" class="primary">Import</button></div>
+  </dialog>
+
+  <div id="toast" class="hidden"></div>
+
+  <script type="module">
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+    const supabase = createClient(
+      'https://kuxukkknasjlfpahcled.supabase.co',
+      'sb_publishable_-fVzlBpMI2AoynUYjOyvwA_0FkivXts'
+    );
+    const BUCKET = 'planetcom';
+    const STUCK_MINUTES = 30;
+
+    // ---------------------------------------------------------------------
+    // Template renderer. Draws the post image at 1080x1350 (4:5, the tallest
+    // shape Instagram accepts in the feed). If planetcom/template.png exists
+    // (the blank template, 1080x1350), it's used as the background;
+    // otherwise a stand-in drawing of the template is used.
+    // ---------------------------------------------------------------------
+    const W = 1080, H = 1350;
+    const LAYOUT = {
+      x: 140,
+      labelY: 255, labelSize: 40,
+      headlineTop: 300, headlineMax: 132, headlineMin: 72, headlineWidth: 800, headlineLines: 4, headlineLeading: 0.9,
+      sublineGap: 70, sublineSize: 44, sublineWidth: 700, sublineLeading: 1.25,
+      ctaY: 1110, ctaSize: 60, urlSize: 32,
+      cta: 'We fix that.', url: 'Planetcomcreative.ca'
+    };
+    const ORANGE = '#f7941d';
+
+    let templateImg = null;
+    const templateReady = new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => { templateImg = img; resolve(); };
+      img.onerror = () => resolve();
+      img.src = 'template.png';
+    });
+    const fontsReady = Promise.all([
+      document.fonts.load(`800 100px "Fira Sans Condensed"`),
+      document.fonts.load(`400 40px "Fira Sans Condensed"`),
+      document.fonts.load(`300 40px "Fira Sans"`),
+      document.fonts.load(`700 40px "Fira Sans"`),
+      document.fonts.load(`400 40px "Fira Sans"`)
+    ]).catch(() => {});
+
+    function drawStandInTemplate(ctx) {
+      ctx.fillStyle = '#2b2b2d';
+      ctx.fillRect(0, 0, W, H);
+      // moon
+      ctx.save();
+      ctx.beginPath(); ctx.arc(840, 230, 330, 0, Math.PI * 2); ctx.fillStyle = '#3d3329'; ctx.fill();
+      ctx.clip();
+      ctx.fillStyle = '#2f2a26';
+      for (const [cx, cy, r] of [[700, 120, 60], [880, 330, 85], [650, 420, 45], [960, 140, 40], [780, 520, 55], [1010, 420, 35]]) {
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+      // stars
+      const star = (x, y, r, c) => {
+        ctx.fillStyle = c; ctx.beginPath();
+        ctx.moveTo(x, y - r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.quadraticCurveTo(x, y, x, y + r);
+        ctx.quadraticCurveTo(x, y, x - r, y); ctx.quadraticCurveTo(x, y, x, y - r); ctx.fill();
+      };
+      star(760, 680, 26, '#8a5a2a'); star(950, 840, 28, '#9a9aa0'); star(620, 1040, 26, '#8a5a2a');
+      // ground
+      ctx.fillStyle = '#8d8d92';
+      ctx.beginPath(); ctx.moveTo(0, 1250); ctx.lineTo(W, 1250); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
+      ctx.fillStyle = '#5c5c62';
+      ctx.beginPath(); ctx.moveTo(0, 1250);
+      for (const [x, y] of [[60, 1205], [120, 1250], [520, 1250], [580, 1195], [650, 1250], [740, 1250], [790, 1210], [850, 1250], [W, 1250]]) ctx.lineTo(x, y);
+      ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
+      // border
+      ctx.lineWidth = 28; ctx.strokeStyle = ORANGE; ctx.strokeRect(14, 14, W - 28, H - 28);
+    }
+
+    function wrap(ctx, text, maxWidth) {
+      const words = text.split(/\s+/).filter(Boolean);
+      const lines = [];
+      let line = '';
+      for (const w of words) {
+        const test = line ? line + ' ' + w : w;
+        if (line && ctx.measureText(test).width > maxWidth) { lines.push(line); line = w; }
+        else line = test;
+      }
+      if (line) lines.push(line);
+      return lines;
+    }
+
+    const prettyQuotes = (s) => (s || '').replace(/'/g, '’').trim();
+
+    async function renderPost(canvas, post) {
+      await Promise.all([fontsReady, templateReady]);
+      const ctx = canvas.getContext('2d');
+      canvas.width = W; canvas.height = H;
+      if (templateImg) ctx.drawImage(templateImg, 0, 0, W, H);
+      else drawStandInTemplate(ctx);
+
+      const L = LAYOUT;
+      ctx.textBaseline = 'alphabetic';
+
+      // label with check mark
+      const label = prettyQuotes(post.label).toUpperCase();
+      if (label) {
+        ctx.strokeStyle = ORANGE; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        const cy = L.labelY - L.labelSize * 0.35;
+        ctx.beginPath(); ctx.moveTo(L.x, cy - 6); ctx.lineTo(L.x + 13, cy + 8); ctx.lineTo(L.x + 38, cy - 18); ctx.stroke();
+        ctx.fillStyle = ORANGE; ctx.font = `400 ${L.labelSize}px "Fira Sans Condensed"`;
+        ctx.fillText(label, L.x + 52, L.labelY);
+      }
+
+      // headline: largest size that fits in the allowed lines
+      const headline = prettyQuotes(post.headline).toUpperCase();
+      let size = L.headlineMax, lines = [];
+      for (; size >= L.headlineMin; size -= 4) {
+        ctx.font = `800 ${size}px "Fira Sans Condensed"`;
+        lines = wrap(ctx, headline, L.headlineWidth);
+        if (lines.length <= L.headlineLines && lines.every((l) => ctx.measureText(l).width <= L.headlineWidth)) break;
+      }
+      ctx.fillStyle = ORANGE;
+      let y = L.headlineTop + size * 0.82;
+      for (const l of lines) { ctx.fillText(l, L.x - 4, y); y += size * L.headlineLeading; }
+
+      // sub-line
+      const sub = prettyQuotes(post.subline);
+      if (sub) {
+        ctx.font = `300 ${L.sublineSize}px "Fira Sans"`;
+        ctx.fillStyle = '#f2f2f2';
+        y += L.sublineGap - size * L.headlineLeading + size * 0.2;
+        for (const para of sub.split(/\n/)) {
+          for (const l of wrap(ctx, para, L.sublineWidth)) { y += L.sublineSize * L.sublineLeading; ctx.fillText(l, L.x, y); }
+        }
+      }
+
+      // fixed call to action (part of the template once template.png exists)
+      if (!templateImg) {
+        ctx.fillStyle = ORANGE; ctx.font = `700 ${L.ctaSize}px "Fira Sans"`;
+        ctx.fillText(L.cta, L.x, L.ctaY);
+        ctx.fillStyle = '#f2f2f2'; ctx.font = `400 ${L.urlSize}px "Fira Sans"`;
+        ctx.fillText(L.url, L.x, L.ctaY + 52);
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // Data
+    // ---------------------------------------------------------------------
+    const STATUSES = ['pending', 'approved', 'scheduled', 'publishing', 'posted', 'denied', 'failed'];
+    const TAB_LIST = [
+      ['pending', 'To review'], ['approved', 'Approved'], ['scheduled', 'Scheduled'],
+      ['publishing', 'Publishing'], ['posted', 'Posted'], ['denied', 'Denied'], ['failed', 'Failed'], ['all', 'All']
+    ];
+    const STATUS_LABEL = {
+      pending: 'To review', approved: 'Approved', scheduled: 'Scheduled', publishing: 'Publishing',
+      posted: 'Posted', denied: 'Denied', failed: 'Failed'
+    };
+
+    let posts = [];
+    let tab = 'pending';
+    let current = null; // post open in the editor (null id = new)
+
+    const $ = (id) => document.getElementById(id);
+
+    function toast(text, isErr) {
+      const t = $('toast');
+      t.textContent = text; t.className = isErr ? 'err' : '';
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => t.classList.add('hidden'), isErr ? 6000 : 2500);
+    }
+
+    const fmtWhen = (iso) => iso ? new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+    const toLocalInput = (iso) => {
+      if (!iso) return '';
+      const d = new Date(iso);
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    };
+    const fromLocalInput = (v) => v ? new Date(v).toISOString() : null;
+    const isStuck = (p) => p.status === 'publishing' && p.dispatched_at && (Date.now() - new Date(p.dispatched_at)) > STUCK_MINUTES * 60000;
+
+    async function load() {
+      const { data, error } = await supabase.from('planetcom_posts').select('*')
+        .order('scheduled_at', { ascending: true, nullsFirst: false })
+        .order('created_at', { ascending: true });
+      if (error) { toast('Could not load posts: ' + error.message, true); return; }
+      posts = data;
+      renderTabs(); renderGrid();
+    }
+
+    function renderTabs() {
+      const nav = $('tabs'); nav.textContent = '';
+      for (const [key, name] of TAB_LIST) {
+        const n = key === 'all' ? posts.length : posts.filter((p) => p.status === key).length;
+        if (n === 0 && !['pending', 'approved', 'scheduled', 'posted', 'all'].includes(key) && tab !== key) continue;
+        const b = document.createElement('button');
+        b.className = key === tab ? 'active' : '';
+        b.textContent = name;
+        const c = document.createElement('span'); c.className = 'count'; c.textContent = n; b.append(c);
+        b.onclick = () => { tab = key; renderTabs(); renderGrid(); };
+        nav.append(b);
+      }
+    }
+
+    function statusChip(status) {
+      const s = document.createElement('span');
+      s.className = 'chip st st-' + status; s.textContent = STATUS_LABEL[status] || status;
+      return s;
+    }
+
+    function renderGrid() {
+      const grid = $('grid'); grid.textContent = '';
+      const list = tab === 'all' ? posts : posts.filter((p) => p.status === tab);
+      if (!list.length) {
+        const e = document.createElement('div'); e.className = 'empty';
+        e.textContent = tab === 'pending' ? 'Nothing waiting for review.' : 'No posts here.';
+        grid.append(e); return;
+      }
+      for (const p of list) {
+        const card = document.createElement('div'); card.className = 'card';
+        const thumb = document.createElement('div'); thumb.className = 'thumb';
+        if (p.image_url) { const img = document.createElement('img'); img.loading = 'lazy'; img.src = p.image_url; img.alt = ''; thumb.append(img); }
+        else thumb.textContent = 'No image yet';
+        const body = document.createElement('div'); body.className = 'body';
+        const meta = document.createElement('div'); meta.className = 'meta';
+        meta.append(statusChip(isStuck(p) ? 'failed' : p.status));
+        for (const pl of p.platforms || []) { const c = document.createElement('span'); c.className = 'chip'; c.textContent = pl === 'facebook' ? 'FB' : 'IG'; meta.append(c); }
+        const when = p.status === 'posted' ? p.posted_at : p.scheduled_at;
+        if (when) { const w = document.createElement('span'); w.style.color = 'var(--muted)'; w.textContent = fmtWhen(when); meta.append(w); }
+        const head = document.createElement('div'); head.className = 'head'; head.textContent = p.headline || '(no headline)';
+        const cap = document.createElement('div'); cap.className = 'cap'; cap.textContent = p.caption;
+        body.append(meta, head, cap);
+        card.append(thumb, body);
+        card.onclick = () => openEditor(p);
+        grid.append(card);
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // Editor
+    // ---------------------------------------------------------------------
+    const fields = ['label', 'headline', 'subline', 'caption'];
+
+    function readForm() {
+      const platforms = [];
+      if ($('f-fb').checked) platforms.push('facebook');
+      if ($('f-ig').checked) platforms.push('instagram');
+      return {
+        label: $('f-label').value.trim(),
+        headline: $('f-headline').value.trim(),
+        subline: $('f-subline').value.trim(),
+        caption: $('f-caption').value.trim(),
+        platforms,
+        scheduled_at: fromLocalInput($('f-when').value)
+      };
+    }
+
+    let previewTimer;
+    function schedulePreview() {
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(() => renderPost($('preview'), readForm()), 120);
+      $('cap-count').textContent = `${$('f-caption').value.length} / 2200`;
+    }
+    for (const id of ['f-label', 'f-headline', 'f-subline', 'f-caption']) $(id).addEventListener('input', schedulePreview);
+
+    function openEditor(p) {
+      current = p || { id: null, status: 'pending', label: '', headline: '', subline: '', caption: '', platforms: ['facebook', 'instagram'], scheduled_at: null };
+      for (const f of fields) $('f-' + f).value = current[f] || '';
+      $('f-fb').checked = current.platforms?.includes('facebook');
+      $('f-ig').checked = current.platforms?.includes('instagram');
+      $('f-when').value = toLocalInput(current.scheduled_at);
+      $('ed-title').textContent = current.id ? 'Post' : 'New post';
+      const st = $('ed-status'); st.className = 'chip st st-' + current.status; st.textContent = STATUS_LABEL[current.status];
+
+      const locked = ['publishing', 'posted'].includes(current.status);
+      for (const id of ['f-label', 'f-headline', 'f-subline', 'f-caption', 'f-fb', 'f-ig', 'f-when']) $(id).disabled = locked;
+
+      const note = $('ed-note'); note.className = 'note hidden';
+      const showNote = (text, err) => { note.textContent = text; note.className = 'note' + (err ? ' err' : ''); };
+      if (current.status === 'denied' && current.deny_reason) showNote('Denied: ' + current.deny_reason);
+      if (current.status === 'failed') showNote('Posting failed: ' + (current.error || 'no details') + '. Fix it and approve again.', true);
+      if (current.status === 'scheduled') showNote('Scheduled for ' + fmtWhen(current.scheduled_at) + '. It will be sent to Facebook/Instagram within 5 minutes of that time.');
+      if (current.status === 'publishing') showNote(isStuck(current)
+        ? `Sent to Make ${fmtWhen(current.dispatched_at)} but no confirmation came back. Check the Make scenario's history, then retry if it didn't post.`
+        : 'Sent to Make ' + fmtWhen(current.dispatched_at) + '. Waiting for confirmation.', isStuck(current));
+      if (current.status === 'posted') showNote('Posted ' + fmtWhen(current.posted_at) +
+        (current.facebook_post_id ? ` · Facebook ID ${current.facebook_post_id}` : '') +
+        (current.instagram_post_id ? ` · Instagram ID ${current.instagram_post_id}` : ''));
+
+      renderActions();
+      schedulePreview();
+      $('editor').showModal();
+    }
+
+    function button(text, cls, fn) {
+      const b = document.createElement('button');
+      b.textContent = text; if (cls) b.className = cls;
+      b.onclick = async () => {
+        const all = $('ed-actions').querySelectorAll('button');
+        all.forEach((x) => x.disabled = true);
+        try { await fn(); } catch (e) { toast(e.message || String(e), true); } finally { all.forEach((x) => x.disabled = false); }
+      };
+      return b;
+    }
+
+    function renderActions() {
+      const a = $('ed-actions'); a.textContent = '';
+      const s = current.status;
+      const left = [], right = [];
+      if (current.id && !['publishing', 'posted'].includes(s)) left.push(button('Delete', 'bad', doDelete));
+      if (s === 'publishing' && isStuck(current)) right.push(button('Retry', 'primary', () => setStatus('approved', {}, 'Moved back to Approved')));
+      if (['pending', 'denied', 'failed'].includes(s)) {
+        if (s !== 'denied') right.push(button('Deny', 'bad', doDeny));
+        right.push(button('Save', '', () => save(s === 'failed' ? 'pending' : s)));
+        right.push(button('Approve', 'good', () => save('approved')));
+      }
+      if (s === 'approved') {
+        right.push(button('Back to review', '', () => save('pending')));
+        right.push(button('Save', '', () => save('approved')));
+        right.push(button('Publish now', '', doPublishNow));
+        right.push(button('Schedule', 'primary', doSchedule));
+      }
+      if (s === 'scheduled') {
+        right.push(button('Unschedule', '', () => save('approved')));
+        right.push(button('Save changes', 'primary', () => save('scheduled')));
+      }
+      a.append(...left);
+      const sp = document.createElement('span'); sp.className = 'spacer'; a.append(sp);
+      a.append(...right);
+    }
+
+    async function uploadImage(id, post) {
+      const canvas = document.createElement('canvas');
+      await renderPost(canvas, post);
+      const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+      const path = `posts/${id}/${Date.now()}.png`;
+      const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'image/png', upsert: true });
+      if (error) throw new Error('Image upload failed: ' + error.message);
+      return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+    }
+
+    // Saves the form, re-renders the image, and sets the given status.
+    async function save(status, extra = {}) {
+      const form = readForm();
+      if (!form.headline) throw new Error('Headline is empty');
+      if (!form.platforms.length) throw new Error('Pick Facebook, Instagram or both');
+      let id = current.id;
+      if (!id) {
+        const { data, error } = await supabase.from('planetcom_posts').insert({ ...form, status: 'pending' }).select().single();
+        if (error) throw error;
+        id = data.id;
+      }
+      const image_url = await uploadImage(id, form);
+      const { data, error } = await supabase.from('planetcom_posts')
+        .update({ ...form, image_url, status, deny_reason: status === 'denied' ? extra.deny_reason : null, ...extra })
+        .eq('id', id).select().single();
+      if (error) throw error;
+      finish(data, {
+        pending: 'Saved', approved: 'Approved', denied: 'Denied',
+        scheduled: 'Scheduled for ' + fmtWhen(data.scheduled_at), publishing: 'Sent for posting'
+      }[data.status] || 'Saved');
+    }
+
+    async function setStatus(status, extra, msg) {
+      const { data, error } = await supabase.from('planetcom_posts').update({ status, ...extra }).eq('id', current.id).select().single();
+      if (error) throw error;
+      finish(data, msg);
+    }
+
+    function finish(row, msg) {
+      const i = posts.findIndex((p) => p.id === row.id);
+      if (i >= 0) posts[i] = row; else posts.push(row);
+      $('editor').close();
+      toast(msg);
+      renderTabs(); renderGrid();
+    }
+
+    async function doDeny() {
+      const reason = prompt('Why deny this one? (optional — helps the next batch)');
+      if (reason === null) return;
+      await save('denied', { deny_reason: reason.trim() || null });
+    }
+
+    async function doSchedule() {
+      const when = fromLocalInput($('f-when').value);
+      if (!when) throw new Error('Pick a date and time first');
+      if (new Date(when) <= new Date()) throw new Error('That time has passed. Use Publish now instead.');
+      await save('scheduled');
+    }
+
+    async function doPublishNow() {
+      const form = readForm();
+      const where = form.platforms.map((p) => p === 'facebook' ? 'Facebook' : 'Instagram').join(' and ');
+      if (!confirm(`Post this to ${where} now?`)) return;
+      $('f-when').value = toLocalInput(new Date().toISOString());
+      await save('scheduled', { scheduled_at: new Date().toISOString() });
+    }
+
+    async function doDelete() {
+      if (!confirm('Delete this post? This cannot be undone.')) return;
+      const { error } = await supabase.from('planetcom_posts').delete().eq('id', current.id);
+      if (error) throw error;
+      posts = posts.filter((p) => p.id !== current.id);
+      $('editor').close(); toast('Deleted'); renderTabs(); renderGrid();
+    }
+
+    $('ed-close').onclick = () => $('editor').close();
+    $('btn-new').onclick = () => openEditor(null);
+
+    // ---------------------------------------------------------------------
+    // Import batch
+    // ---------------------------------------------------------------------
+    $('btn-import').onclick = () => { $('imp-msg').textContent = ''; $('importer').showModal(); };
+    $('imp-close').onclick = () => $('importer').close();
+    $('imp-go').onclick = async () => {
+      const msg = $('imp-msg'); msg.textContent = '';
+      let items;
+      try {
+        const raw = $('imp-text').value.trim().replace(/^```(json)?|```$/g, '');
+        items = JSON.parse(raw);
+        if (!Array.isArray(items)) items = [items];
+      } catch { msg.textContent = 'That isn\'t valid batch text. Paste exactly what Claude gave you.'; return; }
+      const btn = $('imp-go'); btn.disabled = true;
+      let done = 0;
+      try {
+        for (const it of items) {
+          btn.textContent = `Importing ${done + 1} of ${items.length}…`;
+          const row = {
+            status: 'pending',
+            label: String(it.label || ''), headline: String(it.headline || ''),
+            subline: String(it.subline || ''), caption: String(it.caption || ''),
+            platforms: Array.isArray(it.platforms) && it.platforms.length ? it.platforms.filter((p) => ['facebook', 'instagram'].includes(p)) : ['facebook', 'instagram'],
+            scheduled_at: it.scheduled_at ? new Date(it.scheduled_at).toISOString() : null
+          };
+          const { data, error } = await supabase.from('planetcom_posts').insert(row).select().single();
+          if (error) throw error;
+          const image_url = await uploadImage(data.id, row);
+          const { data: upd, error: e2 } = await supabase.from('planetcom_posts').update({ image_url }).eq('id', data.id).select().single();
+          if (e2) throw e2;
+          posts.push(upd); done++;
+        }
+        $('importer').close(); $('imp-text').value = '';
+        toast(`Imported ${done} posts`);
+        tab = 'pending'; renderTabs(); renderGrid();
+      } catch (e) {
+        msg.textContent = `Stopped after ${done} of ${items.length}: ${e.message}`;
+        renderTabs(); renderGrid();
+      } finally { btn.disabled = false; btn.textContent = 'Import'; }
+    };
+
+    // ---------------------------------------------------------------------
+    // Auth
+    // ---------------------------------------------------------------------
+    async function enter(session) {
+      if (!session) { $('app').classList.add('hidden'); $('login').classList.remove('hidden'); return; }
+      const { data: ok, error } = await supabase.rpc('planetcom_is_admin');
+      if (error || !ok) {
+        $('login-msg').textContent = error ? 'Could not check access: ' + error.message : 'This account doesn\'t have access to the Planetcom queue.';
+        $('app').classList.add('hidden'); $('login').classList.remove('hidden');
+        return;
+      }
+      $('who').textContent = session.user.email;
+      $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+      await load();
+    }
+
+    $('login-form').onsubmit = async (e) => {
+      e.preventDefault();
+      $('login-msg').textContent = '';
+      const { data, error } = await supabase.auth.signInWithPassword({ email: $('login-email').value, password: $('login-pass').value });
+      if (error) { $('login-msg').textContent = error.message; return; }
+      enter(data.session);
+    };
+    $('btn-signout').onclick = async () => { await supabase.auth.signOut(); location.reload(); };
+
+    // Refresh the list when coming back to the tab (statuses change in the background).
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('app').classList.contains('hidden') && !$('editor').open) load(); });
+
+    window.__planetcom = { renderPost }; // for testing the template in the console
+    const { data: { session } } = await supabase.auth.getSession();
+    enter(session);
+  </script>
+</body>
+</html>
