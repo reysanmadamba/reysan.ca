@@ -1110,7 +1110,7 @@
       await renderPost(canvas, post);
       const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
       const path = `posts/${id}/${Date.now()}.png`;
-      const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'image/png', upsert: true });
+      const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'image/png', upsert: false });
       if (error) throw new Error('Image upload failed: ' + error.message);
       return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
     }
