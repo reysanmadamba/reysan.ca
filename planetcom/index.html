@@ -83,6 +83,15 @@
     .card .cap { color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
     .card .actions { display: flex; gap: 6px; margin-top: auto; padding-top: 6px; }
     .card .actions button { flex: 1; padding: 7px 6px; font-size: 14px; }
+    #review-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 14px; }
+    #review-bar input[type=date] { width: auto; padding: 5px 9px; color-scheme: dark; }
+    #review-bar button.on { border-color: var(--orange); color: var(--orange); }
+    #day-info { font-size: 13px; }
+    .batch-head { display: flex; align-items: center; gap: 12px; margin: 22px 0 12px; color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: .03em; }
+    .batch-head::before, .batch-head::after { content: ''; flex: 1; border-top: 1px dashed var(--line); }
+    .batch-head.new { color: var(--orange); }
+    .batch-head.new::before, .batch-head.new::after { border-top-color: var(--orange); }
+    .batch-head:first-child { margin-top: 4px; }
     .note-chip { font-size: 12px; color: #f5c56b; background: #3d3420; border-radius: 6px; padding: 4px 8px; }
     .empty { text-align: center; color: var(--muted); padding: 60px 0; grid-column: 1 / -1; }
 
@@ -199,7 +208,15 @@
           </div>
         </div>
         <div id="gen-status"></div>
-        <div id="review-grid" class="grid"></div>
+        <div id="review-bar">
+          <button id="day-prev" class="small" title="Previous day">◀</button>
+          <input id="day-pick" type="date">
+          <button id="day-next" class="small" title="Next day">▶</button>
+          <button id="day-today" class="small">Today</button>
+          <button id="day-all" class="small">All dates</button>
+          <span id="day-info" class="muted"></span>
+        </div>
+        <div id="review-grid"></div>
       </div>
       <div id="view-scheduled" class="hidden"><div id="sched-list"></div></div>
       <div id="view-posted" class="hidden">
@@ -518,25 +535,76 @@
     const deptChip = (d) => el('span', 'dept dept-' + (d || 'creative'), DEPT_NAME[d] || 'Creative');
 
     // ---- To review
+    // To review is grouped by generation: posts created within a short gap of
+    // each other came from the same Generate click. Newest group first.
+    const BATCH_GAP_MS = 20000;
+    let reviewDay = null; // 'YYYY-MM-DD' (local) or null for all dates
+    let lastGeneratedAt = 0; // newest batch made from this page; marked "Newly generated"
+    const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const todayKey = () => dayKey(new Date());
+    const shiftDay = (key, n) => { const d = new Date(key + 'T12:00:00'); d.setDate(d.getDate() + n); return dayKey(d); };
+
+    function reviewCard(p) {
+      const card = el('div', 'card');
+      const body = el('div', 'body');
+      const meta = el('div'); meta.style.cssText = 'display:flex;gap:6px;align-items:center'; meta.append(deptChip(p.department));
+      body.append(meta, el('div', 'head', p.headline || '(no headline)'), el('div', 'cap', p.caption || p.suggested_caption));
+      if (p.revision_note) body.append(el('div', 'note-chip', 'Note: ' + p.revision_note));
+      const acts = el('div', 'actions');
+      const a = el('button', 'good', 'Approve'); a.onclick = () => openApprove(p);
+      const r = el('button', '', 'Revise'); r.onclick = () => openRevise(p);
+      const d = el('button', 'bad', 'Delete'); d.onclick = () => deletePost(p);
+      acts.append(a, r, d); body.append(acts);
+      card.append(thumb(p), body);
+      return card;
+    }
+
+    function renderReviewBar(total, shown) {
+      $('day-pick').value = reviewDay || '';
+      $('day-today').classList.toggle('on', reviewDay === todayKey());
+      $('day-all').classList.toggle('on', !reviewDay);
+      $('day-next').disabled = !reviewDay || reviewDay >= todayKey();
+      $('day-prev').disabled = false;
+      const label = !reviewDay ? 'All dates' : reviewDay === todayKey() ? 'Today' : new Date(reviewDay + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+      $('day-info').textContent = `${label}: ${shown} post${shown === 1 ? '' : 's'} to review` + (reviewDay && total > shown ? ` (${total} on all dates)` : '');
+    }
+
     function renderReview() {
       const grid = $('review-grid'); grid.textContent = '';
-      const list = posts.filter((p) => inTab(p, 'review'));
-      if (!list.length) { grid.append(el('div', 'empty', 'Nothing waiting for review. Suggest posts or try an idea above.')); return; }
-      for (const p of list) {
-        const card = el('div', 'card');
-        const body = el('div', 'body');
-        const meta = el('div'); meta.style.cssText = 'display:flex;gap:6px;align-items:center'; meta.append(deptChip(p.department));
-        body.append(meta, el('div', 'head', p.headline || '(no headline)'), el('div', 'cap', p.caption || p.suggested_caption));
-        if (p.revision_note) body.append(el('div', 'note-chip', 'Note: ' + p.revision_note));
-        const acts = el('div', 'actions');
-        const a = el('button', 'good', 'Approve'); a.onclick = () => openApprove(p);
-        const r = el('button', '', 'Revise'); r.onclick = () => openRevise(p);
-        const d = el('button', 'bad', 'Delete'); d.onclick = () => deletePost(p);
-        acts.append(a, r, d); body.append(acts);
-        card.append(thumb(p), body);
-        grid.append(card);
+      const all = posts.filter((p) => inTab(p, 'review'));
+      const list = all.filter((p) => !reviewDay || dayKey(new Date(p.created_at)) === reviewDay)
+        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      renderReviewBar(all.length, list.length);
+      if (!list.length) {
+        grid.append(el('div', 'empty', all.length ? 'Nothing generated on this day. Try another day or All dates.' : 'Nothing waiting for review. Suggest posts or try an idea above.'));
+        return;
       }
+      // split into batches (list is newest first)
+      const batches = [];
+      for (const p of list) {
+        const t = new Date(p.created_at).getTime();
+        const cur = batches[batches.length - 1];
+        if (cur && cur.oldest - t <= BATCH_GAP_MS) { cur.posts.push(p); cur.oldest = t; }
+        else batches.push({ newest: t, oldest: t, posts: [p] });
+      }
+      const newestOverall = Math.max(...all.map((p) => new Date(p.created_at).getTime()));
+      batches.forEach((b, i) => {
+        const isNew = i === 0 && b.newest === newestOverall && (lastGeneratedAt && b.newest >= lastGeneratedAt - 1000 || b.newest > Date.now() - 6 * 3600000);
+        const when = new Date(b.newest).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        const n = `${b.posts.length} post${b.posts.length === 1 ? '' : 's'}`;
+        grid.append(el('div', 'batch-head' + (isNew ? ' new' : ''), (isNew ? 'Newly generated · ' : 'Generated ') + when + ' · ' + n));
+        const g = el('div', 'grid');
+        b.posts.slice().sort((x, y) => new Date(x.created_at) - new Date(y.created_at)).forEach((p) => g.append(reviewCard(p)));
+        grid.append(g);
+      });
     }
+
+    $('day-pick').addEventListener('change', () => { reviewDay = $('day-pick').value || null; renderReview(); });
+    $('day-prev').onclick = () => { reviewDay = shiftDay(reviewDay || todayKey(), -1); renderReview(); };
+    $('day-next').onclick = () => { if (reviewDay) { reviewDay = shiftDay(reviewDay, 1); renderReview(); } };
+    $('day-today').onclick = () => { reviewDay = todayKey(); renderReview(); };
+    $('day-all').onclick = () => { reviewDay = null; renderReview(); };
+    reviewDay = todayKey();
 
     // ---- Scheduled
     function renderScheduled() {
@@ -914,9 +982,12 @@
         posts = posts.filter((p) => !replacing.includes(p));
       }
       tab = 'review';
+      reviewDay = todayKey();
+      lastGeneratedAt = Date.now();
       const added = await addPosts(written, (i) => { status.textContent = `Adding ${i} of ${written.length}…`; });
       status.textContent = '';
       render();
+      $('review-bar').scrollIntoView({ behavior: 'smooth', block: 'start' });
       const sample = written.some((p) => p.sample);
       toast(`${added} new post${added === 1 ? '' : 's'} to review`
         + (sample ? ' (built-in samples: the AI writer isn\'t connected yet)' : '')
