@@ -93,10 +93,13 @@
     .batch-head.new { color: var(--orange); }
     .batch-head.new::before, .batch-head.new::after { border-top-color: var(--orange); }
     .batch-head:first-child { margin-top: 4px; }
-    .why { font-size: 12px; color: var(--muted); background: #1f1f23; border-radius: 6px; padding: 5px 8px; line-height: 1.35; }
-    .why b { color: var(--text); font-weight: 600; }
-    .batch-prompt { text-align: center; color: var(--muted); font-size: 13px; margin: -4px 0 12px; }
+    .batch-prompt { color: var(--muted); font-size: 13px; margin: -4px auto 12px; max-width: 900px; text-align: center; }
+    .batch-prompt summary { cursor: pointer; list-style: none; }
+    .batch-prompt summary::-webkit-details-marker { display: none; }
+    .batch-prompt summary .muted { font-size: 12px; text-decoration: underline; }
+    .batch-prompt[open] summary .muted { display: none; }
     .batch-prompt b { color: var(--text); }
+    .batch-prompt pre { text-align: left; white-space: pre-wrap; background: #19191b; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: 12px/1.45 ui-monospace, Consolas, monospace; color: var(--text); margin: 8px 0; max-height: 260px; overflow: auto; }
     .note-chip { font-size: 12px; color: #f5c56b; background: #3d3420; border-radius: 6px; padding: 4px 8px; }
     .empty { text-align: center; color: var(--muted); padding: 60px 0; grid-column: 1 / -1; }
 
@@ -565,7 +568,6 @@
       const body = el('div', 'body');
       const meta = el('div'); meta.style.cssText = 'display:flex;gap:6px;align-items:center'; meta.append(deptChip(p.department));
       body.append(meta, el('div', 'head', p.headline || '(no headline)'), el('div', 'cap', p.caption || p.suggested_caption));
-      if (p.rationale) { const w = el('div', 'why'); w.append(el('b', '', 'Why: '), document.createTextNode(p.rationale)); body.append(w); }
       if (p.revision_note) body.append(el('div', 'note-chip', 'Note: ' + p.revision_note));
       const acts = el('div', 'actions');
       const a = el('button', 'good', 'Approve'); a.onclick = () => openApprove(p);
@@ -630,12 +632,18 @@
         const n = `${b.posts.length} post${b.posts.length === 1 ? '' : 's'}`;
         const cont = here[0] !== b.posts[0] ? ' (continued)' : '';
         grid.append(el('div', 'batch-head' + (isNew ? ' new' : ''), (isNew ? 'Newly generated · ' : 'Generated ') + when + ' · ' + n + cont));
+        // the exact request(s) the writer got for this batch (one per group of 10)
         const prompts = [...new Set(b.posts.map((p) => p.source_prompt).filter(Boolean))];
-        if (prompts.length === 1) {
-          const line = el('div', 'batch-prompt');
-          const isIdea = !/^(Suggested posts|Imported)/.test(prompts[0]);
-          line.append(el('b', '', isIdea ? 'Your idea: ' : 'Asked for: '), document.createTextNode(isIdea ? '“' + prompts[0] + '”' : prompts[0].replace(/^Suggested posts · /, 'Suggested posts, ')));
-          grid.append(line);
+        if (prompts.length) {
+          const box = el('details', 'batch-prompt');
+          const idea = prompts[0].match(/<idea>\n([\s\S]*?)\n<\/idea>/);
+          const summary = el('summary');
+          summary.append(el('b', '', 'Prompt: '), document.createTextNode(
+            idea ? '“' + idea[1] + '”' : prompts[0].split('\n').find((l) => /^(Suggest|Write|Rewrite)/.test(l)) || prompts[0].split('\n')[0]));
+          summary.append(el('span', 'muted', '  · show full prompt'));
+          box.append(summary);
+          prompts.forEach((t, k) => { if (prompts.length > 1) box.append(el('div', 'muted', 'Request ' + (k + 1) + ' of ' + prompts.length)); box.append(el('pre', '', t)); });
+          grid.append(box);
         }
         const g = el('div', 'grid');
         here.slice().reverse().forEach((p) => g.append(reviewCard(p)));
@@ -978,7 +986,7 @@
         }).catch(() => null);
         if (r) {
           const j = await r.json().catch(() => ({}));
-          if (r.ok && Array.isArray(j.posts)) return j.posts;
+          if (r.ok && Array.isArray(j.posts)) return j.posts.map((p) => ({ ...p, prompt: j.prompt }));
           if (j.reason !== 'not_configured' && r.status !== 404 && r.status !== 405) {
             const err = new Error(j.error || 'The writer failed, try again');
             err.offTopic = j.reason === 'off_topic';
@@ -1041,7 +1049,7 @@
       reviewDay = todayKey();
       reviewPage = 1;
       lastGeneratedAt = Date.now();
-      const prompt = idea ? idea : 'Suggested posts · ' + (department === 'random' ? 'Random departments' : DEPT_NAME[department]);
+      const prompt = written.some((p) => p.sample) ? 'Built-in samples (no AI prompt was used)' : idea || null;
       const added = await addPosts(written, (i) => { status.textContent = `Adding ${i} of ${written.length}…`; }, prompt);
       status.textContent = '';
       render();
@@ -1073,7 +1081,7 @@
           status: 'pending', department: ['creative', 'it', 'both'].includes(it.department) ? it.department : 'creative',
           label: String(it.label || ''), headline: String(it.headline || ''), subline: String(it.subline || ''), cta: String(it.cta || ''),
           caption: '', suggested_caption: String(it.caption || ''),
-          source_prompt: sourcePrompt || null, rationale: String(it.rationale || '') || null
+          source_prompt: it.prompt || sourcePrompt || null
         };
         row.platforms = defaultPlatforms(row.department);
         const { data, error } = await supabase.from('planetcom_posts').insert(ctaSafe(row)).select().single();
@@ -1083,9 +1091,9 @@
       return done;
     }
 
-    // Newer columns (cta: v3; source_prompt, rationale: v4). Until their SQL is
+    // Newer columns (cta: v3; source_prompt: v4). Until their SQL is
     // run, posts are saved without them.
-    const OPTIONAL_COLUMNS = { cta: 'planetcom-posts-v3.sql', source_prompt: 'planetcom-posts-v4.sql', rationale: 'planetcom-posts-v4.sql' };
+    const OPTIONAL_COLUMNS = { cta: 'planetcom-posts-v3.sql', source_prompt: 'planetcom-posts-v4.sql' };
     const missingColumns = new Set();
     const ctaSafe = (row) => { const out = { ...row }; for (const c of missingColumns) delete out[c]; return out; };
     async function checkCtaColumn() {
