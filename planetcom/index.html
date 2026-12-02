@@ -7,7 +7,7 @@
   <title>Planetcom — Post Queue</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fira+Sans+Condensed:wght@400;600;700;800&family=Fira+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@200;400;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #1c1c1e;
@@ -36,12 +36,12 @@
     .hidden { display: none !important; }
 
     #login { max-width: 360px; margin: 12vh auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 28px; }
-    #login h1 { margin: 0 0 4px; font: 700 26px 'Fira Sans Condensed'; color: var(--orange); }
+    #login h1 { margin: 0 0 4px; font: 700 26px 'Fira Sans'; color: var(--orange); }
     #login p { margin: 0 0 20px; color: var(--muted); }
     .msg { color: var(--red); font-size: 14px; min-height: 20px; margin-top: 8px; }
 
     header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px 24px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 5; }
-    header h1 { margin: 0 auto 0 0; font: 700 22px 'Fira Sans Condensed'; }
+    header h1 { margin: 0 auto 0 0; font: 700 22px 'Fira Sans'; }
     header h1 span { color: var(--orange); }
     #who { color: var(--muted); font-size: 13px; }
 
@@ -53,10 +53,10 @@
     #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; padding: 18px 24px 60px; }
     .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; }
     .card:hover { border-color: var(--muted); }
-    .card .thumb { aspect-ratio: 4 / 5; background: #111; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
+    .card .thumb { aspect-ratio: 3 / 4; background: #111; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
     .card .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .card .body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
-    .card .head { font: 700 16px/1.2 'Fira Sans Condensed'; text-transform: uppercase; }
+    .card .head { font: 700 16px/1.2 'Fira Sans'; text-transform: uppercase; }
     .card .cap { color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; }
     .chip { border-radius: 100px; padding: 2px 9px; border: 1px solid var(--line); color: var(--muted); }
@@ -72,7 +72,7 @@
     dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(1040px, 96vw); max-height: 94vh; }
     dialog::backdrop { background: rgba(0,0,0,.6); }
     .dlg-head { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
-    .dlg-head h2 { margin: 0 auto 0 0; font: 700 19px 'Fira Sans Condensed'; }
+    .dlg-head h2 { margin: 0 auto 0 0; font: 700 19px 'Fira Sans'; }
     .dlg-body { display: grid; grid-template-columns: minmax(0, 420px) 1fr; gap: 22px; padding: 20px; overflow: auto; max-height: calc(94vh - 130px); }
     @media (max-width: 760px) { .dlg-body { grid-template-columns: 1fr; } }
     #preview { width: 100%; border-radius: 8px; display: block; background: #111; }
@@ -121,7 +121,7 @@
     </div>
     <div class="dlg-body">
       <div>
-        <canvas id="preview" width="1080" height="1350"></canvas>
+        <canvas id="preview" width="1080" height="1440"></canvas>
         <div class="hint">The image updates as you type. It's saved when you save or approve.</div>
       </div>
       <div>
@@ -167,21 +167,31 @@
     const STUCK_MINUTES = 30;
 
     // ---------------------------------------------------------------------
-    // Template renderer. Draws the post image at 1080x1350 (4:5, the tallest
-    // shape Instagram accepts in the feed). If planetcom/template.png exists
-    // (the blank template, 1080x1350), it's used as the background;
-    // otherwise a stand-in drawing of the template is used.
+    // Template renderer. Draws the post at 1080x1440 (3:4) on template.png,
+    // the blank background exported from "Planetcom Creative Social Media
+    // Post Template.ai" (artboard 810x1080pt, so 1pt = 4/3 px). Positions and
+    // sizes below are taken from the text in that file:
+    //   label     Fira Sans Book 29pt,       x 151pt, baseline 876pt
+    //   headline  Fira Sans Bold 84.7pt,     x 108.5pt, baseline 790pt, lines 0.805em apart
+    //   sub-line  Fira Sans UltraLight 30pt, x 113.8pt, baseline 543pt, lines 1.152em apart
+    //   CTA       Fira Sans Bold 43.3pt,     x 114pt, baseline 222pt
+    //   URL       Fira Sans UltraLight 21pt, x 113.8pt, baseline 193pt
     // ---------------------------------------------------------------------
-    const W = 1080, H = 1350;
+    const W = 1080, H = 1440;
+    const PT = 4 / 3;
+    const fromTop = (pt) => (1080 - pt) * PT;
     const LAYOUT = {
-      x: 140,
-      labelY: 255, labelSize: 40,
-      headlineTop: 300, headlineMax: 132, headlineMin: 72, headlineWidth: 800, headlineLines: 4, headlineLeading: 0.9,
-      sublineGap: 70, sublineSize: 44, sublineWidth: 700, sublineLeading: 1.25,
-      ctaY: 1110, ctaSize: 60, urlSize: 32,
+      labelX: 151.44 * PT, labelY: fromTop(876.18), labelSize: 29.07 * PT,
+      headlineX: 108.54 * PT, headlineY: fromTop(789.93), headlineMax: 84.69 * PT, headlineMin: 64,
+      headlineWidth: 800, headlineLines: 4, headlineLeading: 0.805,
+      sublineX: 113.81 * PT, sublineY: fromTop(543.23), sublineSize: 30.11 * PT, sublineLeading: 1.152,
+      sublineWidth: 640, sublineGapAfterHeadline: 147, sublineMaxBottom: 1060,
+      ctaX: 114.26 * PT, ctaY: fromTop(222.04), ctaSize: 43.35 * PT,
+      urlX: 113.81 * PT, urlY: fromTop(192.97), urlSize: 20.99 * PT,
       cta: 'We fix that.', url: 'Planetcomcreative.ca'
     };
-    const ORANGE = '#f7941d';
+    const ORANGE = '#f79320';
+    const WHITE = '#ffffff';
 
     let templateImg = null;
     const templateReady = new Promise((resolve) => {
@@ -191,42 +201,10 @@
       img.src = 'template.png';
     });
     const fontsReady = Promise.all([
-      document.fonts.load(`800 100px "Fira Sans Condensed"`),
-      document.fonts.load(`400 40px "Fira Sans Condensed"`),
-      document.fonts.load(`300 40px "Fira Sans"`),
-      document.fonts.load(`700 40px "Fira Sans"`),
-      document.fonts.load(`400 40px "Fira Sans"`)
+      document.fonts.load(`700 100px "Fira Sans"`),
+      document.fonts.load(`400 40px "Fira Sans"`),
+      document.fonts.load(`200 40px "Fira Sans"`)
     ]).catch(() => {});
-
-    function drawStandInTemplate(ctx) {
-      ctx.fillStyle = '#2b2b2d';
-      ctx.fillRect(0, 0, W, H);
-      // moon
-      ctx.save();
-      ctx.beginPath(); ctx.arc(840, 230, 330, 0, Math.PI * 2); ctx.fillStyle = '#3d3329'; ctx.fill();
-      ctx.clip();
-      ctx.fillStyle = '#2f2a26';
-      for (const [cx, cy, r] of [[700, 120, 60], [880, 330, 85], [650, 420, 45], [960, 140, 40], [780, 520, 55], [1010, 420, 35]]) {
-        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.restore();
-      // stars
-      const star = (x, y, r, c) => {
-        ctx.fillStyle = c; ctx.beginPath();
-        ctx.moveTo(x, y - r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.quadraticCurveTo(x, y, x, y + r);
-        ctx.quadraticCurveTo(x, y, x - r, y); ctx.quadraticCurveTo(x, y, x, y - r); ctx.fill();
-      };
-      star(760, 680, 26, '#8a5a2a'); star(950, 840, 28, '#9a9aa0'); star(620, 1040, 26, '#8a5a2a');
-      // ground
-      ctx.fillStyle = '#8d8d92';
-      ctx.beginPath(); ctx.moveTo(0, 1250); ctx.lineTo(W, 1250); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
-      ctx.fillStyle = '#5c5c62';
-      ctx.beginPath(); ctx.moveTo(0, 1250);
-      for (const [x, y] of [[60, 1205], [120, 1250], [520, 1250], [580, 1195], [650, 1250], [740, 1250], [790, 1210], [850, 1250], [W, 1250]]) ctx.lineTo(x, y);
-      ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
-      // border
-      ctx.lineWidth = 28; ctx.strokeStyle = ORANGE; ctx.strokeRect(14, 14, W - 28, H - 28);
-    }
 
     function wrap(ctx, text, maxWidth) {
       const words = text.split(/\s+/).filter(Boolean);
@@ -248,51 +226,49 @@
       const ctx = canvas.getContext('2d');
       canvas.width = W; canvas.height = H;
       if (templateImg) ctx.drawImage(templateImg, 0, 0, W, H);
-      else drawStandInTemplate(ctx);
+      else { ctx.fillStyle = '#252525'; ctx.fillRect(0, 0, W, H); ctx.lineWidth = 44; ctx.strokeStyle = ORANGE; ctx.strokeRect(22, 22, W - 44, H - 44); }
 
       const L = LAYOUT;
       ctx.textBaseline = 'alphabetic';
 
-      // label with check mark
+      // label (the check mark in front of it is part of the template)
       const label = prettyQuotes(post.label).toUpperCase();
       if (label) {
-        ctx.strokeStyle = ORANGE; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        const cy = L.labelY - L.labelSize * 0.35;
-        ctx.beginPath(); ctx.moveTo(L.x, cy - 6); ctx.lineTo(L.x + 13, cy + 8); ctx.lineTo(L.x + 38, cy - 18); ctx.stroke();
-        ctx.fillStyle = ORANGE; ctx.font = `400 ${L.labelSize}px "Fira Sans Condensed"`;
-        ctx.fillText(label, L.x + 52, L.labelY);
+        ctx.fillStyle = ORANGE; ctx.font = `400 ${L.labelSize}px "Fira Sans"`;
+        ctx.fillText(label, L.labelX, L.labelY);
       }
 
-      // headline: largest size that fits in the allowed lines
+      // headline: the template's size, shrunk only when the text won't fit
       const headline = prettyQuotes(post.headline).toUpperCase();
       let size = L.headlineMax, lines = [];
-      for (; size >= L.headlineMin; size -= 4) {
-        ctx.font = `800 ${size}px "Fira Sans Condensed"`;
+      for (; size >= L.headlineMin; size -= 3) {
+        ctx.font = `700 ${size}px "Fira Sans"`;
         lines = wrap(ctx, headline, L.headlineWidth);
         if (lines.length <= L.headlineLines && lines.every((l) => ctx.measureText(l).width <= L.headlineWidth)) break;
       }
       ctx.fillStyle = ORANGE;
-      let y = L.headlineTop + size * 0.82;
-      for (const l of lines) { ctx.fillText(l, L.x - 4, y); y += size * L.headlineLeading; }
+      let y = L.headlineY;
+      lines.forEach((l, i) => { ctx.fillText(l, L.headlineX, y); if (i < lines.length - 1) y += size * L.headlineLeading; });
 
-      // sub-line
+      // sub-line: at the template's spot, or lower when the headline runs long
       const sub = prettyQuotes(post.subline);
       if (sub) {
-        ctx.font = `300 ${L.sublineSize}px "Fira Sans"`;
-        ctx.fillStyle = '#f2f2f2';
-        y += L.sublineGap - size * L.headlineLeading + size * 0.2;
-        for (const para of sub.split(/\n/)) {
-          for (const l of wrap(ctx, para, L.sublineWidth)) { y += L.sublineSize * L.sublineLeading; ctx.fillText(l, L.x, y); }
+        let subSize = L.sublineSize, subLines;
+        const startY = Math.max(L.sublineY, y + L.sublineGapAfterHeadline);
+        for (; subSize >= 28; subSize -= 2) {
+          ctx.font = `200 ${subSize}px "Fira Sans"`;
+          subLines = sub.split(/\n/).flatMap((p) => wrap(ctx, p, L.sublineWidth));
+          if (startY + (subLines.length - 1) * subSize * L.sublineLeading <= L.sublineMaxBottom) break;
         }
+        ctx.fillStyle = WHITE;
+        subLines.forEach((l, i) => ctx.fillText(l, L.sublineX, startY + i * subSize * L.sublineLeading));
       }
 
-      // fixed call to action (part of the template once template.png exists)
-      if (!templateImg) {
-        ctx.fillStyle = ORANGE; ctx.font = `700 ${L.ctaSize}px "Fira Sans"`;
-        ctx.fillText(L.cta, L.x, L.ctaY);
-        ctx.fillStyle = '#f2f2f2'; ctx.font = `400 ${L.urlSize}px "Fira Sans"`;
-        ctx.fillText(L.url, L.x, L.ctaY + 52);
-      }
+      // call to action and web address
+      ctx.fillStyle = ORANGE; ctx.font = `700 ${L.ctaSize}px "Fira Sans"`;
+      ctx.fillText(L.cta, L.ctaX, L.ctaY);
+      ctx.fillStyle = WHITE; ctx.font = `200 ${L.urlSize}px "Fira Sans"`;
+      ctx.fillText(L.url, L.urlX, L.urlY);
     }
 
     // ---------------------------------------------------------------------
