@@ -10,15 +10,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@200;400;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #1c1c1e;
-      --panel: #26262a;
-      --line: #3a3a40;
-      --text: #f2f2f2;
-      --muted: #a0a0a8;
-      --orange: #f7941d;
-      --green: #3fb27f;
-      --red: #e5534b;
-      --blue: #4c9bf0;
+      --bg: #1c1c1e; --panel: #26262a; --panel2: #2e2e33; --line: #3a3a40;
+      --text: #f2f2f2; --muted: #a0a0a8; --orange: #f79320; --blue: #15bef0;
+      --green: #3fb27f; --red: #e5534b;
     }
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 'Fira Sans', system-ui, sans-serif; }
@@ -29,63 +23,123 @@
     button.primary { background: var(--orange); border-color: var(--orange); color: #1c1c1e; font-weight: 600; }
     button.good { background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; }
     button.bad { color: var(--red); border-color: #5a2f2d; }
+    button.small { padding: 5px 10px; font-size: 13px; }
     input, textarea, select { width: 100%; background: #19191b; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; }
     textarea { resize: vertical; }
     label.field { display: block; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
-    label.field > input, label.field > textarea { margin-top: 4px; color: var(--text); font-size: 15px; }
+    label.field > input, label.field > textarea, label.field > .ghostwrap { margin-top: 4px; }
+    label.field > input, label.field > textarea { color: var(--text); font-size: 15px; }
     .hidden { display: none !important; }
+    .muted { color: var(--muted); }
+    .spacer { flex: 1; }
 
+    /* login */
     #login { max-width: 360px; margin: 12vh auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 28px; }
     #login h1 { margin: 0 0 4px; font: 700 26px 'Fira Sans'; color: var(--orange); }
     #login p { margin: 0 0 20px; color: var(--muted); }
     .msg { color: var(--red); font-size: 14px; min-height: 20px; margin-top: 8px; }
+    .msg.ok { color: var(--green); }
 
-    header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px 24px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 5; }
-    header h1 { margin: 0 auto 0 0; font: 700 22px 'Fira Sans'; }
+    /* header + tabs */
+    header { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 14px 24px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 5; }
+    header h1 { margin: 0; font: 700 21px 'Fira Sans'; }
     header h1 span { color: var(--orange); }
-    #who { color: var(--muted); font-size: 13px; }
+    #tabs { display: flex; gap: 4px; }
+    #tabs button { border: none; background: none; padding: 8px 14px; border-radius: 8px; color: var(--muted); font-weight: 600; }
+    #tabs button.active { background: var(--panel2); color: var(--text); }
+    #tabs .count { margin-left: 6px; font-size: 12px; background: var(--line); color: var(--text); border-radius: 100px; padding: 1px 7px; }
+    main { padding: 20px 24px 80px; max-width: 1400px; margin: 0 auto; }
 
-    #tabs { display: flex; gap: 6px; padding: 14px 24px 0; flex-wrap: wrap; }
-    #tabs button { border-radius: 100px; padding: 6px 14px; font-size: 14px; }
-    #tabs button.active { background: var(--text); color: var(--bg); border-color: var(--text); }
-    #tabs .count { opacity: .65; margin-left: 4px; }
+    /* generate panel */
+    #gen { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 20px; display: grid; grid-template-columns: 1fr auto; gap: 14px 20px; align-items: end; }
+    #gen h2 { margin: 0 0 2px; font-size: 16px; grid-column: 1 / -1; }
+    #gen .opts { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; grid-column: 1 / -1; font-size: 14px; }
+    #gen .opts label { display: inline-flex; gap: 6px; align-items: center; }
+    #gen .opts input[type=radio] { width: auto; }
+    #gen .opts input[type=number] { width: 70px; }
+    #gen-status { font-size: 13px; color: var(--muted); grid-column: 1 / -1; min-height: 18px; }
+    .pills { display: inline-flex; border: 1px solid var(--line); border-radius: 100px; overflow: hidden; }
+    .pills button { border: none; border-radius: 0; background: none; padding: 6px 14px; font-size: 14px; color: var(--muted); }
+    .pills button.on { color: #1c1c1e; font-weight: 600; }
+    .pills button.on[data-d=creative] { background: var(--orange); }
+    .pills button.on[data-d=it] { background: var(--blue); }
+    .pills button.on[data-d=both] { background: #fff; }
+    .dept { font-size: 11px; font-weight: 600; border-radius: 100px; padding: 2px 8px; }
+    .dept-creative { background: #3d2a14; color: var(--orange); }
+    .dept-it { background: #12313c; color: var(--blue); }
+    .dept-both { background: #3a3a3e; color: #fff; }
 
-    #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; padding: 18px 24px 60px; }
-    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; }
-    .card:hover { border-color: var(--muted); }
-    .card .thumb { aspect-ratio: 3 / 4; background: #111; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
-    .card .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .card .body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
-    .card .head { font: 700 16px/1.2 'Fira Sans'; text-transform: uppercase; }
-    .card .cap { color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; }
-    .chip { border-radius: 100px; padding: 2px 9px; border: 1px solid var(--line); color: var(--muted); }
-    .st { font-weight: 600; border: none; }
-    .st-pending { background: #3d3420; color: #f5c56b; }
-    .st-approved { background: #1f3a2d; color: #6fd3a2; }
-    .st-scheduled { background: #1e2f45; color: #8bbcf5; }
-    .st-publishing { background: #2e2545; color: #b9a2f5; }
-    .st-posted { background: #2a2a2e; color: #cfcfd4; }
-    .st-denied, .st-failed { background: #3e2120; color: #f19a94; }
-    .empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 60px 0; }
+    /* review grid */
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+    .thumb { aspect-ratio: 3 / 4; background: #111; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; cursor: zoom-in; }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .card .body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .card .head { font-weight: 700; font-size: 15px; line-height: 1.25; text-transform: uppercase; }
+    .card .cap { color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+    .card .actions { display: flex; gap: 6px; margin-top: auto; padding-top: 6px; }
+    .card .actions button { flex: 1; padding: 7px 6px; font-size: 14px; }
+    .note-chip { font-size: 12px; color: #f5c56b; background: #3d3420; border-radius: 6px; padding: 4px 8px; }
+    .empty { text-align: center; color: var(--muted); padding: 60px 0; grid-column: 1 / -1; }
 
-    dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(1040px, 96vw); max-height: 94vh; }
+    /* scheduled list */
+    .row { display: flex; gap: 14px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 10px; }
+    .row .thumb { width: 72px; flex: none; border-radius: 6px; overflow: hidden; }
+    .row .when { width: 190px; flex: none; }
+    .row .when b { display: block; font-size: 16px; }
+    .row .what { flex: 1; min-width: 0; }
+    .row .what .head { font-weight: 700; text-transform: uppercase; font-size: 14px; }
+    .row .what .cap { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .chip { border-radius: 100px; padding: 2px 9px; border: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+    .st-publishing { color: #b9a2f5; border-color: #4a3b6e; }
+    .st-failed { color: #f19a94; border-color: #5a2f2d; }
+    .day { margin: 18px 0 8px; color: var(--muted); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+
+    /* posted */
+    .stats { display: grid; grid-template-columns: auto 1fr 1fr 1fr; gap: 2px 10px; font-size: 13px; align-items: baseline; }
+    .stats .pl { font-weight: 600; }
+    .stats .n { font-weight: 700; font-size: 15px; }
+    .stats .n small { font-weight: 400; color: var(--muted); font-size: 11px; margin-left: 3px; }
+    .comments { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+    .comments b { color: var(--text); font-weight: 600; }
+    .banner { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; font-size: 14px; color: var(--muted); }
+
+    /* dialogs */
+    dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(960px, 96vw); max-height: 94vh; }
+    dialog.narrow { width: min(520px, 96vw); }
     dialog::backdrop { background: rgba(0,0,0,.6); }
     .dlg-head { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
-    .dlg-head h2 { margin: 0 auto 0 0; font: 700 19px 'Fira Sans'; }
-    .dlg-body { display: grid; grid-template-columns: minmax(0, 420px) 1fr; gap: 22px; padding: 20px; overflow: auto; max-height: calc(94vh - 130px); }
-    @media (max-width: 760px) { .dlg-body { grid-template-columns: 1fr; } }
-    #preview { width: 100%; border-radius: 8px; display: block; background: #111; }
-    .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    .checks label { display: inline-flex; align-items: center; gap: 6px; margin-right: 16px; color: var(--text); }
-    .checks input { width: auto; }
+    .dlg-head h2 { margin: 0 auto 0 0; font-size: 18px; }
+    .dlg-body { padding: 20px; overflow: auto; max-height: calc(94vh - 130px); }
+    .split { display: grid; grid-template-columns: minmax(0, 340px) 1fr; gap: 22px; }
+    @media (max-width: 760px) { .split { grid-template-columns: 1fr; } .row { flex-wrap: wrap; } .row .when { width: auto; } }
+    .split canvas, .split img.preview { width: 100%; border-radius: 8px; display: block; background: #111; }
     .dlg-foot { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 14px 20px; border-top: 1px solid var(--line); }
-    .dlg-foot .spacer { flex: 1; }
-    .note { background: #19191b; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13px; color: var(--muted); margin-bottom: 12px; }
-    .note.err { border-color: #5a2f2d; color: #f19a94; }
-    .counter { float: right; }
-    #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 18px; border-radius: 100px; font-size: 14px; z-index: 50; }
+    .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
+    .seg, .checks { display: flex; gap: 8px; margin-bottom: 14px; }
+    .seg label, .checks label { flex: 1; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+    .seg label:has(input:checked), .checks label:has(input:checked) { border-color: var(--orange); background: #2f2618; }
+    .seg input, .checks input { width: auto; }
+    .section-title { font-size: 13px; color: var(--muted); margin: 4px 0 6px; }
+    .settings h3 { margin: 0 0 10px; font-size: 15px; }
+    .settings section { border-bottom: 1px solid var(--line); padding-bottom: 18px; margin-bottom: 18px; }
+    .settings section:last-child { border: none; margin: 0; padding: 0; }
+    .btnrow { display: flex; gap: 8px; }
+
+    /* caption with a light suggestion behind it: Tab accepts */
+    .ghostwrap { position: relative; background: #19191b; border-radius: 8px; }
+    .ghostwrap .ghost, .ghostwrap textarea { font: 15px/1.45 'Fira Sans', system-ui, sans-serif; padding: 9px 11px; border: 1px solid transparent; white-space: pre-wrap; overflow-wrap: break-word; margin: 0; }
+    .ghostwrap .ghost { position: absolute; inset: 0; color: transparent; pointer-events: none; overflow: hidden; }
+    .ghostwrap .ghost .rest { color: #6e6e76; }
+    .ghostwrap textarea { position: relative; background: transparent; border-color: var(--line); color: var(--text); display: block; width: 100%; min-height: 190px; }
+    .ghost-hint { font-size: 12px; color: var(--muted); margin-top: 4px; min-height: 16px; }
+    .ghost-hint kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font: inherit; }
+    .ghost-hint a { color: var(--orange); cursor: pointer; }
+
+    #zoom { background: none; border: none; width: auto; }
+    #zoom img { max-height: 90vh; max-width: 90vw; display: block; border-radius: 8px; }
+    #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 18px; border-radius: 100px; font-size: 14px; z-index: 50; max-width: 90vw; }
     #toast.err { background: var(--red); color: #fff; }
   </style>
 </head>
@@ -103,82 +157,179 @@
 
   <section id="app" class="hidden">
     <header>
-      <h1><span>Planetcom</span> post queue</h1>
-      <span id="who"></span>
-      <button id="btn-import">Import batch</button>
-      <button id="btn-new" class="primary">New post</button>
-      <button id="btn-signout">Sign out</button>
+      <h1><span>Planetcom</span> posts</h1>
+      <nav id="tabs"></nav>
+      <span class="spacer"></span>
+      <button id="btn-settings">⚙ Settings</button>
     </header>
-    <nav id="tabs"></nav>
-    <main id="grid"></main>
+    <main>
+      <div id="view-review">
+        <div id="gen">
+          <h2>Generate posts</h2>
+          <div class="opts">
+            <span>Which department is this for?</span>
+            <div class="pills" id="gen-dept">
+              <button data-d="creative" class="on">Creative</button>
+              <button data-d="it">IT Managed</button>
+              <button data-d="both">Both</button>
+            </div>
+          </div>
+          <label class="field" style="margin:0">Ideas or direction (optional)
+            <textarea id="gen-idea" rows="2" placeholder="e.g. focus on restaurants this month, mention our spring website refresh, keep it light"></textarea>
+          </label>
+          <button id="gen-go" class="primary" style="height:44px">Generate</button>
+          <div class="opts">
+            <label>How many <input id="gen-count" type="number" min="1" max="40" value="20"></label>
+            <label><input type="radio" name="gen-mode" value="replace" checked> Replace the posts still waiting for review</label>
+            <label><input type="radio" name="gen-mode" value="add"> Add to the list</label>
+          </div>
+          <div id="gen-status"></div>
+        </div>
+        <div id="review-grid" class="grid"></div>
+      </div>
+      <div id="view-scheduled" class="hidden"><div id="sched-list"></div></div>
+      <div id="view-posted" class="hidden">
+        <div id="posted-banner" class="banner hidden"></div>
+        <div style="display:flex;padding:0 0 12px"><span class="spacer"></span><button id="stats-refresh" class="small">↻ Refresh numbers</button></div>
+        <div id="posted-grid" class="grid"></div>
+      </div>
+    </main>
   </section>
 
-  <dialog id="editor">
-    <div class="dlg-head">
-      <h2 id="ed-title">Post</h2>
-      <span id="ed-status" class="chip st"></span>
-      <button id="ed-close" aria-label="Close">✕</button>
-    </div>
-    <div class="dlg-body">
+  <!-- Approve: platforms, caption, post now or schedule -->
+  <dialog id="dlg-approve">
+    <div class="dlg-head"><h2 id="ap-title">Approve post</h2><button data-close>✕</button></div>
+    <div class="dlg-body split">
+      <div><img id="ap-img" class="preview" alt=""></div>
       <div>
-        <canvas id="preview" width="1080" height="1440"></canvas>
-        <div class="hint">The image updates as you type. It's saved when you save or approve.</div>
-      </div>
-      <div>
-        <div id="ed-note" class="note hidden"></div>
-        <label class="field">Label (small line above the headline)<input id="f-label" maxlength="40"></label>
-        <label class="field">Headline<textarea id="f-headline" rows="2" maxlength="80"></textarea></label>
-        <label class="field">Sub-line<textarea id="f-subline" rows="2" maxlength="140"></textarea></label>
-        <label class="field">Caption <span class="counter" id="cap-count"></span><textarea id="f-caption" rows="7" maxlength="2200"></textarea></label>
-        <div class="field checks" style="margin-bottom:12px">
-          <div style="color:var(--muted);font-size:13px;margin-bottom:4px">Post to</div>
-          <label><input type="checkbox" id="f-fb"> Facebook</label>
-          <label><input type="checkbox" id="f-ig"> Instagram</label>
+        <div class="section-title">Post to</div>
+        <div class="checks">
+          <label><input type="checkbox" id="ap-fb"> Facebook</label>
+          <label><input type="checkbox" id="ap-ig"> Instagram</label>
         </div>
-        <label class="field">Date and time (your local time)<input id="f-when" type="datetime-local"></label>
+        <label class="field">Caption
+          <div class="ghostwrap"><div class="ghost" aria-hidden="true"></div><textarea id="ap-caption" maxlength="2200"></textarea></div>
+          <div class="ghost-hint" id="ap-caption-hint"></div>
+        </label>
+        <div class="section-title">When</div>
+        <div class="seg">
+          <label><input type="radio" name="ap-when" value="schedule" checked> Schedule</label>
+          <label><input type="radio" name="ap-when" value="now"> Post right now</label>
+        </div>
+        <div id="ap-sched">
+          <input id="ap-time" type="datetime-local">
+          <div class="hint" id="ap-time-hint"></div>
+        </div>
       </div>
     </div>
-    <div class="dlg-foot" id="ed-actions"></div>
+    <div class="dlg-foot"><span class="spacer"></span><button data-close>Cancel</button><button id="ap-go" class="good">Schedule</button></div>
   </dialog>
 
-  <dialog id="importer">
-    <div class="dlg-head">
-      <h2>Import batch</h2>
-      <button id="imp-close" aria-label="Close">✕</button>
+  <!-- Revise: edit the text, or rewrite with AI -->
+  <dialog id="dlg-revise">
+    <div class="dlg-head"><h2>Revise post</h2><button data-close>✕</button></div>
+    <div class="dlg-body split">
+      <div><canvas id="rv-canvas" width="1080" height="1440"></canvas><div class="hint">Updates as you type.</div></div>
+      <div>
+        <div class="section-title">Department</div>
+        <div class="pills" id="rv-dept" style="margin-bottom:14px">
+          <button data-d="creative">Creative</button><button data-d="it">IT Managed</button><button data-d="both">Both</button>
+        </div>
+        <label class="field">Label<input id="rv-label" maxlength="40"></label>
+        <label class="field">Headline<textarea id="rv-headline" rows="2" maxlength="80"></textarea></label>
+        <label class="field">Sub-line<textarea id="rv-subline" rows="2" maxlength="140"></textarea></label>
+        <label class="field">Caption
+          <div class="ghostwrap"><div class="ghost" aria-hidden="true"></div><textarea id="rv-caption" maxlength="2200"></textarea></div>
+          <div class="ghost-hint" id="rv-caption-hint"></div>
+        </label>
+        <label class="field">What should change? (for the AI rewrite)
+          <textarea id="rv-note" rows="2" placeholder="e.g. less negative, mention restaurants, shorter headline"></textarea>
+        </label>
+      </div>
     </div>
-    <div style="padding:20px">
-      <p style="margin-top:0;color:var(--muted)">Paste the batch Claude gave you. Each post is added as Pending, with its image rendered on the template.</p>
-      <textarea id="imp-text" rows="14" placeholder='[{"label":"Website check","headline":"It isn&#39;t bringing in leads.","subline":"...","caption":"...","scheduled_at":"2026-12-08T10:00"}]'></textarea>
-      <div class="msg" id="imp-msg"></div>
+    <div class="dlg-foot">
+      <button id="rv-ai">✨ Rewrite with AI</button>
+      <span class="spacer"></span><button data-close>Cancel</button><button id="rv-save" class="primary">Save changes</button>
     </div>
-    <div class="dlg-foot"><span class="spacer"></span><button id="imp-go" class="primary">Import</button></div>
   </dialog>
 
+  <!-- Settings -->
+  <dialog id="dlg-settings" class="narrow">
+    <div class="dlg-head"><h2>Settings</h2><button data-close>✕</button></div>
+    <div class="dlg-body settings">
+      <section>
+        <h3>Account</h3>
+        <div class="muted" id="set-email"></div>
+      </section>
+      <section>
+        <h3>Change password</h3>
+        <form id="pw-form">
+          <label class="field">Current password<input id="pw-current" type="password" autocomplete="current-password" required></label>
+          <label class="field">New password<input id="pw-new" type="password" autocomplete="new-password" minlength="8" required></label>
+          <label class="field">Confirm new password<input id="pw-confirm" type="password" autocomplete="new-password" minlength="8" required></label>
+          <button class="primary">Change password</button>
+          <div class="msg" id="pw-msg"></div>
+        </form>
+      </section>
+      <section>
+        <h3>Facebook &amp; Instagram numbers</h3>
+        <p class="muted" style="margin-top:0;font-size:13px">To show likes, comments and reach on posted posts, paste a Meta Page access token here. Only Planetcom admins can read it.</p>
+        <label class="field">Page access token<input id="meta-token" type="password" autocomplete="off" placeholder="EAA…"></label>
+        <div class="btnrow"><button id="meta-save" class="primary">Save token</button><button id="meta-test">Test</button></div>
+        <div class="msg" id="meta-msg"></div>
+      </section>
+      <section>
+        <h3>Import posts</h3>
+        <p class="muted" style="margin-top:0;font-size:13px">Paste a batch of posts (JSON) to add them to To review.</p>
+        <textarea id="imp-text" rows="4" placeholder='[{"department":"creative","label":"Website check","headline":"…","subline":"…","caption":"…"}]'></textarea>
+        <div style="margin-top:8px"><button id="imp-go">Import</button></div>
+        <div class="msg" id="imp-msg"></div>
+      </section>
+      <section>
+        <button id="btn-signout" class="bad">Sign out</button>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog id="zoom"><img alt=""></dialog>
   <div id="toast" class="hidden"></div>
 
   <script type="module">
     import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+    import { SAMPLE_POSTS } from './samples.js';
 
     const supabase = createClient(
       'https://kuxukkknasjlfpahcled.supabase.co',
       'sb_publishable_-fVzlBpMI2AoynUYjOyvwA_0FkivXts'
     );
+    // The post writer (Claude Haiku, key PLANETCOM_ANTHROPIC_API_KEY in Vercel).
+    // Until it has a key it answers "not_configured" and the built-in samples are used.
+    const GENERATE_URL = 'https://reysan-ca-backend-77ah.vercel.app/api/me?action=planetcom-generate';
+    const GRAPH = 'https://graph.facebook.com/v23.0';
     const BUCKET = 'planetcom';
     const STUCK_MINUTES = 30;
+    const PER_REQUEST = 10;
+    // Suggested posting slots: Monday, Wednesday, Friday at 10:00, one post a day.
+    const SLOT_DAYS = [1, 3, 5];
+    const SLOT_HOUR = 10;
+
+    const $ = (id) => document.getElementById(id);
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
     // ---------------------------------------------------------------------
-    // Template renderer. Draws the post at 1080x1440 (3:4) on template.png,
-    // the blank background exported from "Planetcom Creative Social Media
-    // Post Template.ai" (artboard 810x1080pt, so 1pt = 4/3 px). Positions and
-    // sizes below are taken from the text in that file:
+    // Templates. Each department has its own background (1080x1440) and text
+    // colours. Positions come from "Planetcom Creative Social Media Post
+    // Template.ai" (artboard 810x1080pt, 1pt = 4/3 px):
     //   label     Fira Sans Book 29pt,       x 151pt, baseline 876pt
     //   headline  Fira Sans Bold 84.7pt,     x 108.5pt, baseline 790pt, lines 0.805em apart
     //   sub-line  Fira Sans UltraLight 30pt, x 113.8pt, baseline 543pt, lines 1.152em apart
     //   CTA       Fira Sans Bold 43.3pt,     x 114pt, baseline 222pt
     //   URL       Fira Sans UltraLight 21pt, x 113.8pt, baseline 193pt
+    // template.png       Creative (orange): from the .ai, text removed.
+    // template-it.png    IT Managed (blue): placeholder gradient until the final design arrives.
+    // template-both.png  Both (white): not made yet; a plain white background is drawn instead.
     // ---------------------------------------------------------------------
-    const W = 1080, H = 1440;
-    const PT = 4 / 3;
+    const W = 1080, H = 1440, PT = 4 / 3;
     const fromTop = (pt) => (1080 - pt) * PT;
     const LAYOUT = {
       labelX: 151.44 * PT, labelY: fromTop(876.18), labelSize: 29.07 * PT,
@@ -190,15 +341,20 @@
       urlX: 113.81 * PT, urlY: fromTop(192.97), urlSize: 20.99 * PT,
       cta: 'We fix that.', url: 'Planetcomcreative.ca'
     };
-    const ORANGE = '#f79320';
-    const WHITE = '#ffffff';
+    const ORANGE = '#f79320', BLUE = '#15bef0', WHITE = '#ffffff', INK = '#252525';
+    const TEMPLATES = {
+      creative: { src: 'template.png', label: ORANGE, headline: ORANGE, sub: WHITE, cta: ORANGE, url: WHITE, check: null },
+      it: { src: 'template-it.png', label: BLUE, headline: WHITE, sub: WHITE, cta: BLUE, url: WHITE, check: BLUE },
+      both: { src: 'template-both.png', label: INK, headline: INK, sub: INK, cta: ORANGE, url: INK, check: INK, fallback: 'white' }
+    };
+    const DEPT_NAME = { creative: 'Creative', it: 'IT Managed', both: 'Both' };
 
-    let templateImg = null;
-    const templateReady = new Promise((resolve) => {
+    const images = {};
+    const loadImg = (src) => images[src] ??= new Promise((resolve) => {
       const img = new Image();
-      img.onload = () => { templateImg = img; resolve(); };
-      img.onerror = () => resolve();
-      img.src = 'template.png';
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
     });
     const fontsReady = Promise.all([
       document.fonts.load(`700 100px "Fira Sans"`),
@@ -212,33 +368,42 @@
       let line = '';
       for (const w of words) {
         const test = line ? line + ' ' + w : w;
-        if (line && ctx.measureText(test).width > maxWidth) { lines.push(line); line = w; }
-        else line = test;
+        if (line && ctx.measureText(test).width > maxWidth) { lines.push(line); line = w; } else line = test;
       }
       if (line) lines.push(line);
       return lines;
     }
-
     const prettyQuotes = (s) => (s || '').replace(/'/g, '’').trim();
 
+    function drawFallback(ctx, kind) {
+      if (kind === 'white') {
+        ctx.fillStyle = WHITE; ctx.fillRect(0, 0, W, H);
+        const g = ctx.createLinearGradient(0, 0, W, 0); g.addColorStop(0, ORANGE); g.addColorStop(1, BLUE);
+        ctx.lineWidth = 44; ctx.strokeStyle = g; ctx.strokeRect(22, 22, W - 44, H - 44);
+      } else {
+        ctx.fillStyle = INK; ctx.fillRect(0, 0, W, H);
+        ctx.lineWidth = 44; ctx.strokeStyle = ORANGE; ctx.strokeRect(22, 22, W - 44, H - 44);
+      }
+    }
+
     async function renderPost(canvas, post) {
-      await Promise.all([fontsReady, templateReady]);
+      const t = TEMPLATES[post.department] || TEMPLATES.creative;
+      const [img] = await Promise.all([loadImg(t.src), fontsReady]);
       const ctx = canvas.getContext('2d');
       canvas.width = W; canvas.height = H;
-      if (templateImg) ctx.drawImage(templateImg, 0, 0, W, H);
-      else { ctx.fillStyle = '#252525'; ctx.fillRect(0, 0, W, H); ctx.lineWidth = 44; ctx.strokeStyle = ORANGE; ctx.strokeRect(22, 22, W - 44, H - 44); }
-
+      if (img) ctx.drawImage(img, 0, 0, W, H); else drawFallback(ctx, t.fallback);
       const L = LAYOUT;
       ctx.textBaseline = 'alphabetic';
 
-      // label (the check mark in front of it is part of the template)
-      const label = prettyQuotes(post.label).toUpperCase();
-      if (label) {
-        ctx.fillStyle = ORANGE; ctx.font = `400 ${L.labelSize}px "Fira Sans"`;
-        ctx.fillText(label, L.labelX, L.labelY);
+      const checkColour = t.check || (img ? null : t.label);
+      if (checkColour) {
+        // the check mark in front of the label (the orange template has it built in)
+        ctx.strokeStyle = checkColour; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath(); ctx.moveTo(155.6, 250.3); ctx.lineTo(170.4, 268.0); ctx.lineTo(192.8, 242.8); ctx.stroke();
       }
+      const label = prettyQuotes(post.label).toUpperCase();
+      if (label) { ctx.fillStyle = t.label; ctx.font = `400 ${L.labelSize}px "Fira Sans"`; ctx.fillText(label, L.labelX, L.labelY); }
 
-      // headline: the template's size, shrunk only when the text won't fit
       const headline = prettyQuotes(post.headline).toUpperCase();
       let size = L.headlineMax, lines = [];
       for (; size >= L.headlineMin; size -= 3) {
@@ -246,11 +411,10 @@
         lines = wrap(ctx, headline, L.headlineWidth);
         if (lines.length <= L.headlineLines && lines.every((l) => ctx.measureText(l).width <= L.headlineWidth)) break;
       }
-      ctx.fillStyle = ORANGE;
+      ctx.fillStyle = t.headline;
       let y = L.headlineY;
       lines.forEach((l, i) => { ctx.fillText(l, L.headlineX, y); if (i < lines.length - 1) y += size * L.headlineLeading; });
 
-      // sub-line: at the template's spot, or lower when the headline runs long
       const sub = prettyQuotes(post.subline);
       if (sub) {
         let subSize = L.sublineSize, subLines;
@@ -260,201 +424,488 @@
           subLines = sub.split(/\n/).flatMap((p) => wrap(ctx, p, L.sublineWidth));
           if (startY + (subLines.length - 1) * subSize * L.sublineLeading <= L.sublineMaxBottom) break;
         }
-        ctx.fillStyle = WHITE;
+        ctx.fillStyle = t.sub;
         subLines.forEach((l, i) => ctx.fillText(l, L.sublineX, startY + i * subSize * L.sublineLeading));
       }
 
-      // call to action and web address
-      ctx.fillStyle = ORANGE; ctx.font = `700 ${L.ctaSize}px "Fira Sans"`;
-      ctx.fillText(L.cta, L.ctaX, L.ctaY);
-      ctx.fillStyle = WHITE; ctx.font = `200 ${L.urlSize}px "Fira Sans"`;
-      ctx.fillText(L.url, L.urlX, L.urlY);
+      ctx.fillStyle = t.cta; ctx.font = `700 ${L.ctaSize}px "Fira Sans"`; ctx.fillText(L.cta, L.ctaX, L.ctaY);
+      ctx.fillStyle = t.url; ctx.font = `200 ${L.urlSize}px "Fira Sans"`; ctx.fillText(L.url, L.urlX, L.urlY);
     }
 
     // ---------------------------------------------------------------------
-    // Data
+    // Data and views
     // ---------------------------------------------------------------------
-    const STATUSES = ['pending', 'approved', 'scheduled', 'publishing', 'posted', 'denied', 'failed'];
-    const TAB_LIST = [
-      ['pending', 'To review'], ['approved', 'Approved'], ['scheduled', 'Scheduled'],
-      ['publishing', 'Publishing'], ['posted', 'Posted'], ['denied', 'Denied'], ['failed', 'Failed'], ['all', 'All']
-    ];
-    const STATUS_LABEL = {
-      pending: 'To review', approved: 'Approved', scheduled: 'Scheduled', publishing: 'Publishing',
-      posted: 'Posted', denied: 'Denied', failed: 'Failed'
-    };
-
     let posts = [];
-    let tab = 'pending';
-    let current = null; // post open in the editor (null id = new)
-
-    const $ = (id) => document.getElementById(id);
+    let tab = 'review';
+    let session = null;
+    const REVIEW = ['pending', 'approved', 'denied'];
+    const SCHEDULED = ['scheduled', 'publishing', 'failed'];
+    const inTab = (p, t) => t === 'review' ? REVIEW.includes(p.status) : t === 'scheduled' ? SCHEDULED.includes(p.status) : p.status === 'posted';
 
     function toast(text, isErr) {
       const t = $('toast');
       t.textContent = text; t.className = isErr ? 'err' : '';
       clearTimeout(toast.timer);
-      toast.timer = setTimeout(() => t.classList.add('hidden'), isErr ? 6000 : 2500);
+      toast.timer = setTimeout(() => t.classList.add('hidden'), isErr ? 7000 : 3200);
     }
-
     const fmtWhen = (iso) => iso ? new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
-    const toLocalInput = (iso) => {
-      if (!iso) return '';
-      const d = new Date(iso);
-      const pad = (n) => String(n).padStart(2, '0');
-      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    };
-    const fromLocalInput = (v) => v ? new Date(v).toISOString() : null;
+    const fmtDay = (iso) => new Date(iso).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+    const fmtTime = (iso) => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    const pad = (n) => String(n).padStart(2, '0');
+    const toLocalInput = (d) => d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}` : '';
     const isStuck = (p) => p.status === 'publishing' && p.dispatched_at && (Date.now() - new Date(p.dispatched_at)) > STUCK_MINUTES * 60000;
+    const friendly = (msg) => /webhook url is not set/i.test(msg || '')
+      ? 'Posting isn\'t connected yet (Make isn\'t set up). Nothing was posted; schedule it for later or try again once Make is connected.'
+      : msg;
+    const withDefaults = (p) => ({ ...p, department: p.department || 'creative', suggested_caption: p.suggested_caption || '' });
 
     async function load() {
-      const { data, error } = await supabase.from('planetcom_posts').select('*')
-        .order('scheduled_at', { ascending: true, nullsFirst: false })
-        .order('created_at', { ascending: true });
+      const { data, error } = await supabase.from('planetcom_posts').select('*').order('created_at', { ascending: true });
       if (error) { toast('Could not load posts: ' + error.message, true); return; }
-      posts = data;
-      renderTabs(); renderGrid();
+      posts = data.map(withDefaults);
+      render();
+    }
+
+    function render() {
+      renderTabs();
+      for (const t of ['review', 'scheduled', 'posted']) $('view-' + t).classList.toggle('hidden', tab !== t);
+      if (tab === 'review') renderReview();
+      if (tab === 'scheduled') renderScheduled();
+      if (tab === 'posted') renderPosted();
     }
 
     function renderTabs() {
       const nav = $('tabs'); nav.textContent = '';
-      for (const [key, name] of TAB_LIST) {
-        const n = key === 'all' ? posts.length : posts.filter((p) => p.status === key).length;
-        if (n === 0 && !['pending', 'approved', 'scheduled', 'posted', 'all'].includes(key) && tab !== key) continue;
-        const b = document.createElement('button');
-        b.className = key === tab ? 'active' : '';
-        b.textContent = name;
-        const c = document.createElement('span'); c.className = 'count'; c.textContent = n; b.append(c);
-        b.onclick = () => { tab = key; renderTabs(); renderGrid(); };
+      for (const [key, name] of [['review', 'To review'], ['scheduled', 'Scheduled'], ['posted', 'Posted']]) {
+        const b = el('button', key === tab ? 'active' : '', name);
+        b.append(el('span', 'count', posts.filter((p) => inTab(p, key)).length));
+        b.onclick = () => { tab = key; render(); };
         nav.append(b);
       }
     }
 
-    function statusChip(status) {
-      const s = document.createElement('span');
-      s.className = 'chip st st-' + status; s.textContent = STATUS_LABEL[status] || status;
-      return s;
+    function thumb(p) {
+      const t = el('div', 'thumb');
+      if (p.image_url) {
+        const img = el('img'); img.loading = 'lazy'; img.src = p.image_url; img.alt = p.headline || '';
+        t.append(img);
+        t.onclick = () => { $('zoom').querySelector('img').src = p.image_url; $('zoom').showModal(); };
+      } else t.textContent = 'No image yet';
+      return t;
     }
+    const deptChip = (d) => el('span', 'dept dept-' + (d || 'creative'), DEPT_NAME[d] || 'Creative');
 
-    function renderGrid() {
-      const grid = $('grid'); grid.textContent = '';
-      const list = tab === 'all' ? posts : posts.filter((p) => p.status === tab);
-      if (!list.length) {
-        const e = document.createElement('div'); e.className = 'empty';
-        e.textContent = tab === 'pending' ? 'Nothing waiting for review.' : 'No posts here.';
-        grid.append(e); return;
-      }
+    // ---- To review
+    function renderReview() {
+      const grid = $('review-grid'); grid.textContent = '';
+      const list = posts.filter((p) => inTab(p, 'review'));
+      if (!list.length) { grid.append(el('div', 'empty', 'Nothing waiting for review. Generate a batch above.')); return; }
       for (const p of list) {
-        const card = document.createElement('div'); card.className = 'card';
-        const thumb = document.createElement('div'); thumb.className = 'thumb';
-        if (p.image_url) { const img = document.createElement('img'); img.loading = 'lazy'; img.src = p.image_url; img.alt = ''; thumb.append(img); }
-        else thumb.textContent = 'No image yet';
-        const body = document.createElement('div'); body.className = 'body';
-        const meta = document.createElement('div'); meta.className = 'meta';
-        meta.append(statusChip(isStuck(p) ? 'failed' : p.status));
-        for (const pl of p.platforms || []) { const c = document.createElement('span'); c.className = 'chip'; c.textContent = pl === 'facebook' ? 'FB' : 'IG'; meta.append(c); }
-        const when = p.status === 'posted' ? p.posted_at : p.scheduled_at;
-        if (when) { const w = document.createElement('span'); w.style.color = 'var(--muted)'; w.textContent = fmtWhen(when); meta.append(w); }
-        const head = document.createElement('div'); head.className = 'head'; head.textContent = p.headline || '(no headline)';
-        const cap = document.createElement('div'); cap.className = 'cap'; cap.textContent = p.caption;
-        body.append(meta, head, cap);
-        card.append(thumb, body);
-        card.onclick = () => openEditor(p);
+        const card = el('div', 'card');
+        const body = el('div', 'body');
+        const meta = el('div'); meta.style.cssText = 'display:flex;gap:6px;align-items:center'; meta.append(deptChip(p.department));
+        body.append(meta, el('div', 'head', p.headline || '(no headline)'), el('div', 'cap', p.caption || p.suggested_caption));
+        if (p.revision_note) body.append(el('div', 'note-chip', 'Note: ' + p.revision_note));
+        const acts = el('div', 'actions');
+        const a = el('button', 'good', 'Approve'); a.onclick = () => openApprove(p);
+        const r = el('button', '', 'Revise'); r.onclick = () => openRevise(p);
+        const d = el('button', 'bad', 'Delete'); d.onclick = () => deletePost(p);
+        acts.append(a, r, d); body.append(acts);
+        card.append(thumb(p), body);
         grid.append(card);
       }
     }
 
-    // ---------------------------------------------------------------------
-    // Editor
-    // ---------------------------------------------------------------------
-    const fields = ['label', 'headline', 'subline', 'caption'];
+    // ---- Scheduled
+    function renderScheduled() {
+      const box = $('sched-list'); box.textContent = '';
+      const list = posts.filter((p) => inTab(p, 'scheduled')).sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at));
+      if (!list.length) { box.append(el('div', 'empty', 'Nothing scheduled. Approve a post to schedule it.')); return; }
+      let lastDay = '';
+      for (const p of list) {
+        const day = p.scheduled_at ? fmtDay(p.scheduled_at) : 'No date';
+        if (day !== lastDay) { box.append(el('div', 'day', day)); lastDay = day; }
+        const row = el('div', 'row');
+        const when = el('div', 'when'); when.append(el('b', '', p.scheduled_at ? fmtTime(p.scheduled_at) : '—'));
+        const chips = el('div'); chips.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;margin-top:4px';
+        chips.append(deptChip(p.department));
+        for (const pl of p.platforms || []) chips.append(el('span', 'chip', pl === 'facebook' ? 'Facebook' : 'Instagram'));
+        if (p.status === 'publishing') chips.append(el('span', 'chip st-publishing', isStuck(p) ? 'No confirmation' : 'Posting…'));
+        if (p.status === 'failed') chips.append(el('span', 'chip st-failed', 'Failed'));
+        when.append(chips);
+        const what = el('div', 'what');
+        what.append(el('div', 'head', p.headline), el('div', 'cap', p.caption));
+        if (p.status === 'failed' && p.error) what.append(el('div', 'cap', 'Error: ' + p.error));
+        const acts = el('div', 'acts');
+        if (p.status === 'scheduled' || p.status === 'failed' || isStuck(p)) {
+          const c = el('button', 'small', p.status === 'scheduled' ? 'Change' : 'Retry'); c.onclick = () => openApprove(p);
+          const u = el('button', 'small', 'Back to review'); u.onclick = () => unschedule(p);
+          acts.append(c, u);
+        }
+        row.append(thumb(p), when, what, acts);
+        box.append(row);
+      }
+    }
 
-    function readForm() {
+    // ---- Posted (likes, comments and reach from Meta)
+    let metaToken = null;
+    const statsCache = new Map();
+
+    async function getMetaToken() {
+      if (metaToken !== null) return metaToken;
+      const { data } = await supabase.from('planetcom_admin_settings').select('value').eq('key', 'meta_page_token').maybeSingle();
+      metaToken = data?.value || '';
+      return metaToken;
+    }
+
+    async function graph(path, params = {}, token = metaToken) {
+      const u = new URL(GRAPH + '/' + path);
+      for (const [k, v] of Object.entries({ ...params, access_token: token })) u.searchParams.set(k, v);
+      const r = await fetch(u);
+      const j = await r.json();
+      if (j.error) throw new Error(j.error.message);
+      return j;
+    }
+    const firstValue = (ins) => ins?.data?.[0]?.values?.[0]?.value ?? null;
+
+    async function fetchStats(p) {
+      const out = {};
+      if (p.facebook_post_id) {
+        try {
+          const [post, ins] = await Promise.all([
+            graph(p.facebook_post_id, { fields: 'permalink_url,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(3){message,from{name}}' }),
+            graph(p.facebook_post_id + '/insights', { metric: 'post_impressions_unique' }).catch(() => null)
+          ]);
+          out.facebook = {
+            likes: post.reactions?.summary?.total_count ?? 0, comments: post.comments?.summary?.total_count ?? 0,
+            reach: firstValue(ins), link: post.permalink_url,
+            latest: (post.comments?.data || []).map((c) => ({ who: c.from?.name || 'Someone', text: c.message }))
+          };
+        } catch (e) { out.facebook = { error: e.message }; }
+      }
+      if (p.instagram_post_id) {
+        try {
+          const [media, ins] = await Promise.all([
+            graph(p.instagram_post_id, { fields: 'permalink,like_count,comments_count,comments.limit(3){text,username}' }),
+            graph(p.instagram_post_id + '/insights', { metric: 'reach' }).catch(() => null)
+          ]);
+          out.instagram = {
+            likes: media.like_count ?? 0, comments: media.comments_count ?? 0, reach: firstValue(ins), link: media.permalink,
+            latest: (media.comments?.data || []).map((c) => ({ who: c.username || 'Someone', text: c.text }))
+          };
+        } catch (e) { out.instagram = { error: e.message }; }
+      }
+      return out;
+    }
+
+    function statsBlock(stats) {
+      const box = el('div', 'stats');
+      const comments = el('div', 'comments');
+      for (const [key, name] of [['facebook', 'Facebook'], ['instagram', 'Instagram']]) {
+        const s = stats[key]; if (!s) continue;
+        const pl = el('span', 'pl');
+        if (s.link) { const a = el('a', '', name); a.href = s.link; a.target = '_blank'; a.rel = 'noopener'; a.style.color = 'inherit'; pl.append(a); } else pl.textContent = name;
+        box.append(pl);
+        if (s.error) { const e = el('span', 'muted', 'Couldn\'t load: ' + s.error); e.style.gridColumn = 'span 3'; box.append(e); continue; }
+        for (const [n, label] of [[s.likes, 'likes'], [s.comments, 'comments'], [s.reach, 'reach']]) {
+          const c = el('span', 'n', n == null ? '—' : String(n)); c.append(el('small', '', label)); box.append(c);
+        }
+        for (const c of s.latest) { const line = el('div'); line.append(el('b', '', c.who + ': '), document.createTextNode(c.text || '')); comments.append(line); }
+      }
+      const out = el('div'); out.style.cssText = 'display:flex;flex-direction:column;gap:8px';
+      out.append(box); if (comments.childElementCount) out.append(comments);
+      return out;
+    }
+
+    async function renderPosted(force) {
+      const grid = $('posted-grid'); grid.textContent = '';
+      const list = posts.filter((p) => inTab(p, 'posted')).sort((a, b) => new Date(b.posted_at) - new Date(a.posted_at));
+      const banner = $('posted-banner');
+      if (!list.length) { grid.append(el('div', 'empty', 'Nothing posted yet.')); banner.classList.add('hidden'); return; }
+      const token = await getMetaToken();
+      banner.classList.toggle('hidden', !!token);
+      banner.textContent = 'Add a Meta Page access token in Settings to see likes, comments and reach here.';
+      for (const p of list) {
+        const card = el('div', 'card');
+        const body = el('div', 'body');
+        const meta = el('div'); meta.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap';
+        meta.append(deptChip(p.department), el('span', 'muted', 'Posted ' + fmtWhen(p.posted_at)));
+        body.append(meta, el('div', 'head', p.headline));
+        const slot = el('div', 'muted', '');
+        body.append(slot);
+        card.append(thumb(p), body);
+        grid.append(card);
+        if (!token) continue;
+        if (!p.facebook_post_id && !p.instagram_post_id) { slot.textContent = 'No Facebook or Instagram post ID was saved for this one.'; continue; }
+        slot.textContent = 'Loading numbers…';
+        (async () => {
+          if (force || !statsCache.has(p.id)) statsCache.set(p.id, await fetchStats(p));
+          slot.replaceWith(statsBlock(statsCache.get(p.id)));
+        })();
+      }
+    }
+    $('stats-refresh').onclick = () => renderPosted(true);
+
+    // ---------------------------------------------------------------------
+    // Caption box with a light suggestion behind it. Tab accepts the rest.
+    // ---------------------------------------------------------------------
+    function ghostCaption(textarea, hint) {
+      const ghost = textarea.parentElement.querySelector('.ghost');
+      let suggestion = '';
+      const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      const showing = () => suggestion && suggestion.startsWith(textarea.value) && textarea.value.length < suggestion.length;
+      const update = () => {
+        const v = textarea.value;
+        ghost.innerHTML = showing() ? esc(v) + '<span class="rest">' + esc(suggestion.slice(v.length)) + '</span>' : '';
+        ghost.scrollTop = textarea.scrollTop;
+        hint.textContent = '';
+        if (showing()) hint.innerHTML = 'Suggested caption in grey. Press <kbd>Tab</kbd> to accept it, or type your own.';
+        else if (suggestion && v !== suggestion) {
+          hint.append('Want the suggestion back? ');
+          const a = el('a', '', 'Use suggested caption');
+          a.onclick = () => { textarea.value = suggestion; update(); textarea.focus(); };
+          hint.append(a);
+        }
+      };
+      textarea.addEventListener('input', update);
+      textarea.addEventListener('scroll', () => { ghost.scrollTop = textarea.scrollTop; });
+      textarea.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab' && !e.shiftKey && showing()) {
+          e.preventDefault(); textarea.value = suggestion; update();
+          textarea.setSelectionRange(suggestion.length, suggestion.length);
+        }
+      });
+      return { set(value, sugg) { suggestion = sugg || ''; textarea.value = value || ''; update(); } };
+    }
+    const apCaption = ghostCaption($('ap-caption'), $('ap-caption-hint'));
+    const rvCaption = ghostCaption($('rv-caption'), $('rv-caption-hint'));
+
+    // ---------------------------------------------------------------------
+    // Approve: platforms, caption and time, then schedule or post now
+    // ---------------------------------------------------------------------
+    function suggestTime(excludeId) {
+      const taken = new Set(posts.filter((p) => p.id !== excludeId && ['scheduled', 'publishing'].includes(p.status) && p.scheduled_at)
+        .map((p) => new Date(p.scheduled_at).toDateString()));
+      const earliest = Date.now() + 60 * 60000;
+      const d = new Date(); d.setHours(SLOT_HOUR, 0, 0, 0);
+      for (let i = 0; i < 180; i++, d.setDate(d.getDate() + 1)) {
+        if (SLOT_DAYS.includes(d.getDay()) && d.getTime() > earliest && !taken.has(d.toDateString())) return new Date(d);
+      }
+      return new Date(earliest);
+    }
+
+    let approving = null;
+    function openApprove(p) {
+      approving = p;
+      $('ap-title').textContent = p.status === 'scheduled' ? 'Change schedule' : REVIEW.includes(p.status) ? 'Approve post' : 'Try again';
+      $('ap-img').src = p.image_url || '';
+      const pl = p.platforms?.length ? p.platforms : ['facebook', 'instagram'];
+      $('ap-fb').checked = pl.includes('facebook'); $('ap-ig').checked = pl.includes('instagram');
+      apCaption.set(p.caption, p.suggested_caption);
+      const keep = p.status === 'scheduled' && p.scheduled_at && new Date(p.scheduled_at) > new Date();
+      const when = keep ? new Date(p.scheduled_at) : suggestTime(p.id);
+      $('ap-time').value = toLocalInput(when);
+      $('ap-time-hint').textContent = keep ? 'Currently scheduled for ' + fmtWhen(p.scheduled_at) + '.'
+        : 'Suggested: the next open Monday, Wednesday or Friday at 10:00 AM. Change it if you like.';
+      document.querySelector('input[name=ap-when][value=schedule]').checked = true;
+      syncApprove();
+      $('dlg-approve').showModal();
+    }
+    function syncApprove() {
+      const now = document.querySelector('input[name=ap-when]:checked').value === 'now';
+      $('ap-sched').classList.toggle('hidden', now);
+      const t = $('ap-time').value ? new Date($('ap-time').value) : null;
+      $('ap-go').textContent = now ? 'Post now' : t ? 'Schedule for ' + fmtWhen(t.toISOString()) : 'Schedule';
+    }
+    document.querySelectorAll('input[name=ap-when]').forEach((r) => r.addEventListener('change', syncApprove));
+    $('ap-time').addEventListener('input', syncApprove);
+
+    $('ap-go').onclick = () => busy($('ap-go'), async () => {
+      const p = approving;
       const platforms = [];
-      if ($('f-fb').checked) platforms.push('facebook');
-      if ($('f-ig').checked) platforms.push('instagram');
-      return {
-        label: $('f-label').value.trim(),
-        headline: $('f-headline').value.trim(),
-        subline: $('f-subline').value.trim(),
-        caption: $('f-caption').value.trim(),
-        platforms,
-        scheduled_at: fromLocalInput($('f-when').value)
-      };
-    }
-
-    let previewTimer;
-    function schedulePreview() {
-      clearTimeout(previewTimer);
-      previewTimer = setTimeout(() => renderPost($('preview'), readForm()), 120);
-      $('cap-count').textContent = `${$('f-caption').value.length} / 2200`;
-    }
-    for (const id of ['f-label', 'f-headline', 'f-subline', 'f-caption']) $(id).addEventListener('input', schedulePreview);
-
-    function openEditor(p) {
-      current = p || { id: null, status: 'pending', label: '', headline: '', subline: '', caption: '', platforms: ['facebook', 'instagram'], scheduled_at: null };
-      for (const f of fields) $('f-' + f).value = current[f] || '';
-      $('f-fb').checked = current.platforms?.includes('facebook');
-      $('f-ig').checked = current.platforms?.includes('instagram');
-      $('f-when').value = toLocalInput(current.scheduled_at);
-      $('ed-title').textContent = current.id ? 'Post' : 'New post';
-      const st = $('ed-status'); st.className = 'chip st st-' + current.status; st.textContent = STATUS_LABEL[current.status];
-
-      const locked = ['publishing', 'posted'].includes(current.status);
-      for (const id of ['f-label', 'f-headline', 'f-subline', 'f-caption', 'f-fb', 'f-ig', 'f-when']) $(id).disabled = locked;
-
-      const note = $('ed-note'); note.className = 'note hidden';
-      const showNote = (text, err) => { note.textContent = text; note.className = 'note' + (err ? ' err' : ''); };
-      if (current.status === 'denied' && current.deny_reason) showNote('Denied: ' + current.deny_reason);
-      if (current.status === 'failed') showNote('Posting failed: ' + (current.error || 'no details') + '. Fix it and approve again.', true);
-      if (current.status === 'scheduled') showNote('Scheduled for ' + fmtWhen(current.scheduled_at) + '. It will be sent to Facebook/Instagram within 5 minutes of that time.');
-      if (current.status === 'publishing') showNote(isStuck(current)
-        ? `Sent to Make ${fmtWhen(current.dispatched_at)} but no confirmation came back. Check the Make scenario's history, then retry if it didn't post.`
-        : 'Sent to Make ' + fmtWhen(current.dispatched_at) + '. Waiting for confirmation.', isStuck(current));
-      if (current.status === 'posted') showNote('Posted ' + fmtWhen(current.posted_at) +
-        (current.facebook_post_id ? ` · Facebook ID ${current.facebook_post_id}` : '') +
-        (current.instagram_post_id ? ` · Instagram ID ${current.instagram_post_id}` : ''));
-
-      renderActions();
-      schedulePreview();
-      $('editor').showModal();
-    }
-
-    function button(text, cls, fn) {
-      const b = document.createElement('button');
-      b.textContent = text; if (cls) b.className = cls;
-      b.onclick = async () => {
-        const all = $('ed-actions').querySelectorAll('button');
-        all.forEach((x) => x.disabled = true);
-        try { await fn(); } catch (e) { toast(e.message || String(e), true); } finally { all.forEach((x) => x.disabled = false); }
-      };
-      return b;
-    }
-
-    function renderActions() {
-      const a = $('ed-actions'); a.textContent = '';
-      const s = current.status;
-      const left = [], right = [];
-      if (current.id && !['publishing', 'posted'].includes(s)) left.push(button('Delete', 'bad', doDelete));
-      if (s === 'publishing' && isStuck(current)) right.push(button('Retry', 'primary', () => setStatus('approved', {}, 'Moved back to Approved')));
-      if (['pending', 'denied', 'failed'].includes(s)) {
-        if (s !== 'denied') right.push(button('Deny', 'bad', doDeny));
-        right.push(button('Save', '', () => save(s === 'failed' ? 'pending' : s)));
-        right.push(button('Approve', 'good', () => save('approved')));
+      if ($('ap-fb').checked) platforms.push('facebook');
+      if ($('ap-ig').checked) platforms.push('instagram');
+      if (!platforms.length) throw new Error('Pick Facebook, Instagram or both');
+      const caption = $('ap-caption').value.trim();
+      if (!caption) throw new Error('The caption is empty. Press Tab in the caption box to use the suggestion.');
+      const now = document.querySelector('input[name=ap-when]:checked').value === 'now';
+      let when;
+      if (now) {
+        const where = platforms.map((x) => x === 'facebook' ? 'Facebook' : 'Instagram').join(' and ');
+        if (!confirm(`Post this to ${where} right now?`)) return;
+        when = new Date().toISOString();
+      } else {
+        if (!$('ap-time').value) throw new Error('Pick a date and time');
+        const t = new Date($('ap-time').value);
+        if (t <= new Date()) throw new Error('That time has passed. Pick a later time, or choose Post right now.');
+        when = t.toISOString();
       }
-      if (s === 'approved') {
-        right.push(button('Back to review', '', () => save('pending')));
-        right.push(button('Save', '', () => save('approved')));
-        right.push(button('Publish now', '', doPublishNow));
-        right.push(button('Schedule', 'primary', doSchedule));
+      if (!p.image_url) await saveImage(p, p);
+      const { data, error } = await supabase.from('planetcom_posts')
+        .update({ platforms, caption, status: 'scheduled', scheduled_at: when, revision_note: null, error: null })
+        .eq('id', p.id).select().single();
+      if (error) throw new Error(friendly(error.message));
+      replace(data);
+      $('dlg-approve').close();
+      toast(data.status === 'publishing' ? 'Sent for posting' : 'Scheduled for ' + fmtWhen(data.scheduled_at));
+    });
+
+    async function unschedule(p) {
+      const { data, error } = await supabase.from('planetcom_posts').update({ status: 'pending', scheduled_at: null }).eq('id', p.id).select().single();
+      if (error) return toast(error.message, true);
+      replace(data); toast('Moved back to To review');
+    }
+
+    async function deletePost(p) {
+      if (!confirm('Delete this post? This cannot be undone.')) return;
+      const { error } = await supabase.from('planetcom_posts').delete().eq('id', p.id);
+      if (error) return toast(error.message, true);
+      posts = posts.filter((x) => x.id !== p.id); render(); toast('Deleted');
+    }
+
+    // ---------------------------------------------------------------------
+    // Revise: edit the text, or ask the AI to rewrite it
+    // ---------------------------------------------------------------------
+    let revising = null, rvDept = 'creative';
+    const rvForm = () => ({
+      department: rvDept, label: $('rv-label').value.trim(), headline: $('rv-headline').value.trim(),
+      subline: $('rv-subline').value.trim(), caption: $('rv-caption').value.trim()
+    });
+    let rvTimer;
+    const rvPreview = () => { clearTimeout(rvTimer); rvTimer = setTimeout(() => renderPost($('rv-canvas'), rvForm()), 100); };
+    for (const id of ['rv-label', 'rv-headline', 'rv-subline']) $(id).addEventListener('input', rvPreview);
+    const setPills = (box, value) => box.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.d === value));
+    $('rv-dept').querySelectorAll('button').forEach((b) => b.onclick = () => { rvDept = b.dataset.d; setPills($('rv-dept'), rvDept); rvPreview(); });
+
+    function openRevise(p) {
+      revising = p; rvDept = p.department || 'creative'; setPills($('rv-dept'), rvDept);
+      $('rv-label').value = p.label || ''; $('rv-headline').value = p.headline || ''; $('rv-subline').value = p.subline || '';
+      rvCaption.set(p.caption, p.suggested_caption);
+      revising._suggestion = p.suggested_caption;
+      $('rv-note').value = p.revision_note || '';
+      rvPreview();
+      $('dlg-revise').showModal();
+    }
+
+    $('rv-save').onclick = () => busy($('rv-save'), async () => {
+      const f = rvForm();
+      if (!f.headline) throw new Error('Headline is empty');
+      const image_url = await uploadImage(revising.id, f);
+      const { data, error } = await supabase.from('planetcom_posts')
+        .update({ ...f, suggested_caption: revising._suggestion || '', image_url, revision_note: $('rv-note').value.trim() || null })
+        .eq('id', revising.id).select().single();
+      if (error) throw error;
+      replace(data); $('dlg-revise').close(); toast('Saved');
+    });
+
+    $('rv-ai').onclick = () => busy($('rv-ai'), async () => {
+      const f = rvForm();
+      const [post] = await writePosts({ department: f.department, count: 1, revise: { ...f, caption: f.caption || revising._suggestion, note: $('rv-note').value.trim() } });
+      if (!post) throw new Error('No rewrite came back, try again');
+      $('rv-label').value = post.label; $('rv-headline').value = post.headline; $('rv-subline').value = post.subline;
+      revising._suggestion = post.caption;
+      rvCaption.set('', post.caption);
+      rvPreview();
+      toast(post.sample ? 'Sample rewrite shown (the AI writer isn\'t connected yet). Save to keep it.' : 'Rewritten. Save to keep it.');
+    });
+
+    // ---------------------------------------------------------------------
+    // Generate: ask the writer for posts, or use samples until it's set up
+    // ---------------------------------------------------------------------
+    let genDept = 'creative';
+    $('gen-dept').querySelectorAll('button').forEach((b) => b.onclick = () => { genDept = b.dataset.d; setPills($('gen-dept'), genDept); });
+
+    const FOCUS = {
+      creative: ['getting enquiries and sales', 'trust, proof and reviews', 'phones and speed', 'being found on Google', 'design, brand and first impressions', 'keeping the site up to date'],
+      it: ['passwords and sign-in security', 'backups and recovery', 'support and downtime', 'email and Microsoft 365 accounts', 'networks, Wi-Fi and devices', 'old hardware and planning'],
+      both: ['domains, hosting and email', 'security across the website and office', 'one partner instead of many vendors', 'growth the setup can\'t keep up with', 'from website form to inbox', 'keeping everything current']
+    };
+
+    let writerOffline = false;
+    async function writePosts(req) {
+      if (!writerOffline) {
+        const r = await fetch(GENERATE_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+          body: JSON.stringify(req)
+        }).catch(() => null);
+        if (r) {
+          const j = await r.json().catch(() => ({}));
+          if (r.ok && Array.isArray(j.posts)) return j.posts.map((p) => ({ ...p, department: req.department }));
+          if (j.reason !== 'not_configured' && r.status !== 404 && r.status !== 405) throw new Error(j.error || 'The writer failed, try again');
+        }
+        writerOffline = true;
       }
-      if (s === 'scheduled') {
-        right.push(button('Unschedule', '', () => save('approved')));
-        right.push(button('Save changes', 'primary', () => save('scheduled')));
+      return samplePosts(req);
+    }
+
+    function samplePosts(req) {
+      const used = new Set(posts.map((p) => (p.headline || '').toLowerCase()).concat((req.avoid || []).map((h) => h.toLowerCase())));
+      let pool = SAMPLE_POSTS.filter((s) => s.department === req.department && !used.has(s.headline.toLowerCase()));
+      if (!pool.length) pool = SAMPLE_POSTS.filter((s) => s.department === req.department);
+      pool = pool.slice().sort(() => Math.random() - 0.5);
+      return pool.slice(0, req.count || 1).map((s) => ({ ...s, sample: true }));
+    }
+
+    $('gen-go').onclick = () => busy($('gen-go'), async () => {
+      const status = $('gen-status');
+      const count = Math.min(40, Math.max(1, Number($('gen-count').value) || 20));
+      const mode = document.querySelector('input[name=gen-mode]:checked').value;
+      const idea = $('gen-idea').value.trim();
+      const replacing = mode === 'replace' ? posts.filter((p) => inTab(p, 'review')) : [];
+      if (replacing.length && !confirm(`Replace the ${replacing.length} post${replacing.length === 1 ? '' : 's'} waiting for review with a new batch?`)) return;
+
+      status.textContent = 'Writing posts…';
+      const avoid = posts.filter((p) => !replacing.includes(p)).map((p) => p.headline).filter(Boolean);
+      const chunks = [];
+      for (let n = count, i = 0; n > 0; n -= PER_REQUEST, i++) {
+        chunks.push({ department: genDept, count: Math.min(PER_REQUEST, n), idea, avoid, focus: FOCUS[genDept][i % FOCUS[genDept].length] });
       }
-      a.append(...left);
-      const sp = document.createElement('span'); sp.className = 'spacer'; a.append(sp);
-      a.append(...right);
+      // samples come from one shared pool, so ask for them in one go
+      const results = writerOffline
+        ? [{ status: 'fulfilled', value: samplePosts({ department: genDept, count, avoid }) }]
+        : await Promise.allSettled(chunks.map(writePosts));
+      let written = results.filter((r) => r.status === 'fulfilled').flatMap((r) => r.value);
+      if (written.some((p) => p.sample) && written.length < count) written = samplePosts({ department: genDept, count, avoid });
+      const failed = results.find((r) => r.status === 'rejected');
+      if (!written.length) throw new Error(failed?.reason?.message || 'Nothing came back, try again');
+      const seen = new Set();
+      written = written.filter((p) => { const k = p.headline.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+
+      if (replacing.length) {
+        const { error } = await supabase.from('planetcom_posts').delete().in('id', replacing.map((p) => p.id));
+        if (error) throw error;
+        posts = posts.filter((p) => !replacing.includes(p));
+      }
+      tab = 'review';
+      const added = await addPosts(written, (i) => { status.textContent = `Drawing images ${i} of ${written.length}…`; });
+      status.textContent = '';
+      render();
+      const sample = written.some((p) => p.sample);
+      toast(`${added} new post${added === 1 ? '' : 's'} to review`
+        + (sample ? ' (built-in samples: the AI writer isn\'t connected yet)' : '')
+        + (failed ? '. Some failed to write.' : ''));
+    });
+
+    // Inserts posts, then draws and uploads each image.
+    async function addPosts(items, progress) {
+      let done = 0;
+      for (const it of items) {
+        progress?.(done + 1);
+        const row = {
+          status: 'pending', department: ['creative', 'it', 'both'].includes(it.department) ? it.department : 'creative',
+          label: String(it.label || ''), headline: String(it.headline || ''), subline: String(it.subline || ''),
+          caption: '', suggested_caption: String(it.caption || ''), platforms: ['facebook', 'instagram']
+        };
+        const { data, error } = await supabase.from('planetcom_posts').insert(row).select().single();
+        if (error) throw error;
+        const image_url = await uploadImage(data.id, row);
+        const { data: upd, error: e2 } = await supabase.from('planetcom_posts').update({ image_url }).eq('id', data.id).select().single();
+        if (e2) throw e2;
+        posts.push(withDefaults(upd)); done++;
+        if (done % 4 === 0) render();
+      }
+      return done;
     }
 
     async function uploadImage(id, post) {
@@ -466,132 +917,95 @@
       if (error) throw new Error('Image upload failed: ' + error.message);
       return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
     }
-
-    // Saves the form, re-renders the image, and sets the given status.
-    async function save(status, extra = {}) {
-      const form = readForm();
-      if (!form.headline) throw new Error('Headline is empty');
-      if (!form.platforms.length) throw new Error('Pick Facebook, Instagram or both');
-      let id = current.id;
-      if (!id) {
-        const { data, error } = await supabase.from('planetcom_posts').insert({ ...form, status: 'pending' }).select().single();
-        if (error) throw error;
-        id = data.id;
-      }
-      const image_url = await uploadImage(id, form);
-      const { data, error } = await supabase.from('planetcom_posts')
-        .update({ ...form, image_url, status, deny_reason: status === 'denied' ? extra.deny_reason : null, ...extra })
-        .eq('id', id).select().single();
+    async function saveImage(p, post) {
+      const image_url = await uploadImage(p.id, post);
+      const { error } = await supabase.from('planetcom_posts').update({ image_url }).eq('id', p.id);
       if (error) throw error;
-      finish(data, {
-        pending: 'Saved', approved: 'Approved', denied: 'Denied',
-        scheduled: 'Scheduled for ' + fmtWhen(data.scheduled_at), publishing: 'Sent for posting'
-      }[data.status] || 'Saved');
+      p.image_url = image_url;
     }
 
-    async function setStatus(status, extra, msg) {
-      const { data, error } = await supabase.from('planetcom_posts').update({ status, ...extra }).eq('id', current.id).select().single();
-      if (error) throw error;
-      finish(data, msg);
-    }
-
-    function finish(row, msg) {
+    function replace(row) {
+      row = withDefaults(row);
       const i = posts.findIndex((p) => p.id === row.id);
       if (i >= 0) posts[i] = row; else posts.push(row);
-      $('editor').close();
-      toast(msg);
-      renderTabs(); renderGrid();
+      render();
     }
 
-    async function doDeny() {
-      const reason = prompt('Why deny this one? (optional — helps the next batch)');
-      if (reason === null) return;
-      await save('denied', { deny_reason: reason.trim() || null });
+    async function busy(btn, fn) {
+      const label = btn.textContent;
+      btn.disabled = true;
+      try { await fn(); }
+      catch (e) { toast(friendly(e.message || String(e)), true); $('gen-status').textContent = ''; }
+      finally { btn.disabled = false; if (btn.id === 'ap-go') syncApprove(); else btn.textContent = label; }
     }
-
-    async function doSchedule() {
-      const when = fromLocalInput($('f-when').value);
-      if (!when) throw new Error('Pick a date and time first');
-      if (new Date(when) <= new Date()) throw new Error('That time has passed. Use Publish now instead.');
-      await save('scheduled');
-    }
-
-    async function doPublishNow() {
-      const form = readForm();
-      const where = form.platforms.map((p) => p === 'facebook' ? 'Facebook' : 'Instagram').join(' and ');
-      if (!confirm(`Post this to ${where} now?`)) return;
-      $('f-when').value = toLocalInput(new Date().toISOString());
-      await save('scheduled', { scheduled_at: new Date().toISOString() });
-    }
-
-    async function doDelete() {
-      if (!confirm('Delete this post? This cannot be undone.')) return;
-      const { error } = await supabase.from('planetcom_posts').delete().eq('id', current.id);
-      if (error) throw error;
-      posts = posts.filter((p) => p.id !== current.id);
-      $('editor').close(); toast('Deleted'); renderTabs(); renderGrid();
-    }
-
-    $('ed-close').onclick = () => $('editor').close();
-    $('btn-new').onclick = () => openEditor(null);
 
     // ---------------------------------------------------------------------
-    // Import batch
+    // Settings
     // ---------------------------------------------------------------------
-    $('btn-import').onclick = () => { $('imp-msg').textContent = ''; $('importer').showModal(); };
-    $('imp-close').onclick = () => $('importer').close();
-    $('imp-go').onclick = async () => {
-      const msg = $('imp-msg'); msg.textContent = '';
-      let items;
-      try {
-        const raw = $('imp-text').value.trim().replace(/^```(json)?|```$/g, '');
-        items = JSON.parse(raw);
-        if (!Array.isArray(items)) items = [items];
-      } catch { msg.textContent = 'That isn\'t valid batch text. Paste exactly what Claude gave you.'; return; }
-      const btn = $('imp-go'); btn.disabled = true;
-      let done = 0;
-      try {
-        for (const it of items) {
-          btn.textContent = `Importing ${done + 1} of ${items.length}…`;
-          const row = {
-            status: 'pending',
-            label: String(it.label || ''), headline: String(it.headline || ''),
-            subline: String(it.subline || ''), caption: String(it.caption || ''),
-            platforms: Array.isArray(it.platforms) && it.platforms.length ? it.platforms.filter((p) => ['facebook', 'instagram'].includes(p)) : ['facebook', 'instagram'],
-            scheduled_at: it.scheduled_at ? new Date(it.scheduled_at).toISOString() : null
-          };
-          const { data, error } = await supabase.from('planetcom_posts').insert(row).select().single();
-          if (error) throw error;
-          const image_url = await uploadImage(data.id, row);
-          const { data: upd, error: e2 } = await supabase.from('planetcom_posts').update({ image_url }).eq('id', data.id).select().single();
-          if (e2) throw e2;
-          posts.push(upd); done++;
-        }
-        $('importer').close(); $('imp-text').value = '';
-        toast(`Imported ${done} posts`);
-        tab = 'pending'; renderTabs(); renderGrid();
-      } catch (e) {
-        msg.textContent = `Stopped after ${done} of ${items.length}: ${e.message}`;
-        renderTabs(); renderGrid();
-      } finally { btn.disabled = false; btn.textContent = 'Import'; }
+    const say = (id, text, ok) => { $(id).textContent = text; $(id).className = 'msg' + (ok ? ' ok' : ''); };
+    $('btn-settings').onclick = async () => {
+      $('set-email').textContent = 'Signed in as ' + session.user.email;
+      for (const id of ['pw-msg', 'meta-msg', 'imp-msg']) say(id, '');
+      $('pw-form').reset();
+      $('meta-token').value = await getMetaToken();
+      $('dlg-settings').showModal();
     };
 
+    $('pw-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const cur = $('pw-current').value, nw = $('pw-new').value, cf = $('pw-confirm').value;
+      if (nw.length < 8) return say('pw-msg', 'Use at least 8 characters.');
+      if (nw !== cf) return say('pw-msg', 'The new passwords don\'t match.');
+      if (nw === cur) return say('pw-msg', 'The new password is the same as the current one.');
+      const { error: signErr } = await supabase.auth.signInWithPassword({ email: session.user.email, password: cur });
+      if (signErr) return say('pw-msg', 'Current password is wrong.');
+      const { error } = await supabase.auth.updateUser({ password: nw });
+      if (error) return say('pw-msg', error.message);
+      $('pw-form').reset();
+      say('pw-msg', 'Password changed.', true);
+    };
+
+    $('meta-save').onclick = async () => {
+      const value = $('meta-token').value.trim();
+      const { error } = value
+        ? await supabase.from('planetcom_admin_settings').upsert({ key: 'meta_page_token', value, updated_at: new Date().toISOString() })
+        : await supabase.from('planetcom_admin_settings').delete().eq('key', 'meta_page_token');
+      if (error) return say('meta-msg', error.message);
+      metaToken = value; statsCache.clear();
+      say('meta-msg', value ? 'Saved.' : 'Removed.', true);
+    };
+    $('meta-test').onclick = async () => {
+      try { const me = await graph('me', { fields: 'name' }, $('meta-token').value.trim()); say('meta-msg', 'Works: connected to ' + me.name + '.', true); }
+      catch (e) { say('meta-msg', 'Didn\'t work: ' + e.message); }
+    };
+
+    $('imp-go').onclick = () => busy($('imp-go'), async () => {
+      let items;
+      try { items = JSON.parse($('imp-text').value.trim().replace(/^```(json)?|```$/g, '')); if (!Array.isArray(items)) items = [items]; }
+      catch { return say('imp-msg', 'That isn\'t valid JSON.'); }
+      const n = await addPosts(items, (i) => say('imp-msg', `Adding ${i} of ${items.length}…`, true));
+      $('imp-text').value = ''; say('imp-msg', `Added ${n} posts to To review.`, true);
+    });
+
+    $('btn-signout').onclick = async () => { await supabase.auth.signOut(); location.reload(); };
+    document.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => b.closest('dialog').close());
+    $('zoom').onclick = () => $('zoom').close();
+
     // ---------------------------------------------------------------------
-    // Auth
+    // Sign in
     // ---------------------------------------------------------------------
-    async function enter(session) {
-      if (!session) { $('app').classList.add('hidden'); $('login').classList.remove('hidden'); return; }
+    async function enter(s) {
+      session = s;
+      if (!s) { $('app').classList.add('hidden'); $('login').classList.remove('hidden'); return; }
       const { data: ok, error } = await supabase.rpc('planetcom_is_admin');
       if (error || !ok) {
         $('login-msg').textContent = error ? 'Could not check access: ' + error.message : 'This account doesn\'t have access to the Planetcom queue.';
         $('app').classList.add('hidden'); $('login').classList.remove('hidden');
         return;
       }
-      $('who').textContent = session.user.email;
       $('login').classList.add('hidden'); $('app').classList.remove('hidden');
       await load();
     }
-
     $('login-form').onsubmit = async (e) => {
       e.preventDefault();
       $('login-msg').textContent = '';
@@ -599,14 +1013,15 @@
       if (error) { $('login-msg').textContent = error.message; return; }
       enter(data.session);
     };
-    $('btn-signout').onclick = async () => { await supabase.auth.signOut(); location.reload(); };
+    supabase.auth.onAuthStateChange((_e, s) => { if (s) session = s; });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && session && !document.querySelector('dialog[open]') && !$('gen-go').disabled) load();
+    });
 
-    // Refresh the list when coming back to the tab (statuses change in the background).
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('app').classList.contains('hidden') && !$('editor').open) load(); });
-
-    window.__planetcom = { renderPost }; // for testing the template in the console
-    const { data: { session } } = await supabase.auth.getSession();
-    enter(session);
+    // for checking the page from the browser console
+    window.__planetcom = { renderPost, samplePosts, suggestTime, openApprove, openRevise, show: (list) => { posts = list.map(withDefaults); $('login').classList.add('hidden'); $('app').classList.remove('hidden'); render(); } };
+    const { data: { session: s0 } } = await supabase.auth.getSession();
+    enter(s0);
   </script>
 </body>
 </html>
