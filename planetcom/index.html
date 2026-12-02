@@ -882,17 +882,18 @@
       if ($('ap-ig').checked && instagramAllowed(p.department)) platforms.push('instagram');
       if (!platforms.length) throw new Error('Pick Facebook, Instagram or both');
       const caption = $('ap-caption').value.trim();
-      if (!caption) throw new Error('The caption is empty. Press Tab in the caption box to use the suggestion.');
       const now = document.querySelector('input[name=ap-when]:checked').value === 'now';
+      const noCaption = caption ? '' : ' without a caption';
       let when;
       if (now) {
         const where = platforms.map((x) => x === 'facebook' ? 'Facebook' : 'Instagram').join(' and ');
-        if (!confirm(`Post this to ${where} right now?`)) return;
+        if (!confirm(`Post this to ${where} right now${noCaption}?`)) return;
         when = new Date().toISOString();
       } else {
         if (!$('ap-time').value) throw new Error('Pick a date and time');
         const t = new Date($('ap-time').value);
         if (t <= new Date()) throw new Error('That time has passed. Pick a later time, or choose Post right now.');
+        if (!caption && !confirm(`Schedule this for ${fmtWhen(t.toISOString())}${noCaption}?`)) return;
         when = t.toISOString();
       }
       const image_url = drawnLive(p) ? await uploadImage(p.id, p) : p.image_url;
