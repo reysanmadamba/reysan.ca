@@ -839,7 +839,11 @@
         if (r) {
           const j = await r.json().catch(() => ({}));
           if (r.ok && Array.isArray(j.posts)) return j.posts.map((p) => ({ ...p, department: req.department }));
-          if (j.reason !== 'not_configured' && r.status !== 404 && r.status !== 405) throw new Error(j.error || 'The writer failed, try again');
+          if (j.reason !== 'not_configured' && r.status !== 404 && r.status !== 405) {
+            const err = new Error(j.error || 'The writer failed, try again');
+            err.offTopic = j.reason === 'off_topic';
+            throw err;
+          }
         }
         writerOffline = true;
       }
@@ -872,6 +876,9 @@
       const results = writerOffline
         ? [{ status: 'fulfilled', value: samplePosts({ department: genDept, count, avoid }) }]
         : await Promise.allSettled(chunks.map(writePosts));
+      // the writer only does Planetcom posts; if it refused the direction, add nothing
+      const refused = results.find((r) => r.status === 'rejected' && r.reason?.offTopic);
+      if (refused) throw refused.reason;
       let written = results.filter((r) => r.status === 'fulfilled').flatMap((r) => r.value);
       if (written.some((p) => p.sample) && written.length < count) written = samplePosts({ department: genDept, count, avoid });
       const failed = results.find((r) => r.status === 'rejected');
