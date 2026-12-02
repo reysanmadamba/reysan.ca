@@ -93,6 +93,10 @@
     .batch-head.new { color: var(--orange); }
     .batch-head.new::before, .batch-head.new::after { border-top-color: var(--orange); }
     .batch-head:first-child { margin-top: 4px; }
+    .why { font-size: 12px; color: var(--muted); background: #1f1f23; border-radius: 6px; padding: 5px 8px; line-height: 1.35; }
+    .why b { color: var(--text); font-weight: 600; }
+    .batch-prompt { text-align: center; color: var(--muted); font-size: 13px; margin: -4px 0 12px; }
+    .batch-prompt b { color: var(--text); }
     .note-chip { font-size: 12px; color: #f5c56b; background: #3d3420; border-radius: 6px; padding: 4px 8px; }
     .empty { text-align: center; color: var(--muted); padding: 60px 0; grid-column: 1 / -1; }
 
@@ -235,9 +239,10 @@
       <div><canvas id="ap-canvas" width="1080" height="1440"></canvas><div class="hint">The image is made from this when you approve.</div></div>
       <div>
         <div class="section-title">Post to</div>
+        <div class="hint" id="ap-ig-note" style="margin:-8px 0 12px"></div>
         <div class="checks">
           <label><input type="checkbox" id="ap-fb"> Facebook</label>
-          <label><input type="checkbox" id="ap-ig"> Instagram</label>
+          <label id="ap-ig-label"><input type="checkbox" id="ap-ig"> Instagram</label>
         </div>
         <label class="field">Caption
           <div class="ghostwrap"><div class="ghost" aria-hidden="true"></div><textarea id="ap-caption" maxlength="2200"></textarea></div>
@@ -339,6 +344,11 @@
     // Until it has a key it answers "not_configured" and the built-in samples are used.
     const GENERATE_URL = 'https://reysan-ca-backend-77ah.vercel.app/api/me?action=planetcom-generate';
     const GRAPH = 'https://graph.facebook.com/v23.0';
+    // Instagram (planetcomcreative) gets Creative posts only. Switch this on once
+    // Instagram is connected in Make.
+    const INSTAGRAM_READY = false;
+    const instagramAllowed = (department) => INSTAGRAM_READY && department === 'creative';
+    const defaultPlatforms = (department) => instagramAllowed(department) ? ['facebook', 'instagram'] : ['facebook'];
     const BUCKET = 'planetcom';
     const STUCK_MINUTES = 30;
     const PER_REQUEST = 10;
@@ -555,6 +565,7 @@
       const body = el('div', 'body');
       const meta = el('div'); meta.style.cssText = 'display:flex;gap:6px;align-items:center'; meta.append(deptChip(p.department));
       body.append(meta, el('div', 'head', p.headline || '(no headline)'), el('div', 'cap', p.caption || p.suggested_caption));
+      if (p.rationale) { const w = el('div', 'why'); w.append(el('b', '', 'Why: '), document.createTextNode(p.rationale)); body.append(w); }
       if (p.revision_note) body.append(el('div', 'note-chip', 'Note: ' + p.revision_note));
       const acts = el('div', 'actions');
       const a = el('button', 'good', 'Approve'); a.onclick = () => openApprove(p);
@@ -619,6 +630,13 @@
         const n = `${b.posts.length} post${b.posts.length === 1 ? '' : 's'}`;
         const cont = here[0] !== b.posts[0] ? ' (continued)' : '';
         grid.append(el('div', 'batch-head' + (isNew ? ' new' : ''), (isNew ? 'Newly generated · ' : 'Generated ') + when + ' · ' + n + cont));
+        const prompts = [...new Set(b.posts.map((p) => p.source_prompt).filter(Boolean))];
+        if (prompts.length === 1) {
+          const line = el('div', 'batch-prompt');
+          const isIdea = !/^(Suggested posts|Imported)/.test(prompts[0]);
+          line.append(el('b', '', isIdea ? 'Your idea: ' : 'Asked for: '), document.createTextNode(isIdea ? '“' + prompts[0] + '”' : prompts[0].replace(/^Suggested posts · /, 'Suggested posts, ')));
+          grid.append(line);
+        }
         const g = el('div', 'grid');
         here.slice().reverse().forEach((p) => g.append(reviewCard(p)));
         grid.append(g);
@@ -824,7 +842,11 @@
       $('ap-title').textContent = p.status === 'scheduled' ? 'Change schedule' : REVIEW.includes(p.status) ? 'Approve post' : 'Try again';
       renderPost($('ap-canvas'), p, 0.5);
       const pl = p.platforms?.length ? p.platforms : ['facebook', 'instagram'];
-      $('ap-fb').checked = pl.includes('facebook'); $('ap-ig').checked = pl.includes('instagram');
+      $('ap-fb').checked = pl.includes('facebook');
+      const igOk = instagramAllowed(p.department);
+      $('ap-ig').disabled = !igOk; $('ap-ig').checked = igOk && pl.includes('instagram');
+      $('ap-ig-label').style.opacity = igOk ? '' : '.45';
+      $('ap-ig-note').textContent = igOk ? '' : !INSTAGRAM_READY ? 'Instagram isn\'t connected yet, so this posts to Facebook only.' : 'Instagram (planetcomcreative) is for Creative posts only.';
       apCaption.set(p.caption, p.suggested_caption);
       const keep = p.status === 'scheduled' && p.scheduled_at && new Date(p.scheduled_at) > new Date();
       const when = keep ? new Date(p.scheduled_at) : suggestTime(p.id);
@@ -848,7 +870,7 @@
       const p = approving;
       const platforms = [];
       if ($('ap-fb').checked) platforms.push('facebook');
-      if ($('ap-ig').checked) platforms.push('instagram');
+      if ($('ap-ig').checked && instagramAllowed(p.department)) platforms.push('instagram');
       if (!platforms.length) throw new Error('Pick Facebook, Instagram or both');
       const caption = $('ap-caption').value.trim();
       if (!caption) throw new Error('The caption is empty. Press Tab in the caption box to use the suggestion.');
@@ -1019,7 +1041,8 @@
       reviewDay = todayKey();
       reviewPage = 1;
       lastGeneratedAt = Date.now();
-      const added = await addPosts(written, (i) => { status.textContent = `Adding ${i} of ${written.length}…`; });
+      const prompt = idea ? idea : 'Suggested posts · ' + (department === 'random' ? 'Random departments' : DEPT_NAME[department]);
+      const added = await addPosts(written, (i) => { status.textContent = `Adding ${i} of ${written.length}…`; }, prompt);
       status.textContent = '';
       render();
       $('review-bar').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1042,15 +1065,17 @@
     });
 
     // Inserts posts as text only; their images are drawn live until approved.
-    async function addPosts(items, progress) {
+    async function addPosts(items, progress, sourcePrompt) {
       let done = 0;
       for (const it of items) {
         progress?.(done + 1);
         const row = {
           status: 'pending', department: ['creative', 'it', 'both'].includes(it.department) ? it.department : 'creative',
           label: String(it.label || ''), headline: String(it.headline || ''), subline: String(it.subline || ''), cta: String(it.cta || ''),
-          caption: '', suggested_caption: String(it.caption || ''), platforms: ['facebook', 'instagram']
+          caption: '', suggested_caption: String(it.caption || ''),
+          source_prompt: sourcePrompt || null, rationale: String(it.rationale || '') || null
         };
+        row.platforms = defaultPlatforms(row.department);
         const { data, error } = await supabase.from('planetcom_posts').insert(ctaSafe(row)).select().single();
         if (error) throw error;
         posts.push(withDefaults(data)); done++;
@@ -1058,14 +1083,18 @@
       return done;
     }
 
-    // Until planetcom-posts-v3.sql is run there's no cta column; then the call
-    // to action is shown but not saved.
-    let ctaColumn = true;
-    const ctaSafe = (row) => { if (ctaColumn) return row; const { cta, ...rest } = row; return rest; };
+    // Newer columns (cta: v3; source_prompt, rationale: v4). Until their SQL is
+    // run, posts are saved without them.
+    const OPTIONAL_COLUMNS = { cta: 'planetcom-posts-v3.sql', source_prompt: 'planetcom-posts-v4.sql', rationale: 'planetcom-posts-v4.sql' };
+    const missingColumns = new Set();
+    const ctaSafe = (row) => { const out = { ...row }; for (const c of missingColumns) delete out[c]; return out; };
     async function checkCtaColumn() {
-      const { error } = await supabase.from('planetcom_posts').select('cta').limit(1);
-      ctaColumn = !error;
-      if (!ctaColumn) toast('Run planetcom-posts-v3.sql in Supabase so each post can keep its own call to action.', true);
+      const files = new Set();
+      for (const [col, sql] of Object.entries(OPTIONAL_COLUMNS)) {
+        const { error } = await supabase.from('planetcom_posts').select(col).limit(1);
+        if (error) { missingColumns.add(col); files.add(sql); }
+      }
+      if (files.size) toast('Run ' + [...files].join(' and ') + ' in Supabase to save every field.', true);
     }
 
     async function uploadImage(id, post) {
@@ -1137,7 +1166,7 @@
       let items;
       try { items = JSON.parse($('imp-text').value.trim().replace(/^```(json)?|```$/g, '')); if (!Array.isArray(items)) items = [items]; }
       catch { return say('imp-msg', 'That isn\'t valid JSON.'); }
-      const n = await addPosts(items, (i) => say('imp-msg', `Adding ${i} of ${items.length}…`, true));
+      const n = await addPosts(items, (i) => say('imp-msg', `Adding ${i} of ${items.length}…`, true), 'Imported');
       $('imp-text').value = ''; say('imp-msg', `Added ${n} posts to To review.`, true);
     });
 

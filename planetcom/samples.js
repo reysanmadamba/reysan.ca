@@ -22,6 +22,7 @@ const CTAS = {
 let n = 0;
 const post = (department, label, headline, subline, body) => ({
   department, label, headline, subline, cta: CTAS[department][n++ % CTAS[department].length],
+  rationale: 'Built-in sample, written ahead of time (the AI writer was not used).',
   caption: `${body}\n\n${cta[department]}\n\n${tags[department]}`
 });
 
