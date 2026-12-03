@@ -204,28 +204,27 @@
             <p class="muted gen-sub">No idea right now? Get posts based on Planetcom's real services and work.</p>
             <div class="gen-row"><span>Department</span>
               <div class="pills" id="sug-dept">
-                <button data-d="creative" class="on">Creative</button><button data-d="it">IT Managed</button><button data-d="both">Both</button><button data-d="random">Random</button>
+                <button data-d="creative">Creative</button><button data-d="it">IT Managed</button><button data-d="both" class="on">Both</button><button data-d="random">Random</button>
               </div>
             </div>
             <div class="gen-row"><span>How many</span>
               <select id="sug-count"><option>1</option><option>3</option><option>5</option><option selected>10</option><option>15</option><option>20</option><option>30</option><option>40</option></select>
             </div>
-            <div class="gen-row">
-              <label><input type="radio" name="sug-mode" value="add" checked> Add to the list</label>
-              <label><input type="radio" name="sug-mode" value="replace"> Replace the posts waiting for review</label>
-            </div>
             <button id="sug-go" class="primary">Suggest posts</button>
           </div>
           <div class="gen-box">
             <h2>Have an idea?</h2>
-            <p class="muted gen-sub">A trend, meme, punchline, holiday or industry. You'll get 5 posts that tie it back to Planetcom.</p>
+            <p class="muted gen-sub">A trend, meme, punchline, holiday or industry. You'll get posts that tie it back to Planetcom.</p>
             <textarea id="idea-text" rows="3" placeholder="e.g. there's a viral video of a monkey dancing today, give me posts about that"></textarea>
             <div class="gen-row"><span>Department</span>
               <div class="pills" id="idea-dept">
                 <button data-d="auto" class="on">Best fit</button><button data-d="creative">Creative</button><button data-d="it">IT Managed</button><button data-d="both">Both</button>
               </div>
             </div>
-            <button id="idea-go" class="primary">Generate 5 from my idea</button>
+            <div class="gen-row"><span>How many</span>
+              <select id="idea-count"><option>1</option><option>3</option><option selected>5</option><option>10</option><option>15</option><option>20</option></select>
+            </div>
+            <button id="idea-go" class="primary">Generate from my idea</button>
           </div>
         </div>
         <div id="gen-status"></div>
@@ -667,15 +666,19 @@
         grid.append(el('div', 'batch-head' + (isNew ? ' new' : ''), (isNew ? 'Newly generated · ' : 'Generated ') + when + ' · ' + n + cont));
         // the exact request(s) the writer got for this batch (one per group of 10)
         const prompts = [...new Set(b.posts.map((p) => p.source_prompt).filter(Boolean))];
+        // only what the user typed: the idea, or which suggestions were asked for
         if (prompts.length) {
-          const box = el('details', 'batch-prompt');
+          const box = el('div', 'batch-prompt');
           const idea = prompts[0].match(/<idea>\n([\s\S]*?)\n<\/idea>/);
-          const summary = el('summary');
-          summary.append(el('b', '', 'Prompt: '), document.createTextNode(
-            idea ? '“' + idea[1] + '”' : prompts[0].split('\n').find((l) => /^(Suggest|Write|Rewrite)/.test(l)) || prompts[0].split('\n')[0]));
-          summary.append(el('span', 'muted', '  · show full prompt'));
-          box.append(summary);
-          prompts.forEach((t, k) => { if (prompts.length > 1) box.append(el('div', 'muted', 'Request ' + (k + 1) + ' of ' + prompts.length)); box.append(el('pre', '', t)); });
+          let text;
+          if (idea) text = '“' + idea[1] + '”';
+          else if (/^Built-in samples/.test(prompts[0])) text = 'Built-in samples';
+          else if (!/\n/.test(prompts[0]) && !/^Suggest/.test(prompts[0])) text = '“' + prompts[0] + '”';
+          else {
+            const depts = [...new Set(b.posts.map((p) => p.department || 'creative'))];
+            text = 'Suggest posts · ' + (depts.length === 1 ? (DEPT_NAME[depts[0]] || 'Creative') : 'Random');
+          }
+          box.append(el('b', '', idea || text.startsWith('“') ? 'Your idea: ' : 'Prompt: '), document.createTextNode(text));
           grid.append(box);
         }
         const g = el('div', 'grid');
@@ -874,7 +877,8 @@
       add('Created', p.created_at ? fmtWhen(p.created_at) : null);
       add('Facebook post ID', p.facebook_post_id);
       add('Instagram post ID', p.instagram_post_id);
-      add('Generated from', p.source_prompt ? (p.source_prompt.length > 300 ? p.source_prompt.slice(0, 300) + '…' : p.source_prompt) : null);
+      const ideaText = (p.source_prompt || '').match(/<idea>\n([\s\S]*?)\n<\/idea>/);
+      add('Your idea', ideaText ? '“' + ideaText[1] + '”' : null);
       $('pd-caption').textContent = p.caption || '(no caption)';
       const slot = $('pd-stats');
       slot.textContent = '';
@@ -1064,7 +1068,7 @@
     // ---------------------------------------------------------------------
     // Generate: ask the writer for posts, or use samples until it's set up
     // ---------------------------------------------------------------------
-    let sugDept = 'creative', ideaDept = 'auto';
+    let sugDept = 'both', ideaDept = 'auto';
     $('sug-dept').querySelectorAll('button').forEach((b) => b.onclick = () => { sugDept = b.dataset.d; setPills($('sug-dept'), sugDept); });
     $('idea-dept').querySelectorAll('button').forEach((b) => b.onclick = () => { ideaDept = b.dataset.d; setPills($('idea-dept'), ideaDept); });
 
@@ -1114,7 +1118,7 @@
       const needsWriter = 'The idea box needs the AI writer, which isn\'t connected yet.';
       if (idea && writerOffline) throw new Error(needsWriter);
 
-      status.textContent = idea ? 'Writing 5 posts from your idea…' : 'Writing posts…';
+      status.textContent = idea ? `Writing ${count} post${count === 1 ? '' : 's'} from your idea…` : 'Writing posts…';
       const avoid = posts.filter((p) => !replacing.includes(p)).map((p) => p.headline).filter(Boolean);
       const focusList = FOCUS[department] || FOCUS.random;
       const start = Math.floor(Math.random() * focusList.length);
@@ -1161,13 +1165,12 @@
 
     $('sug-go').onclick = () => busy($('sug-go'), () => generate({
       department: sugDept,
-      count: Number($('sug-count').value) || 10,
-      replace: document.querySelector('input[name=sug-mode]:checked').value === 'replace'
+      count: Number($('sug-count').value) || 10
     }));
     $('idea-go').onclick = () => busy($('idea-go'), async () => {
       const idea = $('idea-text').value.trim();
       if (!idea) throw new Error('Type your idea first');
-      await generate({ department: ideaDept, count: 5, idea });
+      await generate({ department: ideaDept, count: Number($('idea-count').value) || 5, idea });
       $('idea-text').value = '';
     });
 
