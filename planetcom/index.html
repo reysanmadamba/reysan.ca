@@ -1258,17 +1258,35 @@
       say('pw-msg', 'Password changed.', true);
     };
 
+    // A user token is swapped for the PlanetCom Page token it can see (a Page
+    // token made from a long-lived user token doesn't expire). A Page token is kept.
+    async function toPageToken(token) {
+      let pages;
+      try { pages = await graph('me/accounts', { fields: 'id,name,access_token', limit: 100 }, token); }
+      catch { const me = await graph('me', { fields: 'name' }, token); return { token, name: me.name }; }
+      const list = pages.data || [];
+      const page = list.find((p) => /planetcom/i.test(p.name)) || (list.length === 1 ? list[0] : null);
+      if (!page) throw new Error(list.length ? 'This token can\'t see the PlanetCom Page (it sees: ' + list.map((p) => p.name).join(', ') + ').' : 'This token can\'t see any Pages. Tick the PlanetCom Page when you generate it.');
+      return { token: page.access_token, name: page.name };
+    }
+
     $('meta-save').onclick = async () => {
-      const value = $('meta-token').value.trim();
+      let value = $('meta-token').value.trim();
+      let pageName = '';
+      if (value) {
+        try { const r = await toPageToken(value); value = r.token; pageName = r.name; }
+        catch (e) { return say('meta-msg', 'Didn\'t save: ' + e.message); }
+      }
       const { error } = value
         ? await supabase.from('planetcom_admin_settings').upsert({ key: 'meta_page_token', value, updated_at: new Date().toISOString() })
         : await supabase.from('planetcom_admin_settings').delete().eq('key', 'meta_page_token');
       if (error) return say('meta-msg', error.message);
       metaToken = value; statsCache.clear();
-      say('meta-msg', value ? 'Saved.' : 'Removed.', true);
+      $('meta-token').value = value;
+      say('meta-msg', value ? 'Saved. Connected to ' + pageName + '.' : 'Removed.', true);
     };
     $('meta-test').onclick = async () => {
-      try { const me = await graph('me', { fields: 'name' }, $('meta-token').value.trim()); say('meta-msg', 'Works: connected to ' + me.name + '.', true); }
+      try { const me = await graph('me', { fields: 'name' }, $('meta-token').value.trim() || await getMetaToken()); say('meta-msg', 'Works: connected to ' + me.name + '.', true); }
       catch (e) { say('meta-msg', 'Didn\'t work: ' + e.message); }
     };
 
