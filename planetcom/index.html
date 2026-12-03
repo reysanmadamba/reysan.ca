@@ -124,6 +124,18 @@
     .stats .n small { font-weight: 400; color: var(--muted); font-size: 11px; margin-left: 3px; }
     .comments { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 6px; display: flex; flex-direction: column; gap: 4px; }
     .comments b { color: var(--text); font-weight: 600; }
+    .plats { display: flex; gap: 6px; flex-wrap: wrap; }
+    .plat { display: inline-flex; align-items: center; gap: 5px; border-radius: 100px; padding: 3px 10px; font-size: 12px; font-weight: 600; text-decoration: none; border: 1px solid var(--line); }
+    .plat-facebook { color: #8ab4ff; border-color: #2c4470; background: #18233a; }
+    .plat-instagram { color: #f4a3d0; border-color: #6a2f55; background: #2e1a29; }
+    .plat-none { color: var(--muted); }
+    a.plat:hover { filter: brightness(1.2); }
+    .cap-snip { color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+    .dl { display: grid; grid-template-columns: 130px 1fr; gap: 8px 14px; font-size: 14px; margin: 0 0 16px; }
+    .dl dt { color: var(--muted); }
+    .dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+    .cap-full { white-space: pre-wrap; background: #19191b; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 14px; line-height: 1.45; margin: 0 0 16px; }
+    #pd-image { width: 100%; border-radius: 8px; display: block; background: #111; }
     .banner { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; font-size: 14px; color: var(--muted); }
 
     /* dialogs */
@@ -331,6 +343,26 @@
         <button id="btn-signout" class="bad">Sign out</button>
       </section>
     </div>
+  </dialog>
+
+  <!-- Posted: details of one post -->
+  <dialog id="dlg-posted">
+    <div class="dlg-head"><h2>Post details</h2><button data-close>✕</button></div>
+    <div class="dlg-body split">
+      <div><img id="pd-image" alt=""></div>
+      <div>
+        <div class="section-title">Posted on</div>
+        <div class="plats" id="pd-plats" style="margin-bottom:16px"></div>
+        <dl class="dl" id="pd-facts"></dl>
+        <div class="section-title">Caption</div>
+        <div class="cap-full" id="pd-caption"></div>
+        <div id="pd-stats-wrap">
+          <div class="section-title">Numbers</div>
+          <div id="pd-stats" class="muted" style="margin-bottom:16px"></div>
+        </div>
+      </div>
+    </div>
+    <div class="dlg-foot"><span class="spacer"></span><button data-close>Close</button></div>
   </dialog>
 
   <dialog id="zoom"><img alt=""></dialog>
@@ -781,9 +813,14 @@
         const body = el('div', 'body');
         const meta = el('div'); meta.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap';
         meta.append(deptChip(p.department), el('span', 'muted', 'Posted ' + fmtWhen(p.posted_at)));
-        body.append(meta, el('div', 'head', p.headline));
+        body.append(meta, el('div', 'head', p.headline), platBadges(p));
+        body.append(el('div', 'cap-snip', p.caption || '(no caption)'));
         const slot = el('div', 'muted', '');
         body.append(slot);
+        const more = el('button', '', 'Details');
+        more.onclick = () => openPosted(p);
+        const acts = el('div', 'actions'); acts.append(more);
+        body.append(acts);
         card.append(thumb(p), body);
         grid.append(card);
         if (!token) continue;
@@ -796,6 +833,61 @@
       }
     }
     $('stats-refresh').onclick = () => renderPosted(true);
+
+    // Where a post went: a badge per platform, linking to the live post when Meta gave an ID.
+    const PLATFORM_NAME = { facebook: 'Facebook', instagram: 'Instagram' };
+    function postLink(platform, id, stats) {
+      if (stats?.[platform]?.link) return stats[platform].link;
+      if (!id) return null;
+      return platform === 'facebook' ? 'https://www.facebook.com/' + encodeURIComponent(id) : null;
+    }
+    function platBadges(p, stats) {
+      const box = el('div', 'plats');
+      const sent = (p.platforms && p.platforms.length) ? p.platforms : ['facebook'];
+      for (const pl of sent) {
+        const id = pl === 'facebook' ? p.facebook_post_id : p.instagram_post_id;
+        const link = postLink(pl, id, stats);
+        const name = PLATFORM_NAME[pl] || pl;
+        let b;
+        if (link) { b = el('a', 'plat plat-' + pl, name + ' ↗'); b.href = link; b.target = '_blank'; b.rel = 'noopener'; b.title = 'Open the post on ' + name; }
+        else b = el('span', 'plat plat-' + pl, name + (id ? ' ✓' : ''));
+        box.append(b);
+      }
+      return box;
+    }
+
+    function openPosted(p) {
+      const img = $('pd-image');
+      if (p.image_url) { img.src = p.image_url; img.style.display = ''; }
+      else { img.removeAttribute('src'); img.style.display = 'none'; }
+      img.alt = p.headline || '';
+      const plats = $('pd-plats'); plats.replaceWith(Object.assign(platBadges(p, statsCache.get(p.id)), { id: 'pd-plats' }));
+      $('pd-plats').style.marginBottom = '16px';
+      const facts = $('pd-facts'); facts.textContent = '';
+      const add = (k, v) => { if (v == null || v === '') return; facts.append(el('dt', '', k)); const dd = el('dd'); if (v instanceof Node) dd.append(v); else dd.textContent = v; facts.append(dd); };
+      add('Department', DEPT_NAME[p.department] || 'Creative');
+      add('Headline', p.headline);
+      add('Sub-line', p.subline);
+      add('Call to action', p.cta);
+      add('Posted', p.posted_at ? fmtWhen(p.posted_at) : null);
+      add('Scheduled for', p.scheduled_at ? fmtWhen(p.scheduled_at) : null);
+      add('Created', p.created_at ? fmtWhen(p.created_at) : null);
+      add('Facebook post ID', p.facebook_post_id);
+      add('Instagram post ID', p.instagram_post_id);
+      add('Generated from', p.source_prompt ? (p.source_prompt.length > 300 ? p.source_prompt.slice(0, 300) + '…' : p.source_prompt) : null);
+      $('pd-caption').textContent = p.caption || '(no caption)';
+      const slot = $('pd-stats');
+      slot.textContent = '';
+      (async () => {
+        const token = await getMetaToken();
+        if (!token) { slot.textContent = 'Add a Meta Page access token in Settings to see likes, comments and reach.'; return; }
+        if (!p.facebook_post_id && !p.instagram_post_id) { slot.textContent = 'No Facebook or Instagram post ID was saved for this one.'; return; }
+        slot.textContent = 'Loading numbers…';
+        if (!statsCache.has(p.id)) statsCache.set(p.id, await fetchStats(p));
+        slot.textContent = ''; slot.append(statsBlock(statsCache.get(p.id)));
+      })();
+      $('dlg-posted').showModal();
+    }
 
     // ---------------------------------------------------------------------
     // Caption box with a light suggestion behind it. Tab accepts the rest.
