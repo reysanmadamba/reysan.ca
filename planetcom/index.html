@@ -785,7 +785,7 @@
         const pl = el('span', 'pl');
         if (s.link) { const a = el('a', '', name); a.href = s.link; a.target = '_blank'; a.rel = 'noopener'; a.style.color = 'inherit'; pl.append(a); } else pl.textContent = name;
         box.append(pl);
-        if (s.error) { const e = el('span', 'muted', 'Couldn\'t load: ' + s.error); e.style.gridColumn = 'span 3'; box.append(e); continue; }
+        if (s.error) { const e = el('span', 'muted', /does not exist/i.test(s.error) ? 'Not found on ' + name + '. It was probably deleted there.' : 'Couldn\'t load: ' + s.error); e.style.gridColumn = 'span 3'; box.append(e); continue; }
         for (const [n, label] of [[s.likes, 'likes'], [s.comments, 'comments'], [s.reach, 'reach']]) {
           const c = el('span', 'n', n == null ? '—' : String(n)); c.append(el('small', '', label)); box.append(c);
         }
