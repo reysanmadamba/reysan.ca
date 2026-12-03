@@ -45,8 +45,9 @@
     header h1 { margin: 0; font: 700 21px 'Fira Sans'; }
     header h1 span { color: var(--orange); }
     header h1 { display: flex; align-items: center; gap: 8px; }
-    header h1 span { margin-right: -2px; }
-    header .brand-logo { height: 34px; width: 34px; display: block; }
+    header .brand-text { display: block; line-height: 1.05; color: var(--text); }
+    header .brand-text small { display: block; font: 400 14px 'Fira Sans'; color: var(--muted); letter-spacing: .02em; }
+    header .brand-logo { height: 40px; width: 40px; display: block; }
     #tabs { display: flex; gap: 4px; }
     #tabs button { border: none; background: none; padding: 8px 14px; border-radius: 8px; color: var(--muted); font-weight: 600; }
     #tabs button.active { background: var(--panel2); color: var(--text); }
@@ -194,7 +195,7 @@
 
   <section id="app" class="hidden">
     <header>
-      <h1><img class="brand-logo" src="planet.png" alt=""><span>Planetcom</span> posts generator</h1>
+      <h1><img class="brand-logo" src="planet.png" alt=""><span class="brand-text"><span>Planetcom</span> posts<small>generator</small></span></h1>
       <nav id="tabs"></nav>
       <span class="spacer"></span>
       <button id="btn-settings">⚙ Settings</button>
