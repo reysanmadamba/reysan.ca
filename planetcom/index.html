@@ -44,6 +44,8 @@
     header { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 14px 24px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 5; }
     header h1 { margin: 0; font: 700 21px 'Fira Sans'; }
     header h1 span { color: var(--orange); }
+    header .brand-logo { height: 26px; width: auto; display: block; }
+    @media (max-width: 600px) { header .brand-logo { height: 20px; } }
     #tabs { display: flex; gap: 4px; }
     #tabs button { border: none; background: none; padding: 8px 14px; border-radius: 8px; color: var(--muted); font-weight: 600; }
     #tabs button.active { background: var(--panel2); color: var(--text); }
@@ -195,6 +197,7 @@
       <nav id="tabs"></nav>
       <span class="spacer"></span>
       <button id="btn-settings">⚙ Settings</button>
+      <img class="brand-logo" src="planetcom-logo.svg" alt="PlanetCom">
     </header>
     <main>
       <div id="view-review">
