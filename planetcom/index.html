@@ -1283,10 +1283,10 @@
       if (error) return say('meta-msg', error.message);
       metaToken = value; statsCache.clear();
       $('meta-token').value = value;
-      say('meta-msg', value ? 'Saved. Connected to ' + pageName + '.' : 'Removed.', true);
+      say('meta-msg', value ? 'Saved. Connected to ' + pageName.replace(/.$/, '') + '.' : 'Removed.', true);
     };
     $('meta-test').onclick = async () => {
-      try { const me = await graph('me', { fields: 'name' }, $('meta-token').value.trim() || await getMetaToken()); say('meta-msg', 'Works: connected to ' + me.name + '.', true); }
+      try { const me = await graph('me', { fields: 'name' }, $('meta-token').value.trim() || await getMetaToken()); say('meta-msg', 'Works: connected to ' + me.name.replace(/.$/, '') + '.', true); }
       catch (e) { say('meta-msg', 'Didn\'t work: ' + e.message); }
     };
 
