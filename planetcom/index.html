@@ -65,6 +65,16 @@
     .gen-row input[type=radio] { width: auto; }
     .gen-row select { width: auto; }
     #gen-status { font-size: 13px; color: var(--muted); min-height: 22px; margin-bottom: 8px; }
+    #gen-status.working { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 12px 16px 14px; border: 1px solid var(--orange); border-radius: 10px; background: #2f2618; color: var(--text); font-size: 15px; }
+    #gen-status .gs-time { margin-left: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+    #gen-status .gs-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; overflow: hidden; }
+    #gen-status .gs-bar::before { content: ''; position: absolute; top: 0; bottom: 0; width: 35%; background: var(--orange); animation: gs-slide 1.4s ease-in-out infinite; }
+    @keyframes gs-slide { from { left: -35%; } to { left: 100%; } }
+    .spin { display: inline-block; width: 16px; height: 16px; flex: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -3px; }
+    #gen-status .spin { color: var(--orange); width: 18px; height: 18px; }
+    button .spin { width: 13px; height: 13px; margin-right: 6px; vertical-align: -2px; }
+    button.loading:disabled { opacity: .85; }
+    @keyframes spin { to { transform: rotate(360deg); } }
     .pills { display: inline-flex; border: 1px solid var(--line); border-radius: 100px; overflow: hidden; }
     .pills button { border: none; border-radius: 0; background: none; padding: 6px 14px; font-size: 14px; color: var(--muted); }
     .pills button.on { color: #1c1c1e; font-weight: 600; }
@@ -1122,7 +1132,7 @@
       const needsWriter = 'The idea box needs the AI writer, which isn\'t connected yet.';
       if (idea && writerOffline) throw new Error(needsWriter);
 
-      status.textContent = idea ? `Writing ${count} post${count === 1 ? '' : 's'} from your idea…` : 'Writing posts…';
+      genStart(idea ? `Writing ${count} post${count === 1 ? '' : 's'} from your idea…` : `Writing ${count} post${count === 1 ? '' : 's'}…`);
       const avoid = posts.filter((p) => !replacing.includes(p)).map((p) => p.headline).filter(Boolean);
       const focusList = FOCUS[department] || FOCUS.random;
       const start = Math.floor(Math.random() * focusList.length);
@@ -1157,8 +1167,8 @@
       reviewPage = 1;
       lastGeneratedAt = Date.now();
       const prompt = written.some((p) => p.sample) ? 'Built-in samples (no AI prompt was used)' : idea || null;
-      const added = await addPosts(written, (i) => { status.textContent = `Adding ${i} of ${written.length}…`; }, prompt);
-      status.textContent = '';
+      const added = await addPosts(written, (i) => genText(`Saving ${i} of ${written.length}…`), prompt);
+      genDone();
       render();
       $('review-bar').scrollIntoView({ behavior: 'smooth', block: 'start' });
       const sample = written.some((p) => p.sample);
@@ -1167,11 +1177,41 @@
         + (failed ? '. Some failed to write.' : ''));
     }
 
-    $('sug-go').onclick = () => busy($('sug-go'), () => generate({
+    // Loading banner under the generate boxes: spinner, message, seconds so far.
+    let genTimer = null;
+    function genStart(text) {
+      const box = $('gen-status');
+      clearInterval(genTimer);
+      box.className = 'working';
+      box.innerHTML = '<span class="spin"></span><span class="gs-text"></span><span class="gs-time"></span><div class="gs-bar"></div>';
+      genText(text);
+      const t0 = Date.now();
+      const tick = () => {
+        const s = Math.round((Date.now() - t0) / 1000);
+        box.querySelector('.gs-time').textContent = s < 3 ? 'Usually 10–30 seconds' : s + 's';
+      };
+      tick();
+      genTimer = setInterval(tick, 1000);
+    }
+    function genText(text) { const t = $('gen-status').querySelector('.gs-text'); if (t) t.textContent = text; }
+    function genDone() { clearInterval(genTimer); genTimer = null; const box = $('gen-status'); box.className = ''; box.textContent = ''; }
+
+    // While one generate button runs: spinner on it, and both are locked.
+    async function genBusy(btn, fn) {
+      const other = btn.id === 'sug-go' ? $('idea-go') : $('sug-go');
+      const label = btn.textContent;
+      btn.classList.add('loading');
+      btn.innerHTML = '<span class="spin"></span>Generating…';
+      other.disabled = true;
+      try { await busy(btn, fn); }
+      finally { genDone(); btn.classList.remove('loading'); btn.textContent = label; other.disabled = false; }
+    }
+
+    $('sug-go').onclick = () => genBusy($('sug-go'), () => generate({
       department: sugDept,
       count: Number($('sug-count').value) || 10
     }));
-    $('idea-go').onclick = () => busy($('idea-go'), async () => {
+    $('idea-go').onclick = () => genBusy($('idea-go'), async () => {
       const idea = $('idea-text').value.trim();
       if (!idea) throw new Error('Type your idea first');
       await generate({ department: ideaDept, count: Number($('idea-count').value) || 5, idea });
