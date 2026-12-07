@@ -69,6 +69,14 @@ desk:()=>`<rect x="-60" y="-40" width="120" height="10" fill="#b07a4a"/><path d=
 clock:()=>`<circle r="22" fill="#fff" stroke="#1d2340" stroke-width="4"/><path d="M0 0v-14M0 0l10 6" stroke="#1d2340" stroke-width="3" stroke-linecap="round"/>`,
 wave:c=>`<path d="M-80 0q20-14 40 0t40 0 40 0 40 0" stroke="${c||'#bfe3ff'}" stroke-width="4" fill="none"/>`,
 drum:()=>`<ellipse cy="-30" rx="22" ry="8" fill="#f4e3c4"/><path d="M-22-30v24a22 8 0 0 0 44 0v-24" fill="#e5484d"/><path d="M-30-52l20 20M30-52l-20 20" stroke="#8a5a3b" stroke-width="4" stroke-linecap="round"/>`,
+sailboat:c=>`<path d="M-62 0h124l-16 18h-92z" fill="${c||'#1d2340'}"/><path d="M-6-124v124" stroke="#6b4226" stroke-width="4"/><path d="M-2-120l58 108h-58z" fill="#fff"/><path d="M-10-104l-46 92h46z" fill="#f4f1ea"/><path d="M-6-128l16 6-16 6z" fill="#e5484d"/>`,
+heart:()=>`<path d="M0-6c-30-20-52-40-38-62 10-14 32-12 38 4 6-16 28-18 38-4 14 22-8 42-38 62z" fill="#e5484d"/><path d="M-18-60c-6 4-8 10-6 16" stroke="#ff9aa6" stroke-width="5" fill="none" stroke-linecap="round"/>`,
+rock:()=>`<path d="M-26 0c-6-30 4-50 0-70h-14c0-16 70-16 70 0h-14c-4 20 6 40 0 70z" fill="#a46a46"/><path d="M-6 0c-4-30 4-50 0-70h10c-4 20 4 40 0 70z" fill="#8a5636"/><circle cx="-20" cy="-88" r="12" fill="#3f9e4f"/><circle cx="4" cy="-94" r="16" fill="#3f9e4f"/><circle cx="26" cy="-88" r="12" fill="#3f9e4f"/>`,
+envelope:()=>`<rect x="-40" y="-30" width="80" height="56" rx="4" fill="#fff" stroke="#cfd6e6" stroke-width="3"/><path d="M-40-30l40 30 40-30" fill="none" stroke="#cfd6e6" stroke-width="3"/>`,
+bat:()=>`<path d="M0-6c-6-6-14-4-20 2-6-6-14-6-22 2 6-12 18-18 30-14 4-6 8-6 12 0 12-4 24 2 30 14-8-8-16-8-22-2-6-6-14-8-20-2z" fill="#2a2440"/>`,
+butterfly:c=>`<ellipse cx="-12" cy="-10" rx="12" ry="9" fill="${c||'#ff8a2e'}"/><ellipse cx="12" cy="-10" rx="12" ry="9" fill="${c||'#ff8a2e'}"/><ellipse cx="-9" cy="4" rx="8" ry="6" fill="${c||'#ff8a2e'}"/><ellipse cx="9" cy="4" rx="8" ry="6" fill="${c||'#ff8a2e'}"/><rect x="-2" y="-16" width="4" height="26" rx="2" fill="#1d1d24"/>`,
+stand:()=>`<path d="M-60-56v-50M60-56v-50" stroke="#8a5a3b" stroke-width="5"/><path d="M-70-110h140l-10 22h-120z" fill="#ff7eb6"/><rect x="-60" y="-50" width="120" height="50" fill="#ffd23f"/><rect x="-66" y="-56" width="132" height="10" fill="#e8b500"/><circle cx="-30" cy="-26" r="10" fill="#fff36b"/><circle cx="0" cy="-26" r="10" fill="#fff36b"/><circle cx="30" cy="-26" r="10" fill="#fff36b"/>`,
+skates:()=>`<path d="M-20-30h18v20h16c6 0 8 6 8 10h-42z" fill="#2f7cf6"/><path d="M-26 6h52" stroke="#9aa3b5" stroke-width="4" stroke-linecap="round"/>`,
 plasticbag:()=>`<path d="M-16-40h32l4 40h-40z" fill="#eef3f8" opacity=".85"/><path d="M-10-40c0-12 8-12 8 0M2-40c0-12 8-12 8 0" stroke="#d5dfea" stroke-width="3" fill="none"/>`
 };
 function scene(spec,W,H){
