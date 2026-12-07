@@ -20,6 +20,7 @@
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{height:100%;margin:0}
 body{display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--bg);color:#fff;font:16px/1.5 Andika,"Trebuchet MS",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 button,input,select{font:inherit;color:inherit}
@@ -58,6 +59,12 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;padding:0 m
 .box.on{border-color:var(--sun);box-shadow:0 0 0 3px var(--sun)}
 .box.empty{color:var(--mute);font-weight:500}
 #rl{font:600 28px Fredoka,sans-serif}
+.boxes.fr{flex-direction:column;align-items:stretch;gap:6px}
+.boxes.fr .box{flex:none;min-height:50px}
+.boxes.fr #rl{display:block;height:4px;border-radius:2px;background:var(--cardink);font-size:0;margin:0 18%}
+.cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
+.cmp button{min-height:60px;border-radius:10px;border:2px solid var(--line);font:600 34px Fredoka,sans-serif;color:var(--cardink)}
+.cmp button.on{background:var(--sun);border-color:var(--sun);color:#13245e}
 #msg{margin:8px 0 0;min-height:1.5em;font-size:15px;font-weight:700}
 #msg.bad{color:var(--red)}
 .keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -159,8 +166,9 @@ label.f{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:700}
       <button class="tool" id="tClear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg><span>Clear</span></button>
     </div>
     <div class="ans">
-      <div class="lab">Your answer</div>
-      <div class="boxes">
+      <div class="lab" id="alab">Your answer</div>
+      <div class="cmp" id="cmp" hidden><button data-c="&lt;" aria-label="is less than">&lt;</button><button data-c="=" aria-label="equals">=</button><button data-c="&gt;" aria-label="is more than">&gt;</button></div>
+      <div class="boxes" id="boxes">
         <button class="box on" id="bq" aria-label="Answer"></button>
         <span id="rl">R</span>
         <button class="box" id="br" aria-label="Remainder"></button>
@@ -179,7 +187,7 @@ label.f{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:700}
     <div class="grid2"><label class="f">Name<input id="fName" maxlength="24" autocomplete="off" placeholder="Optional"></label>
     <label class="f">Number of problems<select id="fN"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label></div>
     <h3>Type</h3>
-    <div class="chips" id="ops"><button type="button" class="chip" data-op="div">Long division</button><button type="button" class="chip" data-op="mul">Multiplication</button><button type="button" class="chip" data-op="mix">Both, mixed</button></div>
+    <div class="chips" id="ops"><button type="button" class="chip" data-op="div">Long division</button><button type="button" class="chip" data-op="mul">Multiplication</button><button type="button" class="chip" data-op="frac">Fractions</button><button type="button" class="chip" data-op="mix">All mixed</button></div>
     <fieldset id="divSet"><legend>Long division</legend>
       <div class="chips" id="divPresets"></div>
       <div class="grid2" style="margin-top:12px">
@@ -194,6 +202,10 @@ label.f{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:700}
         <label class="f">Top number<select id="fMA"><option value="2" selected>2 digits (e.g. 47)</option><option value="3">3 digits (e.g. 386)</option><option value="4">4 digits (e.g. 2,519)</option></select></label>
         <label class="f">Times<select id="fMB"><option value="1" selected>1 digit (2 to 9)</option><option value="2">2 digits (11 to 99)</option></select></label>
       </div>
+    </fieldset>
+    <fieldset id="fracSet"><legend>Fractions</legend>
+      <p style="margin:4px 0 10px;color:var(--mute);font-size:14px">Pick one or more kinds of question.</p>
+      <div class="chips" id="fracKinds"></div>
     </fieldset>
     <h3>Mode</h3>
     <label class="check"><input type="radio" name="mode" id="mTest" checked> Test: marks at the end</label>
@@ -237,12 +249,13 @@ label.f{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:700}
 <div class="over" id="help" role="dialog" aria-modal="true" aria-labelledby="hpT">
   <div class="dlg"><button class="x" data-close="help" aria-label="Close">×</button>
     <h2 id="hpT">How it works</h2>
-    <div class="tabs" role="tablist"><button class="chip on" data-tab="app">Using the app</button><button class="chip" data-tab="div">Long division</button><button class="chip" data-tab="mul">Multiplication</button></div>
+    <div class="tabs" role="tablist"><button class="chip on" data-tab="app">Using the app</button><button class="chip" data-tab="div">Long division</button><button class="chip" data-tab="mul">Multiplication</button><button class="chip" data-tab="frac">Fractions</button></div>
     <div id="tabApp">
       <ol class="steps">
         <li><b>Do the working on the grid paper.</b> Use the Apple Pencil and write one digit in each square, the same as in a squared exercise book. Once the Pencil touches the screen, fingers stop drawing, so a hand can rest on the glass.</li>
         <li><b>Pencil, Eraser, Undo, Clear.</b> The eraser rubs out a whole mark when you touch it. Undo takes back the last thing you did. Clear empties the page for this problem only.</li>
         <li><b>Type the final answer on the keypad.</b> For division with remainders, tap the R box and type the remainder there. The keypad answer is the one that gets marked.</li>
+        <li><b>Fractions.</b> When the answer is a fraction, there are two boxes: type the top number (numerator) in the top box, then tap the bottom box for the bottom number (denominator). Any fraction worth the same amount is marked right, but the simplest one is best. For "which is bigger" questions, tap &lt;, = or &gt;.</li>
         <li><b>Next and Back</b> move between problems. The circles at the top jump straight to a problem, and fill in once it has an answer.</li>
         <li><b>Test or practice.</b> In a test the marks come at the end. In practice each answer is checked straight away, with two tries before the answer is shown.</li>
         <li><b>Grown-ups:</b> New test picks the type, level and number of problems. Turn off "Show marks to the child" to check the answers yourself later. Every finished test is kept under Past tests with the child's working, so you can see where a mistake happened.</li>
@@ -270,13 +283,18 @@ const $=s=>document.querySelector(s);
 const INK='#2a2d34',PRINT='#13245e',GRID='#cddcf3',PAPER='#ffffff',RED='#e0352b';
 const DIVP=[{a:2,b:1,r:false},{a:3,b:1,r:false},{a:3,b:1,r:true},{a:4,b:1,r:true},{a:3,b:2,r:false},{a:4,b:2,r:true}];
 const MULP=[{ma:2,mb:1},{ma:3,mb:1},{ma:4,mb:1},{ma:2,mb:2},{ma:3,mb:2}];
-const DEF={name:'',op:'div',a:3,b:1,r:false,ma:2,mb:1,count:10,mode:'test',timer:true,show:true};
+const FK={eq:'Equivalent fractions',cmp:'Which is bigger',like:'Add and subtract, same bottom',unlike:'Add and subtract, different bottoms',of:'Fraction of a number'};
+const FKS={eq:'equivalent',cmp:'comparing',like:'same bottoms',unlike:'different bottoms',of:'fraction of a number'};
+const DEF={name:'',op:'div',a:3,b:1,r:false,ma:2,mb:1,fk:['eq','cmp','like','of'],count:10,mode:'test',timer:true,show:true};
+const gcd=(a,b)=>b?gcd(b,a%b):a,lcm=(a,b)=>a*b/gcd(a,b),reduce=([n,d])=>{const g=gcd(n,d);return[n/g,d/g]};
+const fs=f=>`${f[0]}/${f[1]}`;
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rnd=(lo,hi)=>lo+Math.floor(Math.random()*(hi-lo+1));
 const divLab=c=>`${c.a}-digit ÷ ${c.b}-digit${c.r?' with remainders':''}`;
 const mulLab=c=>`${c.ma}-digit × ${c.mb}-digit`;
-const label=c=>c.op==='mul'?mulLab(c):c.op==='mix'?`${divLab(c)} and ${mulLab(c)}`:divLab(c);
+const fracLab=c=>{const k=c.fk||DEF.fk;return 'Fractions'+(k.length<5?`: ${k.map(x=>FKS[x]).join(', ')}`:'')};
+const label=c=>c.op==='mul'?mulLab(c):c.op==='frac'?fracLab(c):c.op==='mix'?'Mixed: division, multiplication, fractions':divLab(c);
 const mmss=ms=>{const s=Math.floor(ms/1000);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
 let S=null,U=[],tool='pen',box='q',penSeen=false,stroke=null,eraseBefore=null,active=null,view=null;
 const cv=$('#paper'),ctx=cv.getContext('2d');let W=0,H=0,cell=40,dpr=1;
@@ -297,17 +315,49 @@ function makeMul(ma,mb){
   do{y=mb===1?rnd(2,9):rnd(11,99)}while(y%10===0);
   return{op:'mul',x,y,ans:x*y};
 }
-const base=x=>x.op==='mul'?{op:'mul',x:x.x,y:x.y,ans:x.ans}:{op:'div',n:x.n,d:x.d,q:x.q,r:x.r,rr:!!x.rr};
+function makeFrac(kinds){
+  const kind=kinds[rnd(0,kinds.length-1)];
+  if(kind==='eq'){const d=rnd(2,10),n=rnd(1,d-1),k=rnd(2,Math.min(5,Math.floor(60/d)));return{op:'frac',kind,f:[n,d],d2:d*k,ans:n*k}}
+  if(kind==='of'){const d=rnd(2,10),n=rnd(1,d-1),m=rnd(2,Math.min(12,Math.floor(100/d)));return{op:'frac',kind,f:[n,d],w:d*m,ans:n*m}}
+  if(kind==='cmp'){
+    let f,g;const t=Math.random();
+    if(t<.35){const d=rnd(3,12),a=rnd(1,d-1);let b;do{b=rnd(1,d-1)}while(b===a);f=[a,d];g=[b,d]}
+    else if(t<.55){const n=rnd(1,4),d1=rnd(n+1,10);let d2;do{d2=rnd(n+1,10)}while(d2===d1);f=[n,d1];g=[n,d2]}
+    else{const d1=rnd(2,6),d2=d1*rnd(2,3);f=[rnd(1,d1-1),d1];g=[rnd(1,d2-1),d2];if(Math.random()<.5)[f,g]=[g,f]}
+    const l=f[0]*g[1],r=g[0]*f[1];return{op:'frac',kind,f,g,ans:l>r?'>':l<r?'<':'='};
+  }
+  const sub=Math.random()<.5;
+  for(let t=0;t<300;t++){
+    let d1,d2;
+    if(kind==='like')d1=d2=rnd(3,12);
+    else if(Math.random()<.6){d1=rnd(2,6);d2=d1*rnd(2,3)}
+    else[d1,d2]=[[2,3],[3,4],[2,5],[3,5],[4,5],[2,7],[3,8]][rnd(0,6)];
+    if(Math.random()<.5)[d1,d2]=[d2,d1];
+    const a=rnd(1,d1-1),b=rnd(1,d2-1),L=lcm(d1,d2),x=a*L/d1,y=b*L/d2;
+    if(sub?x<=y:x+y>=L)continue;
+    return{op:'frac',kind:sub?'sub':'add',lv:kind,f:[a,d1],g:[b,d2],ans:reduce([sub?x-y:x+y,L])};
+  }
+  return{op:'frac',kind:'add',lv:'like',f:[1,5],g:[2,5],ans:[3,5]};
+}
+const base=x=>x.op==='mul'?{op:'mul',x:x.x,y:x.y,ans:x.ans}:x.op==='frac'?JSON.parse(JSON.stringify({op:'frac',kind:x.kind,lv:x.lv,f:x.f,g:x.g,d2:x.d2,w:x.w,ans:x.ans})):{op:'div',n:x.n,d:x.d,q:x.q,r:x.r,rr:!!x.rr};
 const blank=x=>({...base(x),strokes:[],aq:'',ar:'',tries:0,st:null,shown:false});
-const pkey=p=>p.op==='mul'?`m${p.x}*${p.y}`:`d${p.n}/${p.d}`;
-const ptext=p=>p.op==='mul'?`${p.x} × ${p.y}`:`${p.n} ÷ ${p.d}`;
-const hasR=p=>p.op==='div'&&p.rr;
+const pkey=p=>p.op==='mul'?`m${p.x}*${p.y}`:p.op==='frac'?'f'+JSON.stringify([p.kind,p.f,p.g,p.d2,p.w]):`d${p.n}/${p.d}`;
+function ptext(p){
+  if(p.op==='mul')return`${p.x} × ${p.y}`;
+  if(p.op==='div')return`${p.n} ÷ ${p.d}`;
+  if(p.kind==='eq')return`${fs(p.f)} = ?/${p.d2}`;
+  if(p.kind==='cmp')return`${fs(p.f)} ○ ${fs(p.g)}`;
+  if(p.kind==='of')return`${fs(p.f)} of ${p.w}`;
+  return`${fs(p.f)} ${p.kind==='sub'?'−':'+'} ${fs(p.g)}`;
+}
+const akind=p=>p.op!=='frac'?'num':p.kind==='cmp'?'cmp':p.kind==='add'||p.kind==='sub'?'frac':'num';
+const hasR=p=>(p.op==='div'&&p.rr)||akind(p)==='frac';
 function newState(cfg,list){
   let probs=[];
   if(list)probs=list.map(blank);
-  else{const seen=new Set();let t=0;while(probs.length<cfg.count&&t++<600){
-    const op=cfg.op==='mix'?(probs.length%2?'mul':'div'):cfg.op;
-    const x=op==='mul'?makeMul(cfg.ma,cfg.mb):makeDiv(cfg.a,cfg.b,cfg.r);
+  else{const seen=new Set(),ops=cfg.op==='mix'?['div','mul','frac']:[cfg.op];let t=0;while(probs.length<cfg.count&&t++<600){
+    const op=ops[probs.length%ops.length];
+    const x=op==='mul'?makeMul(cfg.ma,cfg.mb):op==='frac'?makeFrac(cfg.fk&&cfg.fk.length?cfg.fk:DEF.fk):makeDiv(cfg.a,cfg.b,cfg.r);
     if(seen.has(pkey(x)))continue;seen.add(pkey(x));probs.push(blank(x))}}
   return{cfg,probs,i:0,el:0,t0:Date.now(),done:false};
 }
@@ -315,7 +365,16 @@ const elapsed=()=>S.done?S.el:S.el+(Date.now()-S.t0);
 function persist(){if(!S.done){S.el=elapsed();S.t0=Date.now()}store.set('mt-cur',S)}
 
 /* ---------- paper ---------- */
+function ftoks(p){
+  const F=(n,d)=>({t:'f',n:String(n),d:String(d)}),O=s=>({t:'o',s});
+  if(p.kind==='eq')return[F(...p.f),O('='),F('?',p.d2)];
+  if(p.kind==='cmp')return[F(...p.f),{t:'c'},F(...p.g)];
+  if(p.kind==='of')return[F(...p.f),{t:'x',s:'of'},{t:'w',s:String(p.w)},O('='),O('?')];
+  return[F(...p.f),O(p.kind==='sub'?'−':'+'),F(...p.g),O('='),O('?')];
+}
+const tw=t=>t.t==='f'?Math.max(t.n.length,t.d.length):t.t==='w'?t.s.length:1;
 function geom(p){
+  if(p.op==='frac')return{cols:ftoks(p).reduce((s,t)=>s+tw(t),0)+3,rows:10};
   if(p.op==='mul'){const ad=String(p.x).length,bd=String(p.y).length,L=ad+bd;return{ad,bd,L,cols:L+3,rows:4+(bd>1?bd+1:1)+2}}
   const dd=String(p.d).length,nd=String(p.n).length;return{dd,nd,cols:dd+nd+3,rows:2*nd+4};
 }
@@ -324,6 +383,17 @@ function hline(x,c,y,c1,c2){x.beginPath();x.moveTo(c1*c,y*c);x.lineTo(c2*c,y*c);
 function printed(x,p,c){
   const g=geom(p);x.fillStyle=PRINT;x.font=font(c,.7);x.textAlign='center';x.textBaseline='middle';
   x.strokeStyle=PRINT;x.lineWidth=Math.max(2,c*.06);x.lineCap='round';
+  if(p.op==='frac'){
+    let col=1;
+    ftoks(p).forEach(t=>{const w=tw(t),digits=(s,y)=>{const o=(w-s.length)/2;[...s].forEach((ch,k)=>x.fillText(ch,(col+o+k+.5)*c,y*c))};
+      if(t.t==='f'){digits(t.n,2.56);digits(t.d,3.56);hline(x,c,3,col+.12,col+w-.12)}
+      else if(t.t==='w')digits(t.s,3.04);
+      else if(t.t==='c'){x.beginPath();x.arc((col+.5)*c,3*c,c*.34,0,Math.PI*2);x.stroke()}
+      else if(t.t==='x'){x.font=font(c,.48);x.fillText(t.s,(col+.5)*c,3.02*c);x.font=font(c,.7)}
+      else x.fillText(t.s,(col+.5)*c,3.04*c);
+      col+=w});
+    return;
+  }
   if(p.op==='mul'){
     const right=g.L+1,put=(s,row)=>[...s].forEach((ch,k)=>x.fillText(ch,(right-s.length+1+k+.5)*c,(row+.56)*c));
     put(String(p.x),2);put(String(p.y),3);
@@ -392,17 +462,33 @@ const KEYS=['1','2','3','4','5','6','7','8','9','clear','0','del'];
 $('#keys').innerHTML=KEYS.map(k=>k==='clear'?`<button class="key sm" data-k="clear">Clear</button>`:k==='del'?`<button class="key sm" data-k="del" aria-label="Delete"><svg width="26" height="20" viewBox="0 0 26 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M8 2h16v16H8L2 10z"/><path d="M12 7l6 6M18 7l-6 6"/></svg></button>`:`<button class="key" data-k="${k}">${k}</button>`).join('');
 const canEdit=()=>{const p=P();return!S.done&&!(S.cfg.mode==='practice'&&(p.st==='right'||p.shown))};
 function key(k){
-  if(!canEdit())return;const p=P(),f=box==='r'&&hasR(p)?'ar':'aq';
+  if(!canEdit()||akind(P())==='cmp')return;const p=P(),f=box==='r'&&hasR(p)?'ar':'aq';
   if(k==='clear')p[f]='';else if(k==='del')p[f]=p[f].slice(0,-1);else if(p[f].length<7)p[f]=(p[f]+k).replace(/^0+(?=\d)/,'');
   say('');renderPad();renderDots();persist();
 }
 $('#keys').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)key(b.dataset.k)});
+function setCmp(c){if(!canEdit()||akind(P())!=='cmp')return;P().aq=c;say('');renderPad();renderDots();persist()}
+$('#cmp').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)setCmp(b.dataset.c)});
 $('#bq').onclick=()=>{box='q';renderPad()};
 $('#br').onclick=()=>{box='r';renderPad()};
 function say(t,bad){$('#msg').textContent=t;$('#msg').classList.toggle('bad',!!bad)}
-const isRight=p=>p.aq!==''&&(p.op==='mul'?+p.aq===p.ans:+p.aq===p.q&&+(p.ar||0)===p.r);
-const fmt=p=>p.op==='mul'?`${p.ans}`:p.rr||p.r?`${p.q} R ${p.r}`:`${p.q}`;
-const fmtA=p=>p.aq===''?'no answer':hasR(p)?`${p.aq} R ${p.ar||0}`:p.aq;
+function isRight(p){
+  if(p.aq==='')return false;const k=akind(p);
+  if(p.op==='div')return +p.aq===p.q&&+(p.ar||0)===p.r;
+  if(k==='cmp')return p.aq===p.ans;
+  if(k==='frac')return +p.ar>0&&+p.aq*p.ans[1]===p.ans[0]*+p.ar;
+  return +p.aq===p.ans;
+}
+function fmt(p){
+  if(p.op==='div')return p.rr||p.r?`${p.q} R ${p.r}`:`${p.q}`;
+  const k=akind(p);return k==='cmp'?`${fs(p.f)} ${p.ans} ${fs(p.g)}`:k==='frac'?fs(p.ans):`${p.ans}`;
+}
+function fmtA(p){
+  if(p.aq==='')return'no answer';const k=akind(p);
+  if(k==='cmp')return`${fs(p.f)} ${p.aq} ${fs(p.g)}`;
+  if(k==='frac')return`${p.aq}/${p.ar||'?'}`;
+  return hasR(p)?`${p.aq} R ${p.ar||0}`:p.aq;
+}
 
 function onNext(){
   const p=P(),n=S.probs.length;
@@ -421,14 +507,19 @@ function onNext(){
 $('#next').onclick=onNext;
 $('#prev').onclick=()=>{if(S.i>0)go(S.i-1)};
 function go(k){S.i=k;U=[];box='q';say('');const p=P();if(S.cfg.mode==='practice'&&p.shown)say(`The answer is ${fmt(p)}.`,true);else if(p.st==='right'&&S.cfg.mode==='practice')say('Correct!');fitCell();renderAll();persist()}
-$('#dots').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b&&!S.done)go(+b.dataset.k)});
+$('#dots').addEventListener('click',e=>{const b=e.target.closest("[data-j]");if(b&&!S.done)go(+b.dataset.j)});
 
 function renderDots(){
   const pr=S.cfg.mode==='practice';
-  $('#dots').innerHTML=S.probs.map((p,k)=>`<button class="dot${k===S.i?' cur':''}${pr&&p.st==='right'?' ok':p.aq!==''?' filled':''}" data-k="${k}" aria-label="Problem ${k+1}">${k+1}</button>`).join('');
+  $('#dots').innerHTML=S.probs.map((p,k)=>`<button class="dot${k===S.i?' cur':''}${pr&&p.st==='right'?' ok':p.aq!==''?' filled':''}" data-j="${k}" aria-label="Problem ${k+1}">${k+1}</button>`).join('');
 }
 function renderPad(){
-  const p=P(),r=hasR(p);
+  const p=P(),r=hasR(p),k=akind(p);
+  $('#cmp').hidden=k!=='cmp';$('#boxes').hidden=k==='cmp';
+  $('#boxes').classList.toggle('fr',k==='frac');$('#rl').textContent=k==='frac'?'':'R';
+  $('#alab').textContent=k==='cmp'?'Which sign goes in the circle?':k==='frac'?'Your answer: top number, then bottom number':'Your answer';
+  $('#bq').setAttribute('aria-label',k==='frac'?'Numerator (top)':'Answer');$('#br').setAttribute('aria-label',k==='frac'?'Denominator (bottom)':'Remainder');
+  $('#cmp').querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('on',b.dataset.c===p.aq));
   $('#bq').textContent=p.aq||'?';$('#bq').classList.toggle('empty',!p.aq);
   $('#br').textContent=p.ar||'?';$('#br').classList.toggle('empty',!p.ar);
   $('#br').hidden=$('#rl').hidden=!r;if(!r)box='q';
@@ -449,7 +540,8 @@ setInterval(tick,1000);
 document.addEventListener('keydown',e=>{
   if(document.querySelector('.over.on'))return;
   if(/^\d$/.test(e.key))key(e.key);else if(e.key==='Backspace')key('del');else if(e.key==='Enter')onNext();
-  else if((e.key==='r'||e.key==='R')&&hasR(P())){box=box==='r'?'q':'r';renderPad()}
+  else if(['<','=','>'].includes(e.key))setCmp(e.key);
+  else if((e.key==='r'||e.key==='R'||e.key==='/')&&hasR(P())){box=box==='r'?'q':'r';renderPad()}
 });
 
 /* ---------- dialogs ---------- */
@@ -510,26 +602,30 @@ $('#pastBtn').onclick=openPast;
 $('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;const t=(store.get('mt-hist')||[])[+b.dataset.h];if(t){open('past',false);showResults(t)}});
 
 /* ---------- setup ---------- */
-let opSel='div';
+let opSel='div',fkSel=DEF.fk.slice();
 function cfgFromForm(){
   let a=+$('#fA').value;const b=+$('#fB').value;if(b===2&&a<3)a=3;
-  return{name:$('#fName').value.trim(),op:opSel,a,b,r:$('#fR').checked,ma:+$('#fMA').value,mb:+$('#fMB').value,count:+$('#fN').value,mode:$('#mPrac').checked?'practice':'test',timer:$('#fT').checked,show:$('#fShow').checked};
+  return{name:$('#fName').value.trim(),op:opSel,a,b,r:$('#fR').checked,ma:+$('#fMA').value,mb:+$('#fMB').value,fk:Object.keys(FK).filter(k=>fkSel.includes(k)),count:+$('#fN').value,mode:$('#mPrac').checked?'practice':'test',timer:$('#fT').checked,show:$('#fShow').checked};
 }
 function syncForm(){
   const c=cfgFromForm();
   $('#ops').querySelectorAll('.chip').forEach(b=>b.classList.toggle('on',b.dataset.op===opSel));
-  $('#divSet').hidden=opSel==='mul';$('#mulSet').hidden=opSel==='div';
+  const all=opSel==='mix';$('#divSet').hidden=!all&&opSel!=='div';$('#mulSet').hidden=!all&&opSel!=='mul';$('#fracSet').hidden=!all&&opSel!=='frac';
+  $('#fracKinds').querySelectorAll('[data-fk]').forEach(b=>{const on=fkSel.includes(b.dataset.fk);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
   $('#divPresets').querySelectorAll('.chip').forEach((b,k)=>{const p=DIVP[k];b.classList.toggle('on',p.a===c.a&&p.b===c.b&&p.r===c.r)});
   $('#mulPresets').querySelectorAll('.chip').forEach((b,k)=>{const p=MULP[k];b.classList.toggle('on',p.ma===c.ma&&p.mb===c.mb)});
 }
 $('#divPresets').innerHTML=DIVP.map((p,k)=>`<button type="button" class="chip" data-p="${k}">${divLab(p)}</button>`).join('');
 $('#mulPresets').innerHTML=MULP.map((p,k)=>`<button type="button" class="chip" data-p="${k}">${mulLab(p)}</button>`).join('');
+$('#fracKinds').innerHTML=Object.entries(FK).map(([k,v])=>`<button type="button" class="chip" data-fk="${k}">${v}</button>`).join('');
+$('#fracKinds').addEventListener('click',e=>{const b=e.target.closest('[data-fk]');if(!b)return;const k=b.dataset.fk;
+  if(fkSel.includes(k)){if(fkSel.length>1)fkSel=fkSel.filter(x=>x!==k)}else fkSel.push(k);syncForm()});
 $('#ops').addEventListener('click',e=>{const b=e.target.closest('[data-op]');if(b){opSel=b.dataset.op;syncForm()}});
 $('#divPresets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=DIVP[+b.dataset.p];$('#fA').value=p.a;$('#fB').value=p.b;$('#fR').checked=p.r;syncForm()});
 $('#mulPresets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=MULP[+b.dataset.p];$('#fMA').value=p.ma;$('#fMB').value=p.mb;syncForm()});
 ['#fA','#fB','#fR','#fMA','#fMB'].forEach(s=>$(s).addEventListener('change',()=>{if(+$('#fB').value===2&&+$('#fA').value<3)$('#fA').value=3;syncForm()}));
 function openSetup(){
-  const c={...DEF,...S.cfg};opSel=c.op;
+  const c={...DEF,...S.cfg};opSel=c.op;fkSel=(c.fk&&c.fk.length?c.fk:DEF.fk).slice();
   $('#fName').value=c.name||'';$('#fN').value=[5,10,15,20].includes(c.count)?c.count:10;
   $('#fA').value=c.a;$('#fB').value=c.b;$('#fR').checked=c.r;$('#fMA').value=c.ma;$('#fMB').value=c.mb;
   $('#mPrac').checked=c.mode==='practice';$('#mTest').checked=c.mode!=='practice';$('#fT').checked=c.timer;$('#fShow').checked=c.show!==false;
@@ -596,15 +692,77 @@ function mulSteps(x,y){
   snap(`So ${x} × ${y} = ${x*y}.`);
   return st;
 }
-const ex={tab:'div',p:null,steps:[],i:0};
+const BL='#3b6cf6',YE='#ffc93c';
+const PARTS={2:'halves',3:'thirds',4:'quarters',5:'fifths',6:'sixths',7:'sevenths',8:'eighths',9:'ninths',10:'tenths',11:'elevenths',12:'twelfths'};
+const parts=d=>PARTS[d]||`${d}ths`;
+const change=(f,v,L)=>[[f[0],v[0]],[f[1],v[1]]].filter(([q])=>q[1]!==L).map(([q,n])=>`${fs(q)} into ${n}/${L}`).join(' and ');
+const bar=(n,d,lab,o={})=>({d,lab,fill:Array.from({length:d},(_,i)=>i<n?(o.col||BL):null),...o});
+function fracSteps(p){
+  const st=[],s=(t,bars)=>st.push({t,bars});
+  if(p.kind==='eq'){
+    const[n,d]=p.f,k=p.d2/d,A=bar(n,d,fs(p.f)),B=bar(n*k,p.d2,`${n*k}/${p.d2}`,{col:YE});
+    s(`We want ${fs(p.f)} = ?/${p.d2}. This bar shows ${fs(p.f)}: it is cut into ${d} equal parts and ${n} ${n===1?'is':'are'} shaded.`,[A]);
+    s(`To get ${p.d2} parts instead of ${d}, cut every part into ${k} smaller pieces, because ${d} × ${k} = ${p.d2}.`,[bar(n,d,fs(p.f),{split:k})]);
+    s(`Count the shaded small pieces: ${n} × ${k} = ${n*k}. Whatever you times the bottom by, times the top by the same number.`,[bar(n,d,fs(p.f),{split:k}),B]);
+    s(`So ${fs(p.f)} = ${n*k}/${p.d2}. Both bars have the same amount shaded, it is just cut into smaller pieces.`,[A,B]);
+  }else if(p.kind==='cmp'){
+    const[a,b]=p.f,[c,d]=p.g,L=lcm(b,d),x=a*L/b,y=c*L/d,w=p.ans==='>'?'bigger than':p.ans==='<'?'smaller than':'the same as';
+    let bars=[bar(a,b,fs(p.f)),bar(c,d,fs(p.g),{col:YE})];
+    s(`Which is bigger, ${fs(p.f)} or ${fs(p.g)}? Picture both as bars the same length.`,bars);
+    if(b===d)s(`The bottoms are the same, so the pieces are the same size. Just compare the tops: ${a} and ${c}.`,bars);
+    else if(a===c)s(`The tops are the same. Cutting into more pieces makes each piece smaller, so the fraction with the bigger bottom number is smaller.`,bars);
+    else{bars=[bar(x,L,`${x}/${L}`),bar(y,L,`${y}/${L}`,{col:YE})];s(`Make the bottoms the same. ${b} and ${d} both go into ${L}, so change ${change([p.f,p.g],[x,y],L)}. Now compare the tops: ${x} and ${y}.`,bars)}
+    s(`So ${fs(p.f)} is ${w} ${fs(p.g)}. We write ${fs(p.f)} ${p.ans} ${fs(p.g)}.${p.ans==='='?'':' The open side of the sign faces the bigger fraction.'}`,bars);
+  }else if(p.kind==='of'){
+    const[n,d]=p.f,m=p.w/d,lab=String(p.w);
+    s(`${fs(p.f)} of ${p.w} means: share ${p.w} into ${d} equal parts, then take ${n} of them.`,[{d,lab,fill:Array(d).fill(null),txt:Array(d).fill('?')}]);
+    s(`Divide by the bottom number: ${p.w} ÷ ${d} = ${m}. Each part is ${m}.`,[{d,lab,fill:Array(d).fill(null),txt:Array(d).fill(String(m))}]);
+    const B={d,lab,fill:Array.from({length:d},(_,i)=>i<n?BL:null),txt:Array(d).fill(String(m))};
+    s(`Times by the top number: take ${n} part${n>1?'s':''}, so ${n} × ${m} = ${n*m}.`,[B]);
+    s(`So ${fs(p.f)} of ${p.w} = ${n*m}. Divide by the bottom, times by the top.`,[B]);
+  }else{
+    const[a,b]=p.f,[c,d]=p.g,L=lcm(b,d),x=a*L/b,y=c*L/d,sub=p.kind==='sub',r=sub?x-y:x+y,sg=sub?'−':'+';
+    s(`We want ${fs(p.f)} ${sg} ${fs(p.g)}.`+(b===d?` Both are ${parts(b)}, so the pieces are the same size.`:` The pieces are different sizes, so we can't ${sub?'take away':'add'} the tops yet.`),[bar(a,b,fs(p.f)),bar(c,d,fs(p.g),{col:YE})]);
+    if(b!==d)s(`Find a bottom number that ${b} and ${d} both go into: ${L}. Change ${change([p.f,p.g],[x,y],L)}. Multiply the top and the bottom by the same number.`,[bar(x,L,`${x}/${L}`),bar(y,L,`${y}/${L}`,{col:YE})]);
+    if(sub)s(`Take away the tops: ${x} − ${y} = ${r}. The bottom stays ${L}, because the pieces are still ${parts(L)}. Cross out ${y} of the ${x} shaded pieces.`,[{d:L,lab:`${r}/${L}`,fill:Array.from({length:L},(_,i)=>i<x?BL:null),cross:Array.from({length:y},(_,i)=>x-1-i)}]);
+    else s(`Add the tops: ${x} + ${y} = ${r}. The bottom stays ${L}, because the pieces are still ${parts(L)}.`,[{d:L,lab:`${r}/${L}`,fill:Array.from({length:L},(_,i)=>i<x?BL:i<r?YE:null)}]);
+    const[rn,rd]=reduce([r,L]);
+    if(rd!==L)s(`Can it be simpler? ${r} and ${L} can both be divided by ${L/rd}: ${r} ÷ ${L/rd} = ${rn} and ${L} ÷ ${L/rd} = ${rd}. So ${r}/${L} = ${rn}/${rd}.`,[bar(r,L,`${r}/${L}`),bar(rn,rd,`${rn}/${rd}`)]);
+    s(`So ${fs(p.f)} ${sg} ${fs(p.g)} = ${rn}/${rd}.`,[bar(rn,rd,`${rn}/${rd}`)]);
+  }
+  return st;
+}
+function drawBars(x,w,h,bars){
+  x.fillStyle=PAPER;x.fillRect(0,0,w,h);
+  const n=bars.length,labW=Math.min(84,w*.2),bw=Math.min(w-labW-24,640),bh=Math.min(64,(h-40)/n-28),gap=Math.min(48,(h-n*bh)/(n+1)),x0=(w-labW-bw)/2+labW;
+  bars.forEach((b,i)=>{
+    const y=gap+i*(bh+gap),pw=bw/b.d;
+    for(let k=0;k<b.d;k++){if(b.fill[k]){x.fillStyle=b.fill[k];x.fillRect(x0+k*pw,y,pw,bh)}}
+    if(b.split){x.strokeStyle='rgba(19,36,94,.45)';x.lineWidth=1;x.setLineDash([4,4]);x.beginPath();
+      for(let k=0;k<b.d;k++)for(let j=1;j<b.split;j++){const v=x0+(k+j/b.split)*pw;x.moveTo(v,y);x.lineTo(v,y+bh)}x.stroke();x.setLineDash([])}
+    x.strokeStyle=PRINT;x.lineWidth=2;x.strokeRect(x0,y,bw,bh);x.beginPath();
+    for(let k=1;k<b.d;k++){x.moveTo(x0+k*pw,y);x.lineTo(x0+k*pw,y+bh)}x.stroke();
+    (b.cross||[]).forEach(k=>{x.strokeStyle=RED;x.lineWidth=3;x.beginPath();x.moveTo(x0+k*pw+6,y+6);x.lineTo(x0+(k+1)*pw-6,y+bh-6);x.moveTo(x0+(k+1)*pw-6,y+6);x.lineTo(x0+k*pw+6,y+bh-6);x.stroke()});
+    if(b.txt){x.font=`700 ${Math.min(22,pw*.45)}px Andika, sans-serif`;x.textAlign='center';x.textBaseline='middle';
+      b.txt.forEach((t,k)=>{x.fillStyle=b.fill[k]===BL?'#fff':PRINT;x.fillText(t,x0+(k+.5)*pw,y+bh/2+1)})}
+    x.fillStyle=PRINT;x.textAlign='center';x.textBaseline='middle';const lx=x0-labW/2-4,[tn,td]=b.lab.split('/');
+    if(td){x.font='600 22px Fredoka, sans-serif';x.fillText(tn,lx,y+bh/2-14);x.fillText(td,lx,y+bh/2+16);x.lineWidth=2.5;x.strokeStyle=PRINT;x.beginPath();x.moveTo(lx-16,y+bh/2+1);x.lineTo(lx+16,y+bh/2+1);x.stroke()}
+    else{x.font='600 24px Fredoka, sans-serif';x.fillText(tn,lx,y+bh/2+1)}
+  });
+}
+const ex={tab:'div',p:null,steps:[],i:0,fk:'eq'};
 const MNEM={div:['Divide','Multiply','Subtract','Bring down'],mul:['Ones first','Carry small','0 for the tens row','Add the rows']};
 function newExample(){
+  if(ex.tab==='frac'){const p=makeFrac([ex.fk]);ex.p={...p,strokes:[]};ex.steps=fracSteps(p);ex.i=0;drawEx();return}
   const p=ex.tab==='mul'?makeMul(rnd(2,3),2):makeDiv(3,1,Math.random()<.5);
   ex.p={...p,strokes:[]};ex.steps=p.op==='mul'?mulSteps(p.x,p.y):divSteps(p.n,p.d);ex.i=0;drawEx();
 }
 function drawEx(){
   const c=$('#exCv'),r=c.getBoundingClientRect();if(!r.width||!ex.p)return;
   const k=window.devicePixelRatio||1;c.width=Math.round(r.width*k);c.height=Math.round(r.height*k);
+  if(ex.p.op==='frac'){const x=c.getContext('2d');x.setTransform(k,0,0,k,0,0);const s=ex.steps[ex.i];drawBars(x,r.width,r.height,s.bars);
+    $('#exText').textContent=s.t;$('#exCount').textContent=`${ptext(ex.p).replace('○','or')} · step ${ex.i+1} of ${ex.steps.length}`;
+    $('#exBack').disabled=ex.i===0;$('#exNext').textContent=ex.i===ex.steps.length-1?'Start again':'Next step';return}
   const x=c.getContext('2d'),g=geom(ex.p),cl=Math.min(60,Math.floor(Math.min(r.width/g.cols,r.height/g.rows)));
   x.setTransform(k,0,0,k,0,0);
   const ox=Math.max(0,Math.floor((r.width/cl-g.cols)/2))*cl;
@@ -621,8 +779,12 @@ function drawEx(){
 function helpTab(t){
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
   $('#tabApp').hidden=t!=='app';$('#tabEx').hidden=t==='app';
-  if(t!=='app'){ex.tab=t;$('#mnem').innerHTML=MNEM[t].map(w=>`<span>${w}</span>`).join('');newExample()}
+  if(t!=='app'){ex.tab=t;renderMnem();newExample()}
 }
+function renderMnem(){
+  $('#mnem').innerHTML=ex.tab==='frac'?Object.entries(FK).map(([k,v])=>`<button class="chip${k===ex.fk?' on':''}" data-xk="${k}">${v}</button>`).join(''):MNEM[ex.tab].map(w=>`<span>${w}</span>`).join('');
+}
+$('#mnem').addEventListener('click',e=>{const b=e.target.closest('[data-xk]');if(!b)return;ex.fk=b.dataset.xk;renderMnem();newExample()});
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)helpTab(b.dataset.tab)});
 $('#exNext').onclick=()=>{ex.i=ex.i===ex.steps.length-1?0:ex.i+1;drawEx()};
 $('#exBack').onclick=()=>{if(ex.i>0){ex.i--;drawEx()}};
