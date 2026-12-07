@@ -280,6 +280,9 @@ td.n{text-align:right;white-space:nowrap}
       <label class="f">Child's name<input id="gName" maxlength="20" autocomplete="off"></label>
       <label class="f">Reading voice speed<select id="gRate"><option value="0.7">Slow</option><option value="0.85">Normal</option><option value="1">Quick</option></select></label>
     </div>
+    <div class="two" style="margin-top:12px"><label class="f">Reading voice<select id="gVoice"></select></label><div style="display:flex;align-items:flex-end"><button class="btn soft" id="gTest" type="button">Test voice</button></div></div>
+    <p style="color:var(--mute);margin:8px 0 0">For the most natural voice on iPad: open Settings, then Accessibility, Spoken Content, Voices, English. Download a voice marked Enhanced or Premium (Ava, Zoe and Evan sound very natural). Then reload this page and choose it here.</p>
+    <label style="display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700"><input type="checkbox" id="gSfx" style="width:22px;height:22px"> Play a soft ding for right answers</label>
     <label style="display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px;font-weight:700"><input type="checkbox" id="gOpen" style="width:22px;height:22px"> Open all story sets now (normally the next set opens when she finishes every story in the set before it)</label>
     <h3>Daily tasks, last 14 days</h3><table id="gtDaily"></table>
     <h3>Stories</h3><table id="gStories"></table>
@@ -291,6 +294,7 @@ td.n{text-align:right;white-space:nowrap}
 </div>
 
 <script src="../kids-art.js"></script>
+<script src="../kids-voice.js"></script>
 <script src="more.js"></script>
 <script>
 {
@@ -444,7 +448,7 @@ let G={};
 
 /* ---------- voice ---------- */
 const synth=window.speechSynthesis;let voice=null;
-function pickVoice(){if(!synth)return;const v=synth.getVoices(),en=v.filter(x=>/^en/i.test(x.lang));voice=en.find(x=>/en.CA/i.test(x.lang))||en.find(x=>/en.US/i.test(x.lang)&&/Samantha|Google|Natural|Aria|Jenny/i.test(x.name))||en.find(x=>/en.US/i.test(x.lang))||en[0]||null}
+function pickVoice(){if(!synth)return;voice=window.KIDVOICE?KIDVOICE.pick(P.voice):(synth.getVoices().find(x=>/^en/i.test(x.lang))||null)}
 pickVoice();synth&&synth.addEventListener&&synth.addEventListener('voiceschanged',pickVoice);
 function speak(text,end,rate){
   if(!synth){end&&end();return}
@@ -461,7 +465,7 @@ const VIEWS=['home','story','quiz','pop','lists','spell','reward','stickers'];
 function show(v,title){stopTalk();stopRec();stopPlay();VIEWS.forEach(x=>$('#v-'+x).classList.toggle('on',x===v));$('#topT').textContent=title||'Reading Nook';$('#homeBtn').style.visibility=v==='home'?'hidden':'visible';window.scrollTo(0,0);if(v==='home')renderHome()}
 $('#homeBtn').onclick=()=>show('home');
 let AC=null;
-function chime(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume();const t=AC.currentTime;[[1047,0],[1319,.09],[1568,.18]].forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.16,t+d+.02);g.gain.exponentialRampToValueAtTime(.001,t+d+.4);o.connect(g);g.connect(AC.destination);o.start(t+d);o.stop(t+d+.45)})}catch(e){}}
+function chime(){if(P.sfx===false)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume();const t=AC.currentTime;[[880,0],[1318.5,.13]].forEach(([f,d])=>[[1,.11],[2,.025],[3,.01]].forEach(([m,pk])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f*m;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(pk,t+d+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d+1.1);o.connect(g);g.connect(AC.destination);o.start(t+d);o.stop(t+d+1.2)}))}catch(e){}}
 function bump(){const p=$('#starPill');p.classList.remove('bump');void p.offsetWidth;p.classList.add('bump')}
 function winStar(el){
   G.earned=(G.earned||0)+1;G.un=(G.un||[]).concat(addStars(1));chime();
@@ -684,7 +688,7 @@ $('#gStick').onclick=()=>{
 
 /* ---------- grown-ups ---------- */
 $('#grownBtn').onclick=()=>{
-  $('#gName').value=P.name;$('#gRate').value=String(P.rate);
+  $('#gName').value=P.name;$('#gRate').value=String(P.rate);fillVoices();$('#gSfx').checked=P.sfx!==false;
   $('#gOpen').checked=!!P.allOpen;
   $('#gtDaily').innerHTML='<tr><th>Day</th><th>Story</th><th>Spelling</th></tr>'+Array.from({length:14},(_,i)=>{const d=new Date();d.setDate(d.getDate()-i);const t=(P.daily||{})[dayKey(d)]||{};return `<tr><td>${d.toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric'})}</td><td>${t.read?'✓ done':'–'}</td><td>${t.spell?'✓ done':'–'}</td></tr>`}).join('');
   $('#gStories').innerHTML=`<tr><th>Book</th><th>Times read</th><th>Best quiz</th></tr>`+STORIES.map(s=>{const r=P.stories[s.id];return `<tr><td>Set ${s.set}: ${s.title}</td><td class="n">${r?r.reads:0}</td><td class="n">${r?r.best+' of 4':'not yet'}</td></tr>`}).join('');
@@ -712,7 +716,10 @@ $('#gtRec').addEventListener('click',async e=>{
   if(sv)saveRec(G.recs[+sv.dataset.save]);
   if(d){const r=G.recs[+d.dataset.del];stopPlay();await DB.del(`${r.story}:${r.page}`);renderRecs()}
 });
-$('#gClose').onclick=()=>{stopPlay();P.name=$('#gName').value.trim()||'Aeisha';P.rate=+$('#gRate').value;P.allOpen=$('#gOpen').checked;save();$('#grown').classList.remove('on');renderHome()};
+function fillVoices(){const vs=window.KIDVOICE?KIDVOICE.voices():[];$('#gVoice').innerHTML=vs.length?vs.map((v,i)=>`<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})${i===0?', best found':''}</option>`).join(''):'<option value="">Default voice</option>';$('#gVoice').value=voice?voice.name:''}
+function testVoice(){P.voice=$('#gVoice').value||P.voice;P.rate=+$('#gRate').value;pickVoice();speak(`Hi ${P.name||'there'}! This is how I will read your stories to you.`)}
+$('#gVoice').onchange=testVoice;$('#gTest').onclick=testVoice;
+$('#gClose').onclick=()=>{stopPlay();P.sfx=$('#gSfx').checked;P.voice=$('#gVoice').value||P.voice;pickVoice();P.name=$('#gName').value.trim()||'Aeisha';P.rate=+$('#gRate').value;P.allOpen=$('#gOpen').checked;save();$('#grown').classList.remove('on');renderHome()};
 $('#gReset').onclick=()=>{if(!G.resetArm){G.resetArm=true;$('#gReset').textContent='Tap again to erase everything';return}const n=P.name;P=fresh();P.name=n;save();stopPlay();DB.clear().catch(()=>{});$('#grown').classList.remove('on');renderHome()};
 
 document.fonts&&document.fonts.ready.then(()=>{});
