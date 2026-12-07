@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Français">
+<title>Français tous les jours</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Literata:opsz,wght@7..72,600;7..72,700&display=swap">
+<style>
+/* VOICE everyday study tool for an adult learner: calm, focused, a little studious
+   IDEA a French school cahier: Seyès ruled paper, blue fountain-pen ink, the teacher's red pen
+   PICTURE today's checklist on ruled paper; each exercise is one card written in ink
+   COLOUR white paper with lilac rules, encre bleue ink, red for corrections, yellow highlighter for saved words
+   TYPE Literata for headings and French text, Atkinson Hyperlegible for everything else
+   LAYOUT one centred column up to 860px: today's tasks, tools, then the exercise views; sheets slide over for word cards, AI and account */
+:root{color-scheme:light dark;--paper:light-dark(#ffffff,#12162b);--rule:light-dark(#dfe3f7,#232a4d);--rule2:light-dark(#b9c2ee,#323b68);--ink:light-dark(#1b2a7a,#e6eaff);--text:light-dark(#20243a,#e9ebf5);--mute:light-dark(#5c6285,#a3a9c9);--card:light-dark(#ffffff,#1a1f3a);--red:#d62839;--ok:#1d8f5a;--hl:light-dark(#fff1a8,#5c5320);--edge:light-dark(#e3e6f3,#2c3359)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;min-height:100%}
+html{background:var(--paper)}
+body{min-height:100svh;background:var(--paper);background-image:repeating-linear-gradient(to bottom,transparent 0 31px,var(--rule) 31px 32px);color:var(--text);font:17px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+body::before{content:"";position:fixed;top:0;bottom:0;left:max(10px,calc(50% - 470px));width:2px;background:color-mix(in srgb,var(--red) 55%,transparent);pointer-events:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;touch-action:manipulation}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+h1,h2,h3{font-family:Literata,Georgia,serif;color:var(--ink);line-height:1.1;margin:0;letter-spacing:-.01em}
+.fr{font-family:Literata,Georgia,serif}
+[hidden]{display:none!important}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));padding-top:max(10px,env(safe-area-inset-top));background:var(--ink);color:var(--paper)}
+.top h1{color:var(--paper);font-size:20px;flex:1}
+.pill{min-height:44px;padding:0 14px;border-radius:22px;background:color-mix(in srgb,var(--paper) 18%,transparent);color:var(--paper);font-weight:700;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.pill svg{width:20px;height:20px}
+.flame{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 12px;border-radius:22px;background:color-mix(in srgb,var(--paper) 18%,transparent);color:var(--paper);font-weight:700}
+.flame.on{background:#ff7a2e}
+.flame svg{width:20px;height:20px}
+.wrap{max-width:900px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right)) 120px max(28px,env(safe-area-inset-left))}
+.view{display:none}.view.on{display:block}
+.hello h2{font-size:clamp(32px,5vw,44px)}
+.hello p{margin:6px 0 18px;color:var(--mute)}
+.panel{background:var(--card);border:1px solid var(--edge);border-radius:16px;padding:clamp(16px,3vw,26px);box-shadow:0 2px 0 var(--edge);margin-bottom:16px}
+.task{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px dashed var(--rule2)}
+.task:first-of-type{border-top:0}
+.task .ck{width:38px;height:38px;flex:none;border-radius:50%;border:2px solid var(--rule2);display:grid;place-items:center;font-weight:700;color:var(--ink)}
+.task.done .ck{background:var(--ok);border-color:var(--ok);color:#fff}
+.task>span{flex:1}
+.task b{display:block;font-size:18px}
+.task small{color:var(--mute)}
+.btn{min-height:48px;padding:0 18px;border-radius:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn svg{width:20px;height:20px}
+.ink{background:var(--ink);color:var(--paper)}
+.red{background:var(--red);color:#fff}
+.soft{background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink)}
+.btn:disabled{opacity:.45}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:0 0 16px}
+.tool{background:var(--card);border:1px solid var(--edge);border-radius:14px;padding:14px;text-align:left;min-height:86px}
+.tool b{display:block;color:var(--ink);font-family:Literata,Georgia,serif;font-size:19px}
+.tool span{color:var(--mute);font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--edge);border-radius:14px;padding:12px}
+.stat b{display:block;font:700 28px Literata,Georgia,serif;color:var(--ink)}
+.stat span{color:var(--mute);font-size:14px}
+.qhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:var(--mute);font-weight:700;font-size:15px}
+.bar{height:8px;border-radius:4px;background:var(--rule);overflow:hidden;flex:1;min-width:120px}
+.bar i{display:block;height:100%;background:var(--ink)}
+.prompt{font:600 clamp(28px,5vw,40px)/1.2 Literata,Georgia,serif;color:var(--ink);margin:16px 0 6px;overflow-wrap:anywhere}
+.prompt.small{font-size:clamp(21px,3.2vw,26px)}
+.sub{color:var(--mute);margin:0 0 14px}
+.opts{display:grid;gap:10px}
+.opt{min-height:56px;border-radius:12px;border:2px solid var(--edge);background:var(--card);text-align:left;padding:10px 14px;font-size:18px;display:flex;gap:12px;align-items:center}
+.opt b{width:30px;height:30px;flex:none;border-radius:50%;background:color-mix(in srgb,var(--ink) 10%,transparent);display:grid;place-items:center;font-size:15px;color:var(--ink)}
+.opt.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--card))}
+.opt.wrong{border-color:var(--red);opacity:.6}
+.fb{font-weight:700;margin:12px 0 0;min-height:1.4em}
+.fb.good{color:var(--ok)}.fb.bad{color:var(--red)}
+.why{margin-top:10px;padding:12px 14px;border-left:4px solid var(--red);background:color-mix(in srgb,var(--red) 6%,var(--card));border-radius:0 10px 10px 0}
+.why .fr{font-size:19px}
+input.big,textarea.big{width:100%;min-height:56px;border:2px solid var(--edge);border-radius:12px;background:var(--card);padding:12px 14px;font:500 20px/1.4 Literata,Georgia,serif;color:var(--text)}
+textarea.big{min-height:96px;resize:vertical}
+.mode{display:inline-flex;border:2px solid var(--edge);border-radius:12px;overflow:hidden}
+.mode button{min-height:40px;padding:0 12px;font-weight:700;color:var(--mute)}
+.mode button.on{background:var(--ink);color:var(--paper)}
+.lesson p{margin:0 0 12px}
+.lesson b{color:var(--ink)}
+.ex{display:grid;gap:8px;margin:14px 0}
+.ex div{padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--ink) 5%,var(--card))}
+.ex .fr{display:block;font-size:19px;color:var(--ink)}
+.ex small{color:var(--mute)}
+.list{display:grid;gap:6px}
+.item{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--edge);border-radius:12px;background:var(--card);text-align:left;width:100%}
+.item .fr{font-size:19px;color:var(--ink)}
+.item span{flex:1}
+.item small{display:block;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{min-height:38px;padding:0 12px;border-radius:19px;border:1px solid var(--edge);background:var(--card);font-size:15px;color:var(--mute)}
+.chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.star{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--mute);flex:none}
+.star.on{color:#e0a800}
+.star svg{width:24px;height:24px}
+.w{cursor:pointer;border-radius:4px}
+.w:hover{background:var(--hl)}
+.scrim{position:fixed;inset:0;background:rgba(10,12,30,.45);z-index:8}
+.sheet{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--card);z-index:9;box-shadow:-10px 0 30px rgba(0,0,0,.25);display:flex;flex-direction:column}
+.sheet header{display:flex;align-items:center;gap:10px;padding:14px 16px;padding-top:max(14px,env(safe-area-inset-top));border-bottom:1px solid var(--edge)}
+.sheet header h2{flex:1;font-size:22px}
+.sheet .body{flex:1;overflow:auto;padding:16px}
+.x{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:26px;color:var(--mute)}
+.badge{display:inline-block;padding:3px 10px;border-radius:12px;font-weight:700;font-size:14px;background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}
+.badge.etre{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 8px}
+.conj{width:100%;border-collapse:collapse;font-size:17px}
+.conj td{padding:6px 4px;border-bottom:1px solid var(--edge)}
+.conj td.fr{font-size:19px;color:var(--ink)}
+.sample{padding:12px 14px;border-radius:12px;background:var(--hl);margin:8px 0}
+.sample .fr{display:block;font-size:20px}
+.msgs{display:grid;gap:10px}
+.msg{padding:10px 14px;border-radius:14px;max-width:90%;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{justify-self:end;background:var(--ink);color:var(--paper)}
+.msg.ai{justify-self:start;background:color-mix(in srgb,var(--ink) 7%,var(--card))}
+.ctxchip{font-size:14px;color:var(--mute);margin:0 0 10px}
+.chatin{display:flex;gap:8px;padding:12px 16px;padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--edge)}
+.chatin textarea{flex:1;min-height:48px;max-height:140px;border:2px solid var(--edge);border-radius:12px;background:var(--card);padding:10px;font-size:17px;resize:none}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:6;min-height:56px;padding:0 20px;border-radius:28px;background:var(--red);color:#fff;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.25);display:flex;align-items:center;gap:8px}
+.fab svg{width:22px;height:22px}
+.login{max-width:420px;margin:8vh auto 0}
+.login label{display:grid;gap:4px;font-weight:700;color:var(--mute);margin-bottom:12px}
+.login input{min-height:50px;border:2px solid var(--edge);border-radius:12px;padding:0 12px;background:var(--card);font-size:17px}
+.note{color:var(--mute);font-size:15px}
+.toast{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);z-index:20;background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:12px;font-weight:700;max-width:90vw}
+mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
+@media (max-width:620px){.top h1{font-size:17px}.pill span.l{display:none}.fab span{display:none}.fab{padding:0 16px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <button class="pill" id="homeBtn" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span class="l">Home</span></button>
+  <h1 id="topT">Français tous les jours</h1>
+  <div class="flame" id="flame" title="Daily streak"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z" fill="#ffd166"/></svg><span id="flameN">0</span></div>
+  <button class="pill" id="acctBtn" aria-label="Account and settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span class="l">Account</span></button>
+</header>
+<main class="wrap">
+
+<section class="view" id="v-login">
+  <form class="panel login" id="loginForm">
+    <h2 style="font-size:32px">Bonjour !</h2>
+    <p class="note">Sign in with your reysan.ca account. Your words and progress are saved to your account.</p>
+    <label>Email<input id="lEmail" type="email" autocomplete="username" required></label>
+    <label>Password<input id="lPass" type="password" autocomplete="current-password" required></label>
+    <button class="btn ink" type="submit" style="width:100%">Sign in</button>
+    <p class="fb bad" id="lMsg"></p>
+  </form>
+</section>
+
+<section class="view" id="v-home">
+  <div class="hello"><h2 id="hi">Bonjour !</h2><p id="hiLine"></p></div>
+  <div class="panel" id="today"></div>
+  <div class="tools">
+    <button class="tool" data-go="vocab"><b>Vocabulary</b><span>Search and learn words, with verb forms</span></button>
+    <button class="tool" data-go="verbs"><b>Verb lookup</b><span>être or avoir, every tense, samples</span></button>
+    <button class="tool" data-go="mine"><b>My words</b><span id="mineLine">Saved and tracked words</span></button>
+    <button class="tool" data-go="lessons"><b>All lessons</b><span>Grammar explained, with quizzes</span></button>
+  </div>
+  <div class="stats" id="stats"></div>
+</section>
+
+<section class="view" id="v-lessons"><h2 style="margin-bottom:12px">Lessons</h2><div class="list" id="lessonList"></div></section>
+
+<section class="view" id="v-lesson"><div class="panel lesson" id="lessonBody"></div></section>
+
+<section class="view" id="v-quiz">
+  <div class="panel">
+    <div class="qhead"><span id="qNum"></span><div class="bar"><i id="qBar"></i></div><span id="qScore"></span></div>
+    <p class="sub" id="qKind" style="margin:14px 0 0"></p>
+    <div class="prompt small" id="qText"></div>
+    <div class="opts" id="qOpts"></div>
+    <p class="fb" id="qFb"></p><div id="qWhy"></div>
+    <div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn soft" id="qAsk">Ask AI about this</button><button class="btn ink" id="qNext" hidden>Next</button></div>
+  </div>
+</section>
+
+<section class="view" id="v-words">
+  <div class="panel">
+    <div class="qhead"><span id="wNum"></span><div class="bar"><i id="wBar"></i></div><div class="mode" id="wMode"><button data-m="tap">Tap</button><button data-m="type">Write</button><button data-m="mix">Mix</button></div></div>
+    <div class="row" style="justify-content:space-between;margin-top:10px"><p class="sub" id="wKind" style="margin:0"></p><div class="row"><button class="star" id="wStar" aria-label="Save word"></button><button class="btn soft" id="wSay" aria-label="Hear it"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4l5-4v14l-5-4H4z"/></svg></button><button class="btn soft" id="wMore">Word details</button></div></div>
+    <div class="prompt" id="wText"></div>
+    <div id="wArea"></div>
+    <p class="fb" id="wFb"></p><div id="wWhy"></div>
+    <div class="row" style="margin-top:14px;justify-content:space-between"><button class="btn soft" id="wPause">Take a break</button><button class="btn ink" id="wNext" hidden>Next word</button></div>
+  </div>
+</section>
+
+<section class="view" id="v-trans">
+  <div class="panel">
+    <div class="qhead"><span id="tNum"></span><div class="bar"><i id="tBar"></i></div><span id="tScore"></span></div>
+    <p class="sub" id="tKind" style="margin:14px 0 0"></p>
+    <div class="prompt small" id="tText"></div>
+    <textarea class="big" id="tIn" placeholder="Type your translation. Accents are optional." autocomplete="off" autocapitalize="sentences" spellcheck="false"></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn ink" id="tCheck">Check</button><button class="btn soft" id="tSkip">Show answer</button></div>
+    <p class="fb" id="tFb"></p><div id="tWhy"></div>
+    <div class="row" style="margin-top:14px;justify-content:space-between"><div class="row"><button class="btn soft" id="tAi" hidden>Ask AI to check my answer</button><button class="btn soft" id="tMine" hidden>I was right</button></div><button class="btn ink" id="tNext" hidden>Next</button></div>
+  </div>
+</section>
+
+<section class="view" id="v-vocab">
+  <h2>Vocabulary</h2>
+  <p class="sub">Search in French or English. Tap a word for its meaning, verb forms and sample sentences.</p>
+  <input class="big" id="vSearch" placeholder="Search words, for example: maison, to go, partir" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="chips" id="vChips"></div>
+  <div id="vAiRow" class="row" style="margin:6px 0 10px" hidden><button class="btn ink" id="vAi">Look it up with AI</button><span class="note" id="vAiNote"></span></div>
+  <div class="list" id="vList"></div>
+</section>
+
+<section class="view" id="v-verbs">
+  <h2>Verb lookup</h2>
+  <p class="sub">Every verb shows whether it uses être or avoir, its past participle, the preposition it takes and its tenses.</p>
+  <input class="big" id="vbSearch" placeholder="Search a verb, for example: aller, to eat" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="list" id="vbList" style="margin-top:10px"></div>
+</section>
+
+<section class="view" id="v-mine">
+  <h2>My words</h2>
+  <div class="chips" id="mTabs"></div>
+  <p class="sub" id="mLine"></p>
+  <div class="row" style="margin-bottom:10px"><button class="btn ink" id="mPractise">Practise these words</button></div>
+  <div class="list" id="mList"></div>
+</section>
+
+<section class="view" id="v-done"><div class="panel" id="doneBody" style="text-align:center"></div></section>
+</main>
+
+<button class="fab" id="fab" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg><span>Ask AI</span></button>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="sheet" id="card" hidden aria-label="Word details"><header><h2 id="cTitle">Word</h2><button class="x" data-close aria-label="Close">×</button></header><div class="body" id="cBody"></div></aside>
+<aside class="sheet" id="chat" hidden aria-label="Ask AI"><header><h2>Ask AI</h2><button class="btn soft" id="chatClear" style="min-height:40px">New chat</button><button class="x" data-close aria-label="Close">×</button></header><div class="body"><p class="ctxchip" id="ctxChip"></p><div class="msgs" id="msgs"></div></div><form class="chatin" id="chatForm"><textarea id="chatIn" placeholder="Ask anything about French, or about what's on the screen" rows="1"></textarea><button class="btn red" type="submit">Send</button></form></aside>
+<aside class="sheet" id="acct" hidden aria-label="Account and settings"><header><h2>Account</h2><button class="x" data-close aria-label="Close">×</button></header><div class="body" id="aBody"></div></aside>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="verbs.js"></script>
+<script src="words.js"></script>
+<script src="lessons.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const dayKey=d=>{d=d||new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const SB_URL='https://kuxukkknasjlfpahcled.supabase.co',SB_KEY='sb_publishable_-fVzlBpMI2AoynUYjOyvwA_0FkivXts';
+const API='https://reysan-ca-backend-77ah.vercel.app/api/me?action=french-ai';
+const sb=window.supabase?window.supabase.createClient(SB_URL,SB_KEY):null;
+const VERBS=window.FR_VERBS,WORDS=window.FR_WORDS,LESSONS=window.FR_LESSONS,PREPS=window.FR_PREPS;
+
+/* ---------- text helpers ---------- */
+const norm=s=>String(s||'').toLowerCase().replace(/œ/g,'oe').replace(/æ/g,'ae').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[’‘`]/g,"'").replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ').trim();
+const bare=fr=>fr.replace(/\s*\([^)]*\)/g,'').replace(/^(le |la |les |l'|un |une )/i,'').trim();
+const EN_FIX=[[/\bi'm\b/g,'i am'],[/\bit's\b/g,'it is'],[/\bthat's\b/g,'that is'],[/\bthere's\b/g,'there is'],[/\bwe're\b/g,'we are'],[/\byou're\b/g,'you are'],[/\bthey're\b/g,'they are'],[/\bi've\b/g,'i have'],[/\bwe've\b/g,'we have'],[/\bi'll\b/g,'i will'],[/\bwe'll\b/g,'we will'],[/\byou'll\b/g,'you will'],[/\bdon't\b/g,'do not'],[/\bdoesn't\b/g,'does not'],[/\bdidn't\b/g,'did not'],[/\bcan't\b/g,'cannot'],[/\bcan not\b/g,'cannot'],[/\bwon't\b/g,'will not'],[/\bisn't\b/g,'is not'],[/\baren't\b/g,'are not'],[/\bhaven't\b/g,'have not'],[/\bit has\b/g,'it has'],[/\bshe's\b/g,'she is'],[/\bhe's\b/g,'he is'],[/\bi'd\b/g,'i would']];
+const normEn=s=>{let t=norm(s);EN_FIX.forEach(([a,b])=>t=t.replace(a,b));return t.replace(/\bthe\b /g,'the ').trim()};
+function similarity(a,b){const x=a.split(' '),y=b.split(' ');const m=Array.from({length:x.length+1},()=>new Array(y.length+1).fill(0));for(let i=1;i<=x.length;i++)for(let j=1;j<=y.length;j++)m[i][j]=x[i-1]===y[j-1]?m[i-1][j-1]+1:Math.max(m[i-1][j],m[i][j-1]);return 2*m[x.length][y.length]/(x.length+y.length||1)}
+const mdBold=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
+
+/* ---------- verbs ---------- */
+const SUBJ=['je','tu','il/elle','nous','vous','ils/elles'];
+const AUX={avoir:['ai','as','a','avons','avez','ont'],'être':['suis','es','est','sommes','êtes','sont']};
+const RP=['me','te','se','nous','vous','se'];
+const vowel=s=>/^[aeiouhéèêâîôûœ]/i.test(s);
+const isRefl=v=>/^(se |s')/.test(v[0]);
+const baseInf=v=>v[0].replace(/^(se |s')/,'');
+const withSubj=(i,f)=>i===0&&vowel(f)?"j'"+f:SUBJ[i]+' '+f;
+const rp=(i,next)=>i===3||i===4?RP[i]+' ':(vowel(next)?RP[i][0]+"'":RP[i]+' ');
+function present(v,i){return withSubj(i,v[4][i])}
+function impStem(v){if(baseInf(v)==='être')return 'ét';const n=v[4][3].split(' ').pop();return n.replace(/ons$/,'')}
+const IMP=['ais','ais','ait','ions','iez','aient'],FUT=['ai','as','a','ons','ez','ont'];
+function joinStem(st,end){if(end[0]==='i'&&/ge$/.test(st))st=st.slice(0,-1);if(end[0]==='i'&&/ç$/.test(st))st=st.slice(0,-1)+'c';return st+end}
+function imparfait(v,i){const f=joinStem(impStem(v),IMP[i]);return withSubj(i,isRefl(v)?rp(i,f)+f:f)}
+function futStem(v){if(v[5])return v[5];const b=baseInf(v);return /re$/.test(b)?b.slice(0,-1):b}
+function futur(v,i){const f=futStem(v)+FUT[i];return withSubj(i,isRefl(v)?rp(i,f)+f:f)}
+function conditionnel(v,i){const f=futStem(v)+IMP[i];return withSubj(i,isRefl(v)?rp(i,f)+f:f)}
+const AGR=['(e)','(e)','(e)','(e)s','(e)(s)','(e)s'];
+function passeCompose(v,i){const etre=v[2]==='être'||isRefl(v),aux=AUX[etre?'être':'avoir'][i],pp=v[3]+(etre?AGR[i]:'');if(isRefl(v))return SUBJ[i]+' '+rp(i,aux)+aux+' '+pp;return withSubj(i,aux)+' '+pp}
+function passeComposeWrongAux(v,i){const etre=!(v[2]==='être'||isRefl(v)),aux=AUX[etre?'être':'avoir'][i];return withSubj(i,aux)+' '+v[3]+(etre?AGR[i]:'')}
+const TENSES=[['Présent',present],['Passé composé',passeCompose],['Imparfait',imparfait],['Futur simple',futur],['Conditionnel',conditionnel]];
+function regularPP(v){const b=baseInf(v);if(/er$/.test(b))return b.slice(0,-2)+'é';if(/ir$/.test(b)&&!/oir$/.test(b))return b.slice(0,-2)+'i';if(/oir$/.test(b))return b.slice(0,-3)+'u';return b.slice(0,-2)+'u'}
+const FORM2VERB=new Map();
+VERBS.forEach((v,vi)=>{const add=s=>{const k=norm(s.split(' ').slice(-1)[0]);if(!FORM2VERB.has(k))FORM2VERB.set(k,vi)};add(v[0]);add(baseInf(v));add(v[3]);v[4].forEach(add);for(let i=0;i<6;i++){add(imparfait(v,i));add(futur(v,i));add(conditionnel(v,i))}});
+const verbByInf=w=>VERBS.find(v=>norm(v[0])===norm(w)||norm(baseInf(v))===norm(w));
+
+/* ---------- state ---------- */
+const LKEY='fr-progress-v1';
+const fresh=()=>({words:{},saved:{},used:{},daily:{},lessons:{},ws:null,mode:'mix',perDay:100,best:0,chat:[],updatedAt:0});
+let P;try{P=Object.assign(fresh(),JSON.parse(localStorage.getItem(LKEY))||{})}catch(e){P=fresh()}
+let G={session:null,cloud:'off',ctx:{label:'Home',text:''}};
+let saveT=null;
+function save(){P.updatedAt=Date.now();try{localStorage.setItem(LKEY,JSON.stringify(P))}catch(e){}clearTimeout(saveT);saveT=setTimeout(cloudSave,1500)}
+async function cloudSave(){if(!sb||!G.session||G.cloud==='missing')return;const {error}=await sb.from('french_progress').upsert({user_id:G.session.user.id,data:P,updated_at:new Date().toISOString()});if(error){G.cloud=/relation|does not exist|schema cache/i.test(error.message)?'missing':'error';G.cloudErr=error.message}else G.cloud='on'}
+async function cloudLoad(){if(!sb||!G.session)return;const {data,error}=await sb.from('french_progress').select('data,updated_at').eq('user_id',G.session.user.id).maybeSingle();if(error){G.cloud=/relation|does not exist|schema cache/i.test(error.message)?'missing':'error';G.cloudErr=error.message;return}G.cloud='on';if(data&&data.data&&(data.data.updatedAt||0)>(P.updatedAt||0)){P=Object.assign(fresh(),data.data);try{localStorage.setItem(LKEY,JSON.stringify(P))}catch(e){}}else if(!data)cloudSave()}
+function track(fr,ok){const w=P.words[fr]=P.words[fr]||{s:0,r:0,x:0,t:0};w.s++;if(ok===true)w.r++;if(ok===false)w.x++;w.t=Date.now()}
+function trackUsed(text){norm(text).split(' ').filter(t=>t.length>2).forEach(t=>{P.used[t]=(P.used[t]||0)+1})}
+const today=()=>{const k=dayKey();return P.daily[k]=P.daily[k]||{}};
+function streak(){const d=new Date();let n=0;if(!(P.daily[dayKey(d)]||{}).done)d.setDate(d.getDate()-1);while((P.daily[dayKey(d)]||{}).done){n++;d.setDate(d.getDate()-1)}return n}
+function markDone(){const t=today();if(!t.done&&t.lesson&&(t.words||0)>=P.perDay&&t.verbs&&t.trans){t.done=true;P.best=Math.max(P.best||0,streak());save();return true}save();return false}
+
+/* ---------- voice ---------- */
+const synth=window.speechSynthesis;let frVoice=null;
+function pickFr(){if(!synth)return;const vs=synth.getVoices().filter(v=>/^fr/i.test(v.lang));const sc=v=>(/premium/i.test(v.name)?60:0)+(/enhanced/i.test(v.name)?45:0)+(/natural|neural/i.test(v.name)?50:0)+(/google/i.test(v.name)?25:0)+(/fr.CA/i.test(v.lang)?10:/fr.FR/i.test(v.lang)?6:0);frVoice=vs.sort((a,b)=>sc(b)-sc(a))[0]||null}
+pickFr();synth&&synth.addEventListener&&synth.addEventListener('voiceschanged',pickFr);
+function say(t){if(!synth)return;synth.cancel();const u=new SpeechSynthesisUtterance(t);if(frVoice)u.voice=frVoice;u.lang=frVoice?frVoice.lang:'fr-CA';u.rate=.9;synth.speak(u)}
+
+/* ---------- views ---------- */
+const VIEWS=['login','home','lessons','lesson','quiz','words','trans','vocab','verbs','mine','done'];
+function show(v,title){VIEWS.forEach(x=>$('#v-'+x).classList.toggle('on',x===v));$('#topT').textContent=title||'Français tous les jours';$('#fab').hidden=v==='login';window.scrollTo(0,0);if(v==='home')renderHome();if(v==='home')setCtx('Home screen','')}
+function setCtx(label,text){G.ctx={label,text:String(text||'').slice(0,3000)}}
+$('#homeBtn').onclick=()=>{if(G.session||G.demo)show('home')};
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
+function go(g){if(g==='vocab')openVocab();else if(g==='verbs')openVerbs();else if(g==='mine')openMine();else if(g==='lessons')openLessons()}
+
+/* ---------- home ---------- */
+function lessonOfDay(){const undone=LESSONS.filter(l=>!(l.id in P.lessons));if(undone.length)return undone[0];const n=Math.floor(Date.now()/864e5);return LESSONS[n%LESSONS.length]}
+function renderFlame(){const st=streak();$('#flameN').textContent=st;$('#flame').classList.toggle('on',!!today().done)}
+function renderHome(){
+  renderFlame();const t=today(),L=lessonOfDay(),ws=P.ws&&P.ws.date===dayKey()?P.ws:null,wd=Math.min(t.words||0,P.perDay);
+  const name=(G.session&&G.session.user.email||'').split('@')[0];
+  $('#hi').textContent=`Bonjour${name?', '+name:''} !`;
+  $('#hiLine').textContent=new Date().toLocaleDateString('fr-CA',{weekday:'long',day:'numeric',month:'long'})+(streak()?` · ${streak()} jour${streak()>1?'s':''} de suite`:'');
+  const row=(k,done,n,title,sub,label)=>`<div class="task${done?' done':''}"><b class="ck">${done?'✓':n}</b><span><b>${title}</b><small>${sub}</small></span><button class="btn ${done?'soft':'ink'}" data-task="${k}">${label}</button></div>`;
+  $('#today').innerHTML=`<h2 style="font-size:26px;margin-bottom:6px">Today's tasks</h2>`+
+    row('lesson',t.lesson,1,`Lesson: ${esc(L.title)}`,t.lesson?'Done. Review any lesson from All lessons.':'Read the explanation, then a 4-question quiz',t.lesson?'Again':'Start')+
+    row('words',wd>=P.perDay,2,`${P.perDay} words`,`${wd} of ${P.perDay} done today${ws&&wd<P.perDay?', pick up where you stopped':''}`,wd>=P.perDay?'More':wd?'Continue':'Start')+
+    row('verbs',t.verbs,3,'Verb drill','10 questions: être or avoir, participles, passé composé, imparfait, futur, prepositions',t.verbs?'Again':'Start')+
+    row('trans',t.trans,4,'Translate','5 English to French and 5 French to English',t.trans?'Again':'Start')+
+    (t.done?'<p class="fb good" style="margin:8px 0 0">Bravo ! All of today\'s tasks are done.</p>':'');
+  const learned=Object.values(P.words).filter(w=>w.r>=2&&w.r>w.x).length,seen=Object.keys(P.words).length;
+  $('#stats').innerHTML=[[seen,'words practised'],[learned,'words learned'],[Object.keys(P.saved).length,'saved words'],[Object.keys(P.lessons).length+' / '+LESSONS.length,'lessons done'],[P.best||streak(),'best streak']].map(([a,b])=>`<div class="stat"><b>${a}</b><span>${b}</span></div>`).join('');
+  $('#mineLine').textContent=`${Object.keys(P.saved).length} saved, ${seen} practised`;
+}
+$('#today').addEventListener('click',e=>{const b=e.target.closest('[data-task]');if(!b)return;const k=b.dataset.task;if(k==='lesson')openLesson(lessonOfDay(),true);else if(k==='words')startWords();else if(k==='verbs')startDrill();else startTrans()});
+
+/* ---------- lessons ---------- */
+function openLessons(){show('lessons','Lessons');$('#lessonList').innerHTML=LESSONS.map(l=>`<button class="item" data-l="${l.id}"><span><b class="fr">${esc(l.title)}</b><small>${l.level}${l.id in P.lessons?` · quiz ${P.lessons[l.id]} / ${l.quiz.length}`:''}</small></span><span class="badge">${l.id in P.lessons?'Done':'Open'}</span></button>`).join('');setCtx('List of lessons','')}
+$('#lessonList').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)openLesson(LESSONS.find(l=>l.id===b.dataset.l),false)});
+function openLesson(L,daily){G.lesson=L;G.lessonDaily=daily;show('lesson',L.title);
+  $('#lessonBody').innerHTML=`<span class="badge">${L.level}</span><h2 style="font-size:30px;margin:8px 0 14px">${esc(L.title)}</h2>${L.body.map(p=>`<p>${mdBold(p)}</p>`).join('')}<h3 style="margin-top:18px">Examples</h3><div class="ex">${L.examples.map(([f,e])=>`<div><span class="fr">${wordsHTML(f)}</span><small>${esc(e)}</small></div>`).join('')}</div><p class="note">Tap any French word to see its meaning and verb forms.</p><div class="row" style="margin-top:14px"><button class="btn ink" id="lQuiz">Take the quiz</button><button class="btn soft" id="lAsk">Ask AI about this lesson</button></div>`;
+  $('#lQuiz').onclick=()=>runQuiz(L.quiz.map(q=>({q:q[0],right:q[1],wrong:[q[2],q[3]],why:q[4],kind:L.title})),{title:L.title+': quiz',ask:true,done:score=>{P.lessons[L.id]=Math.max(P.lessons[L.id]||0,score);if(daily||L.id===lessonOfDay().id)today().lesson=true;const all=markDone();finish('Lesson quiz done',`${score} of ${L.quiz.length} right.`,all)}});
+  $('#lAsk').onclick=()=>openChat();
+  setCtx('Lesson: '+L.title,L.body.join('\n')+'\nExamples:\n'+L.examples.map(x=>x.join(' = ')).join('\n'));
+}
+const wordsHTML=t=>esc(t).replace(/([A-Za-zÀ-ÿœŒ'’-]+)/g,'<span class="w" data-w="$1">$1</span>');
+document.addEventListener('click',e=>{const w=e.target.closest('.w');if(!w)return;const raw=w.dataset.w.replace(/^(l|d|j|m|t|s|n|qu|c)['’]/i,'');openWord(raw)});
+
+/* ---------- generic quiz ---------- */
+function runQuiz(items,opts){G.qz={items,i:0,score:0,opts};show('quiz',opts.title);renderQ()}
+function renderQ(){const Q=G.qz,it=Q.items[Q.i];Q.tries=0;Q.locked=false;
+  $('#qNum').textContent=`Question ${Q.i+1} of ${Q.items.length}`;$('#qBar').style.width=(Q.i/Q.items.length*100)+'%';$('#qScore').textContent=`${Q.score} right`;
+  $('#qKind').textContent=it.kind||'';$('#qText').innerHTML=it.html||esc(it.q);
+  Q.opts_=shuffle([{t:it.right,ok:true},...it.wrong.filter(w=>w&&w!==it.right).map(t=>({t,ok:false}))]);
+  $('#qOpts').innerHTML=Q.opts_.map((o,i)=>`<button class="opt" data-i="${i}"><b>${'ABCD'[i]}</b><span class="fr">${esc(o.t)}</span></button>`).join('');
+  $('#qFb').textContent='';$('#qFb').className='fb';$('#qWhy').innerHTML='';$('#qNext').hidden=true;
+  setCtx((Q.opts.title||'Quiz')+', question '+(Q.i+1),`Question: ${it.q}\nOptions: ${Q.opts_.map(o=>o.t).join(' | ')}\nCorrect answer: ${it.right}\nExplanation: ${it.why||''}`);
+}
+$('#qOpts').addEventListener('click',e=>{const b=e.target.closest('.opt');const Q=G.qz;if(!b||Q.locked)return;const o=Q.opts_[+b.dataset.i],it=Q.items[Q.i];
+  if(o.ok){Q.locked=true;b.classList.add('right');if(Q.tries===0)Q.score++;$('#qFb').textContent=Q.tries===0?'Correct !':'Yes, that\'s it.';$('#qFb').className='fb good';$('#qScore').textContent=`${Q.score} right`;
+    $('#qWhy').innerHTML=`<div class="why">${it.why?mdBold(it.why):''}${it.verb!==undefined?`<div class="row" style="margin-top:8px"><button class="btn soft" data-verb="${it.verb}">See all forms of ${esc(VERBS[it.verb][0])}</button></div>`:''}</div>`;
+    if(it.say)say(it.say);if(it.track)track(it.track,Q.tries===0);$('#qNext').hidden=false;$('#qNext').textContent=Q.i===Q.items.length-1?'See my results':'Next';save()}
+  else{Q.tries++;b.classList.add('wrong');$('#qFb').textContent='Not quite, try again.';$('#qFb').className='fb bad'}
+});
+$('#qWhy').addEventListener('click',e=>{const b=e.target.closest('[data-verb]');if(b)openVerbCard(VERBS[+b.dataset.verb])});
+$('#qNext').onclick=()=>{const Q=G.qz;Q.i++;if(Q.i<Q.items.length)renderQ();else Q.opts.done(Q.score)};
+$('#qAsk').onclick=()=>openChat();
+
+/* ---------- verb drill ---------- */
+function drillItems(n){const seen=new Set();return drillRaw(n*3).filter(it=>!seen.has(it.q)&&seen.add(it.q)).slice(0,n)}
+function drillRaw(n){const out=[],kinds=['aux','pp','pc','pc','imp','fut','cond','pres','prep','prep'];
+  for(let k=0;k<n;k++){const kind=pick(kinds),vi=Math.floor(Math.random()*VERBS.length),v=VERBS[vi],i=Math.floor(Math.random()*6);
+    if(kind==='prep'){const p=pick(PREPS),pool=['à','de','(no preposition)','en','au','aux','du','des','depuis','il y a','pendant',"d'"].filter(x=>x!==p[1]);out.push({kind:'Which preposition (or none) fills the blank?',q:p[0],html:`<span class="fr">${esc(p[0])}</span><br><small class="note">${esc(p[2])}</small>`,right:p[1],wrong:shuffle(pool).slice(0,2),why:`${esc(p[0].replace('___',p[1]==='(no preposition)'?'':p[1]).replace(/\s+/g,' '))}`});continue}
+    if(kind==='aux'){const etre=v[2]==='être'||isRefl(v);out.push({kind:'Passé composé auxiliary',q:`Does "${v[0]}" (${v[1]}) take être or avoir in the passé composé?`,right:etre?'être':'avoir',wrong:[etre?'avoir':'être'],why:etre?(isRefl(v)?`All reflexive verbs take **être**: ${passeCompose(v,0)}.`:`**${v[0]}** is one of the être verbs (movement or change of state): ${passeCompose(v,2)}.`):`Most verbs take **avoir**: ${passeCompose(v,0)}.`,verb:vi,track:v[0]});continue}
+    if(kind==='pp'){const others=shuffle(VERBS.filter(x=>x!==v).map(x=>x[3])).slice(0,2),reg=regularPP(v);out.push({kind:'Past participle',q:`Past participle of "${v[0]}" (${v[1]})`,right:v[3],wrong:[reg!==v[3]?reg:others[1],others[0]],why:`${v[0]} → **${v[3]}**, as in ${passeCompose(v,0)}.`,verb:vi,track:v[0]});continue}
+    const fns={pc:[passeCompose,'Passé composé'],imp:[imparfait,'Imparfait'],fut:[futur,'Futur simple'],cond:[conditionnel,'Conditionnel'],pres:[present,'Présent']},[fn,label]=fns[kind];
+    const right=fn(v,i);let wrong=[];
+    if(kind==='pc')wrong=[passeComposeWrongAux(v,i),imparfait(v,i)];
+    else if(kind==='imp')wrong=[present(v,i),passeCompose(v,i)];
+    else if(kind==='fut')wrong=[conditionnel(v,i),present(v,i)];
+    else if(kind==='cond')wrong=[futur(v,i),imparfait(v,i)];
+    else wrong=[withSubj(i,v[4][(i+2)%6]),withSubj(i,v[4][(i+3)%6]),imparfait(v,i)].filter(x=>x!==right).slice(0,2);
+    out.push({kind:label,q:`${label} of "${v[0]}" with ${SUBJ[i]}`,html:`<span class="badge${kind==='pc'&&(v[2]==='être'||isRefl(v))?' etre':''}">${label}</span><br><span class="fr">${SUBJ[i]} (${esc(v[0])})</span> <small class="note">${esc(v[1])}</small>`,right,wrong,why:`${label}: **${right}**${kind==='pc'?` (${v[2]==='être'||isRefl(v)?'être':'avoir'} + ${v[3]})`:''}.`,verb:vi,say:right.replace('il/elle','il').replace('ils/elles','ils').replace(/\(e\)|\(s\)/g,''),track:v[0]});
+  }return out}
+function startDrill(){runQuiz(drillItems(10),{title:'Verb drill',done:score=>{today().verbs=true;const all=markDone();finish('Verb drill done',`${score} of 10 right on the first try.`,all,'drill')}})}
+
+/* ---------- 100 words ---------- */
+function buildWordList(n){const now=Date.now(),seen=WORDS.filter(w=>P.words[w.fr]),unseen=shuffle(WORDS.filter(w=>!P.words[w.fr]));
+  const trouble=shuffle(seen.filter(w=>P.words[w.fr].x>=P.words[w.fr].r)).slice(0,25),saved=shuffle(WORDS.filter(w=>P.saved[w.fr]&&!trouble.includes(w))).slice(0,15);
+  let list=[...trouble,...saved,...unseen];if(list.length<n)list=list.concat(seen.filter(w=>!list.includes(w)).sort((a,b)=>P.words[a.fr].t-P.words[b.fr].t));
+  return shuffle(list.slice(0,n)).map(w=>w.fr)}
+function startWords(list,title){
+  if(list){G.wsCustom={list,idx:0,right:0,title}}else{G.wsCustom=null;if(!P.ws||P.ws.date!==dayKey()||P.ws.idx>=P.ws.list.length){const done=(today().words||0)>=P.perDay;P.ws={date:dayKey(),list:buildWordList(done?20:P.perDay),idx:0,right:0,extra:done};save()}}
+  show('words',title||`${P.perDay} words`);renderMode();renderWord()}
+const WS=()=>G.wsCustom||P.ws;
+function renderMode(){document.querySelectorAll('#wMode button').forEach(b=>b.classList.toggle('on',b.dataset.m===P.mode))}
+$('#wMode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;P.mode=b.dataset.m;save();renderMode();renderWord()});
+function curWord(){const S=WS();return WORDS.find(w=>w.fr===S.list[S.idx])}
+function renderWord(){const S=WS(),w=curWord();if(!w){endWords();return}G.wLock=false;
+  $('#wNum').textContent=`Word ${S.idx+1} of ${S.list.length}`;$('#wBar').style.width=(S.idx/S.list.length*100)+'%';
+  const mode=P.mode==='mix'?(S.idx%3===2?'type':'tap'):P.mode;G.wModeNow=mode;
+  $('#wFb').textContent='';$('#wFb').className='fb';$('#wWhy').innerHTML='';$('#wNext').hidden=true;starBtn($('#wStar'),w.fr);
+  if(mode==='tap'){$('#wKind').textContent=`${w.topic} · tap the English meaning`;$('#wText').innerHTML=`<span class="fr">${esc(w.fr)}</span>`;
+    const pool=shuffle(WORDS.filter(x=>x!==w&&x.t===w.t&&x.en!==w.en)).slice(0,3).map(x=>x.en);G.wOpts=shuffle([{t:w.en,ok:true},...pool.map(t=>({t,ok:false}))]);
+    $('#wArea').innerHTML=`<div class="opts">${G.wOpts.map((o,i)=>`<button class="opt" data-o="${i}"><b>${'ABCD'[i]}</b><span>${esc(o.t)}</span></button>`).join('')}</div>`;say(bare(w.fr))}
+  else{$('#wKind').textContent=`${w.topic} · write it in French (accents optional)`;$('#wText').innerHTML=`<span style="font-family:inherit">${esc(w.en)}</span>`;
+    $('#wArea').innerHTML=`<form id="wForm" class="row" style="flex-wrap:nowrap"><input class="big" id="wIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="en français..."><button class="btn ink" type="submit">Check</button></form><button class="btn soft" id="wGive" style="margin-top:8px">Show me</button>`;setTimeout(()=>$('#wIn')&&$('#wIn').focus(),50)}
+  setCtx('100 words practice',`Current word: ${w.fr} = ${w.en} (${w.topic})`);
+}
+function wordResult(ok,typed){const S=WS(),w=curWord();if(G.wLock)return;G.wLock=true;track(w.fr,ok);if(ok)S.right++;if(!G.wsCustom){today().words=(today().words||0)+1;if(ok)trackUsed(bare(w.fr))}
+  const t=today(),firstDone=!G.wsCustom&&t.words===P.perDay;
+  const accent=typed&&ok&&norm(typed)===norm(bare(w.fr))&&typed.trim().toLowerCase()!==bare(w.fr).toLowerCase();
+  $('#wFb').textContent=ok?(accent?'Correct ! Here it is with its accents:':'Correct !'):'Not quite.';$('#wFb').className='fb '+(ok?'good':'bad');
+  const vb=verbByInf(bare(w.fr));
+  $('#wWhy').innerHTML=`<div class="why"><span class="fr">${esc(w.fr)}</span> = ${esc(w.en)}${typed&&!ok?`<br><small>You wrote: ${esc(typed)}</small>`:''}${vb?`<br><span class="badge${vb[2]==='être'||isRefl(vb)?' etre':''}">passé composé with ${vb[2]==='être'||isRefl(vb)?'être':'avoir'}</span> <small>${esc(passeCompose(vb,0))}</small>`:''}</div>`;
+  say(bare(w.fr));$('#wNext').hidden=false;$('#wNext').focus();if(firstDone){markDone();toast(`${P.perDay} words done for today!`)}save()}
+$('#wArea').addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(b&&!G.wLock){const o=G.wOpts[+b.dataset.o];if(o.ok)b.classList.add('right');else{b.classList.add('wrong');[...document.querySelectorAll('#wArea .opt')][G.wOpts.findIndex(x=>x.ok)].classList.add('right')}wordResult(o.ok)}if(e.target.id==='wGive')wordResult(false,'')});
+$('#wArea').addEventListener('submit',e=>{e.preventDefault();const w=curWord(),v=$('#wIn').value;if(!v.trim())return;const ok=norm(v)===norm(bare(w.fr))||norm(v)===norm(w.fr.replace(/\s*\([^)]*\)/g,''));wordResult(ok,v)});
+$('#wNext').onclick=()=>{const S=WS();S.idx++;save();renderWord()};
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&$('#v-words').classList.contains('on')&&!$('#wNext').hidden&&document.activeElement.id!=='wIn'){e.preventDefault();$('#wNext').click()}});
+$('#wPause').onclick=()=>{save();show('home')};
+$('#wSay').onclick=()=>{const w=curWord();if(w)say(bare(w.fr))};
+$('#wMore').onclick=()=>{const w=curWord();if(w)openWord(w.fr)};
+$('#wStar').onclick=()=>{const w=curWord();if(w){toggleSave(w.fr);starBtn($('#wStar'),w.fr)}};
+function endWords(){const S=WS();const all=G.wsCustom?false:markDone();finish(G.wsCustom?'Practice done':'Word practice done',`${S.right} of ${S.list.length} right.`,all,'words')}
+
+/* ---------- translation ---------- */
+function startTrans(){const a=shuffle(window.FR_SENTENCES).slice(0,5).map(s=>({dir:'en-fr',src:s.en,ans:s.fr})),b=shuffle(window.FR_TO_EN).slice(0,5).map(s=>({dir:'fr-en',src:s.fr,ans:s.en}));G.tr={items:[...a,...b],i:0,score:0};show('trans','Translate');renderT()}
+function renderT(){const T=G.tr,it=T.items[T.i];T.locked=false;
+  $('#tNum').textContent=`Sentence ${T.i+1} of ${T.items.length}`;$('#tBar').style.width=(T.i/T.items.length*100)+'%';$('#tScore').textContent=`${T.score} right`;
+  $('#tKind').textContent=it.dir==='en-fr'?'Write this in French (accents optional)':'Write this in English';
+  $('#tText').innerHTML=it.dir==='en-fr'?esc(it.src):`<span class="fr">${wordsHTML(it.src)}</span> <button class="btn soft" id="tSay" style="min-height:36px;padding:0 10px" aria-label="Hear it">▶</button>`;
+  $('#tIn').value='';$('#tIn').placeholder=it.dir==='en-fr'?'Type it in French. Accents are optional.':'Type it in English.';
+  ['#tFb','#tWhy'].forEach(s=>$(s).innerHTML='');$('#tFb').className='fb';['#tNext','#tAi','#tMine'].forEach(s=>$(s).hidden=true);$('#tCheck').disabled=false;$('#tSkip').disabled=false;
+  setCtx('Translation exercise',`Direction: ${it.dir}\nSentence: ${it.src}\nModel answer: ${it.ans[0]}\nOther accepted answers: ${it.ans.slice(1).join(' | ')}`);
+  setTimeout(()=>$('#tIn').focus(),50)}
+$('#tText').addEventListener('click',e=>{if(e.target.id==='tSay')say(G.tr.items[G.tr.i].src)});
+function tResult(state,typed){const T=G.tr,it=T.items[T.i];T.locked=true;$('#tCheck').disabled=true;$('#tSkip').disabled=true;
+  if(state==='right')T.score++;
+  $('#tFb').textContent=state==='right'?'Correct !':state==='close'?'Very close!':state==='shown'?'Here is the answer.':'Not quite.';$('#tFb').className='fb '+(state==='right'||state==='close'?'good':'bad');
+  const model=it.ans[0],accentNote=state==='right'&&it.dir==='en-fr'&&typed&&!it.ans.some(a=>a.toLowerCase().replace(/\s+/g,' ').trim()===typed.toLowerCase().replace(/\s+/g,' ').trim());
+  $('#tWhy').innerHTML=`<div class="why">${accentNote?'<small>With accents and punctuation:</small><br>':''}<span class="${it.dir==='en-fr'?'fr':''}">${it.dir==='en-fr'?wordsHTML(model):esc(model)}</span>${it.dir==='en-fr'?` <button class="btn soft" id="tSay2" style="min-height:36px;padding:0 10px" aria-label="Hear it">▶</button>`:''}${it.ans.length>1?`<br><small>Also accepted: ${esc(it.ans.slice(1,3).join(' / '))}</small>`:''}${typed&&state!=='right'?`<br><small>You wrote: ${esc(typed)}</small>`:''}</div>`;
+  if(it.dir==='en-fr'&&typed)trackUsed(typed);
+  $('#tNext').hidden=false;$('#tNext').textContent=T.i===T.items.length-1?'See my results':'Next';$('#tAi').hidden=!(typed&&state!=='right');$('#tMine').hidden=!(typed&&state!=='right');save()}
+$('#tWhy').addEventListener('click',e=>{if(e.target.id==='tSay2')say(G.tr.items[G.tr.i].ans[0])});
+$('#tCheck').onclick=()=>{const T=G.tr,it=T.items[T.i],v=$('#tIn').value;if(!v.trim()||T.locked)return;const n=it.dir==='en-fr'?norm:normEn;const nv=n(v);const best=Math.max(...it.ans.map(a=>n(a)===nv?1:similarity(n(a),nv)));tResult(best===1?'right':best>=.85?'close':'wrong',v)};
+$('#tIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(!G.tr.locked)$('#tCheck').click();else $('#tNext').click()}});
+$('#tSkip').onclick=()=>{if(!G.tr.locked)tResult('shown',$('#tIn').value.trim())};
+$('#tMine').onclick=()=>{G.tr.score++;$('#tScore').textContent=`${G.tr.score} right`;$('#tMine').hidden=true;$('#tFb').textContent='Counted as right.';$('#tFb').className='fb good'};
+$('#tAi').onclick=async()=>{const T=G.tr,it=T.items[T.i],b=$('#tAi');b.disabled=true;b.textContent='Checking...';
+  try{const r=await ai({mode:'check',direction:it.dir,source:it.src,answer:$('#tIn').value,model:it.ans[0]});
+    const v=r.verdict||'wrong';$('#tWhy').insertAdjacentHTML('beforeend',`<div class="why" style="border-color:${v==='correct'?'var(--ok)':'var(--red)'}"><b>AI tutor: ${v==='correct'?'Your answer works':v==='close'?'Almost right':'Not quite'}.</b>${r.corrected?`<br><span class="fr">${esc(r.corrected)}</span>`:''}<br>${esc(r.explanation||'')}</div>`);
+    if(v==='correct'&&!T.aiCounted){T.score++;T.aiCounted=true;$('#tScore').textContent=`${T.score} right`;$('#tMine').hidden=true}b.hidden=true}
+  catch(e){toast(e.msg||'The AI tutor did not answer.');b.disabled=false;b.textContent='Ask AI to check my answer'}};
+$('#tNext').onclick=()=>{const T=G.tr;T.i++;T.aiCounted=false;if(T.i<T.items.length)renderT();else{today().trans=true;const all=markDone();finish('Translation done',`${T.score} of ${T.items.length} right.`,all,'trans')}};
+
+/* ---------- finish ---------- */
+function finish(title,line,allDone,again){P.ws&&P.ws.idx>=P.ws.list.length&&(P.ws=null);save();show('done','Results');
+  $('#doneBody').innerHTML=`<h2 style="font-size:34px">${esc(title)}</h2><p style="font-size:19px">${esc(line)}</p>${allDone?`<p class="fb good" style="font-size:20px">All of today's tasks are done! Streak: ${streak()} day${streak()===1?'':'s'}.</p>`:''}<div class="row" style="justify-content:center;margin-top:14px"><button class="btn ink" id="dHome">Back to today</button>${again?`<button class="btn soft" id="dAgain">Do another round</button>`:''}</div>`;
+  $('#dHome').onclick=()=>show('home');if(again)$('#dAgain').onclick=()=>again==='drill'?startDrill():again==='trans'?startTrans():startWords();renderFlame()}
+
+/* ---------- saved words ---------- */
+const STAR='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/></svg>',STAR0='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8z"/></svg>';
+function starBtn(b,fr){const on=!!P.saved[fr];b.innerHTML=on?STAR:STAR0;b.classList.toggle('on',on);b.setAttribute('aria-label',on?'Remove from saved':'Save word');b.setAttribute('aria-pressed',on)}
+function toggleSave(fr){if(P.saved[fr])delete P.saved[fr];else{P.saved[fr]=Date.now();toast('Saved to My words')}save()}
+
+/* ---------- word card ---------- */
+function openSheet(id){['card','chat','acct'].forEach(x=>$('#'+x).hidden=x!==id);$('#scrim').hidden=false}
+function closeSheets(){['card','chat','acct'].forEach(x=>$('#'+x).hidden=true);$('#scrim').hidden=true}
+$('#scrim').onclick=closeSheets;document.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeSheets);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheets()});
+function findWord(q){const n=norm(q);return WORDS.find(w=>norm(bare(w.fr))===n||norm(w.fr)===n)}
+function openWord(q){const w=findWord(q);const vi=verbByInf(q)?VERBS.indexOf(verbByInf(q)):(FORM2VERB.has(norm(q))?FORM2VERB.get(norm(q)):-1);
+  if(vi>=0&&(!w||w.t==='v')){openVerbCard(VERBS[vi],q);return}
+  if(w){renderCard(w);return}
+  $('#cTitle').textContent=q;$('#cBody').innerHTML=`<p>"${esc(q)}" isn't in your word bank yet.</p><button class="btn ink" id="cAi">Look it up with AI</button><div id="cAiOut"></div>`;$('#cAi').onclick=()=>aiWord(q);openSheet('card')}
+function renderCard(w){$('#cTitle').textContent='Word';const vb=w.t==='v'?verbByInf(bare(w.fr)):null;
+  const st=P.words[w.fr];
+  $('#cBody').innerHTML=`<div class="row" style="justify-content:space-between"><div><div class="prompt" style="margin:0">${esc(w.fr)}</div><p style="margin:4px 0 0;font-size:19px">${esc(w.en)}</p><small class="note">${esc(w.topic)} · ${({n:'noun',v:'verb',adj:'adjective',adv:'adverb',p:'phrase'})[w.t]||''}${st?` · practised ${st.s}×, right ${st.r}×`:''}</small></div><div class="row"><button class="btn soft" id="cSay" aria-label="Hear it">▶</button><button class="star" id="cStar"></button></div></div>
+  ${w.t==='v'&&!vb?`<p class="note" style="margin-top:14px">This verb isn't in the verb table yet.</p><button class="btn ink" id="cAi">Get its forms and a sample from AI</button><div id="cAiOut"></div>`:''}
+  <div class="row" style="margin-top:16px"><button class="btn soft" id="cChat">Ask AI about this word</button></div>`;
+  $('#cSay').onclick=()=>say(bare(w.fr));starBtn($('#cStar'),w.fr);$('#cStar').onclick=()=>{toggleSave(w.fr);starBtn($('#cStar'),w.fr)};
+  if($('#cAi'))$('#cAi').onclick=()=>aiWord(bare(w.fr));
+  $('#cChat').onclick=()=>{setCtx('Word card: '+w.fr,`${w.fr} = ${w.en} (${w.topic})`);openChat()};
+  openSheet('card');setCtx('Word card: '+w.fr,`${w.fr} = ${w.en} (${w.topic})`)}
+function openVerbCard(v,asked){const vi=VERBS.indexOf(v),etre=v[2]==='être'||isRefl(v);G.sampleI=0;G.cardVerb=v;
+  $('#cTitle').textContent='Verb';
+  $('#cBody').innerHTML=`<div class="row" style="justify-content:space-between"><div><div class="prompt" style="margin:0">${esc(v[0])}</div><p style="margin:4px 0 0;font-size:19px">${esc(v[1])}</p>${asked&&norm(asked)!==norm(v[0])?`<small class="note">"${esc(asked)}" is a form of this verb.</small>`:''}</div><div class="row"><button class="btn soft" id="cSay" aria-label="Hear it">▶</button><button class="star" id="cStar"></button></div></div>
+  <p style="margin:14px 0 6px"><span class="badge${etre?' etre':''}">passé composé with ${etre?'ÊTRE':'AVOIR'}</span> <span class="badge">past participle: ${esc(v[3])}</span></p>
+  <p class="note" style="margin:6px 0">${etre?(isRefl(v)?'Reflexive verbs always take être, and the participle agrees with the subject.':'An être verb: the participle agrees with the subject (add -e for feminine, -s for plural).'):'Takes avoir: the participle doesn\'t change for the subject.'}${v[6]?`<br><b>Preposition:</b> ${esc(v[6])}`:''}</p>
+  <div class="tabs" id="cTabs">${TENSES.map((t,i)=>`<button class="chip${i===0?' on':''}" data-t="${i}">${t[0]}</button>`).join('')}</div>
+  <table class="conj" id="cConj"></table>
+  <h3 style="margin-top:16px">Sample</h3><div class="sample" id="cSample"></div>
+  <div class="row"><button class="btn ink" id="cAnother">Another sample</button><button class="btn soft" id="cChat">Ask AI about this verb</button></div>`;
+  const conj=i=>{$('#cConj').innerHTML=[0,1,2,3,4,5].map(k=>`<tr><td class="fr">${esc(TENSES[i][1](v,k))}</td><td style="text-align:right"><button class="btn soft" style="min-height:34px;padding:0 10px" data-say="${esc(TENSES[i][1](v,k).replace('il/elle','il').replace('ils/elles','ils').replace(/\(e\)|\(s\)/g,''))}" aria-label="Hear it">▶</button></td></tr>`).join('');document.querySelectorAll('#cTabs .chip').forEach(c=>c.classList.toggle('on',+c.dataset.t===i))};
+  conj(0);$('#cTabs').onclick=e=>{const c=e.target.closest('[data-t]');if(c)conj(+c.dataset.t)};
+  $('#cConj').onclick=e=>{const b=e.target.closest('[data-say]');if(b)say(b.dataset.say)};
+  const showSample=([fr,en])=>{$('#cSample').innerHTML=`<span class="fr">${esc(fr)}</span><small>${esc(en)}</small> <button class="btn soft" style="min-height:34px;padding:0 10px" id="cSampleSay" aria-label="Hear it">▶</button>`;$('#cSampleSay').onclick=()=>say(fr)};
+  showSample(v[7][0]);
+  $('#cAnother').onclick=async()=>{G.sampleI++;if(G.sampleI<v[7].length){showSample(v[7][G.sampleI]);return}const b=$('#cAnother');b.disabled=true;b.textContent='Writing a new sample...';
+    try{const r=await ai({mode:'sample',verb:v[0],english:v[1]});showSample([r.fr,r.en])}catch(e){G.sampleI=0;showSample(v[7][0]);toast(e.msg?e.msg+' Showing the first sample again.':'Showing the first sample again.')}b.disabled=false;b.textContent='Another sample'};
+  $('#cSay').onclick=()=>say(v[0]);const key=findWord(v[0])?findWord(v[0]).fr:v[0];starBtn($('#cStar'),key);$('#cStar').onclick=()=>{toggleSave(key);starBtn($('#cStar'),key)};
+  $('#cChat').onclick=()=>openChat();
+  setCtx('Verb card: '+v[0],`${v[0]} = ${v[1]}. Auxiliary: ${etre?'être':'avoir'}. Past participle: ${v[3]}. Preposition: ${v[6]||'none noted'}. Present: ${v[4].join(', ')}.`);
+  openSheet('card');track(key)}
+async function aiWord(q){const out=$('#cAiOut')||(()=>{$('#cBody').insertAdjacentHTML('beforeend','<div id="cAiOut"></div>');return $('#cAiOut')})();out.innerHTML='<p class="note">Looking it up...</p>';
+  try{const r=await ai({mode:'word',word:q});if(!r.found){out.innerHTML=`<p>${esc(r.note||'The AI tutor could not find that word.')}</p>`;return}
+    out.innerHTML=`<div class="why"><span class="fr" style="font-size:24px">${esc(r.word)}</span>${r.lemma&&r.lemma!==r.word?` <small>(${esc(r.lemma)})</small>`:''}<br>${esc(r.english)} <small class="note">${esc(r.type||'')}${r.gender?' · '+esc(r.gender):''}</small>
+    ${r.is_verb?`<p><span class="badge${r.auxiliary==='être'?' etre':''}">passé composé with ${esc((r.auxiliary||'').toUpperCase())}</span> <span class="badge">past participle: ${esc(r.past_participle)}</span>${r.preposition?`<br><b>Preposition:</b> ${esc(r.preposition)}`:''}</p><table class="conj">${(r.present||[]).map(f=>`<tr><td class="fr">${esc(f)}</td></tr>`).join('')}</table><p class="note">Imparfait: ${esc(r.imparfait_je||'')} · Futur: ${esc(r.futur_je||'')} · Passé composé: ${esc(r.passe_compose_je||'')}</p>`:''}
+    ${(r.examples||[]).map(x=>`<div class="sample"><span class="fr">${esc(x.fr)}</span><small>${esc(x.en)}</small></div>`).join('')}${r.note?`<p class="note">${esc(r.note)}</p>`:''}
+    <button class="btn soft" id="cAiSave">Save this word</button></div>`;
+    $('#cAiSave').onclick=()=>{P.saved[r.word]=Date.now();P.aiWords=P.aiWords||{};P.aiWords[r.word]={en:r.english,t:r.type};save();toast('Saved to My words')}}
+  catch(e){out.innerHTML=`<p class="fb bad">${esc(e.msg||'The AI tutor did not answer.')}</p>`}}
+
+/* ---------- vocabulary explorer ---------- */
+const TOPICS=[...new Set(WORDS.map(w=>w.topic))];
+function openVocab(){show('vocab','Vocabulary');$('#vChips').innerHTML=['All',...TOPICS].map((t,i)=>`<button class="chip${i===0?' on':''}" data-t="${esc(t)}">${esc(t)}</button>`).join('');G.vTopic='All';renderVocab();setCtx('Vocabulary list','')}
+function renderVocab(){const q=norm($('#vSearch').value);let list=WORDS.filter(w=>G.vTopic==='All'||w.topic===G.vTopic);
+  if(q)list=WORDS.filter(w=>norm(w.fr).includes(q)||norm(w.en).includes(q));
+  const verbHits=q?VERBS.filter(v=>(norm(v[0]).includes(q)||norm(v[1]).includes(q))&&!list.some(w=>norm(bare(w.fr))===norm(v[0]))):[];
+  $('#vList').innerHTML=verbHits.map(v=>`<button class="item" data-v="${VERBS.indexOf(v)}"><span><b class="fr">${esc(v[0])}</b><small>${esc(v[1])} · verb</small></span><span class="badge${v[2]==='être'||isRefl(v)?' etre':''}">${v[2]==='être'||isRefl(v)?'être':'avoir'}</span></button>`).join('')+list.slice(0,200).map(w=>`<button class="item" data-fr="${esc(w.fr)}"><span><b class="fr">${esc(w.fr)}</b><small>${esc(w.en)}</small></span>${P.saved[w.fr]?'<span class="badge">saved</span>':''}</button>`).join('')||'<p class="note">No match in your word bank.</p>';
+  $('#vAiRow').hidden=!(q&&!list.length&&!verbHits.length&&!FORM2VERB.has(q));$('#vAiNote').textContent=q?`for "${$('#vSearch').value.trim()}"`:''}
+$('#vSearch').addEventListener('input',renderVocab);
+$('#vChips').addEventListener('click',e=>{const c=e.target.closest('[data-t]');if(!c)return;G.vTopic=c.dataset.t;document.querySelectorAll('#vChips .chip').forEach(x=>x.classList.toggle('on',x===c));$('#vSearch').value='';renderVocab()});
+$('#vList').addEventListener('click',e=>{const b=e.target.closest('[data-fr],[data-v]');if(!b)return;if(b.dataset.v)openVerbCard(VERBS[+b.dataset.v]);else openWord(b.dataset.fr)});
+$('#vAi').onclick=()=>{const q=$('#vSearch').value.trim();$('#cTitle').textContent=q;$('#cBody').innerHTML='<div id="cAiOut"></div>';openSheet('card');aiWord(q)};
+
+/* ---------- verb lookup ---------- */
+function openVerbs(){show('verbs','Verb lookup');$('#vbSearch').value='';renderVerbs();setCtx('Verb lookup','')}
+function renderVerbs(){const q=norm($('#vbSearch').value);const list=VERBS.filter(v=>!q||norm(v[0]).includes(q)||norm(v[1]).includes(q)||FORM2VERB.get(q)===VERBS.indexOf(v));
+  $('#vbList').innerHTML=list.map(v=>`<button class="item" data-v="${VERBS.indexOf(v)}"><span><b class="fr">${esc(v[0])}</b><small>${esc(v[1])} · ${esc(v[3])}</small></span><span class="badge${v[2]==='être'||isRefl(v)?' etre':''}">${v[2]==='être'||isRefl(v)?'être':'avoir'}</span></button>`).join('')||`<p class="note">Not in the verb table. <button class="btn soft" id="vbAi">Look it up with AI</button></p>`;
+  if($('#vbAi'))$('#vbAi').onclick=()=>{const q2=$('#vbSearch').value.trim();$('#cTitle').textContent=q2;$('#cBody').innerHTML='<div id="cAiOut"></div>';openSheet('card');aiWord(q2)}}
+$('#vbSearch').addEventListener('input',renderVerbs);
+$('#vbList').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)openVerbCard(VERBS[+b.dataset.v])});
+
+/* ---------- my words ---------- */
+const MTABS=[['saved','Saved'],['learning','Practised'],['learned','Learned'],['trouble','Needs work'],['used','Words I used']];
+function openMine(){show('mine','My words');G.mTab=G.mTab||'saved';renderMine();setCtx('My words','Saved: '+Object.keys(P.saved).slice(-40).join(', '))}
+function mineList(){const W=Object.entries(P.words);
+  if(G.mTab==='saved')return Object.entries(P.saved).sort((a,b)=>b[1]-a[1]).map(([fr])=>fr);
+  if(G.mTab==='learning')return W.sort((a,b)=>b[1].t-a[1].t).map(([fr])=>fr);
+  if(G.mTab==='learned')return W.filter(([,w])=>w.r>=2&&w.r>w.x).sort((a,b)=>b[1].t-a[1].t).map(([fr])=>fr);
+  if(G.mTab==='trouble')return W.filter(([,w])=>w.x>0&&w.x>=w.r).sort((a,b)=>b[1].x-a[1].x).map(([fr])=>fr);
+  return Object.entries(P.used).sort((a,b)=>b[1]-a[1]).map(([w])=>w)}
+function renderMine(){$('#mTabs').innerHTML=MTABS.map(([k,l])=>`<button class="chip${G.mTab===k?' on':''}" data-m="${k}">${l}</button>`).join('');
+  const list=mineList();$('#mLine').textContent={saved:'Words you starred. Tap one to study it again.',learning:'Every word you have practised, newest first.',learned:'Words you got right at least twice.',trouble:'Words you missed more often than you got right.',used:'Words you wrote yourself in translations and word practice, most used first.'}[G.mTab];
+  $('#mList').innerHTML=list.length?list.slice(0,300).map(fr=>{const w=WORDS.find(x=>x.fr===fr),st=P.words[fr],aiw=(P.aiWords||{})[fr];return `<button class="item" data-fr="${esc(fr)}"><span><b class="fr">${esc(fr)}</b><small>${esc(w?w.en:aiw?aiw.en:G.mTab==='used'?`used ${P.used[fr]}×`:'')}${st?` · right ${st.r}, missed ${st.x}`:''}</small></span>${P.saved[fr]?'<span class="badge">saved</span>':''}</button>`}).join(''):'<p class="note">Nothing here yet.</p>';
+  $('#mPractise').hidden=!list.some(fr=>WORDS.find(x=>x.fr===fr))}
+$('#mTabs').addEventListener('click',e=>{const c=e.target.closest('[data-m]');if(c){G.mTab=c.dataset.m;renderMine()}});
+$('#mList').addEventListener('click',e=>{const b=e.target.closest('[data-fr]');if(b)openWord(b.dataset.fr)});
+$('#mPractise').onclick=()=>{const list=mineList().filter(fr=>WORDS.find(x=>x.fr===fr)).slice(0,40);if(list.length)startWords(shuffle(list),'Practise my words')};
+
+/* ---------- AI ---------- */
+async function ai(body){
+  if(!G.session)throw {msg:'Sign in to use the AI tutor.'};
+  if(sb){const {data}=await sb.auth.getSession();if(data&&data.session)G.session=data.session}
+  let r;try{r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+G.session.access_token},body:JSON.stringify(body)})}catch(e){throw {msg:'Could not reach the AI tutor. Check your connection.'}}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw {status:r.status,msg:r.status===503?'The AI tutor has no API key yet. Add FRENCH_ANTHROPIC_API_KEY (or PLANETCOM_ANTHROPIC_API_KEY) in Vercel.':r.status===403?'This account is not allowed to use the AI tutor.':r.status===401?'Your session expired. Sign in again.':r.status===404||r.status===400&&!j.error?'The AI tutor isn\'t set up on the server yet.':(j.error||'The AI tutor did not answer. Try again.')};
+  return j}
+function openChat(){$('#ctxChip').textContent=`Context: ${G.ctx.label}. The AI sees what's on this screen.`;renderMsgs();openSheet('chat');setTimeout(()=>$('#chatIn').focus(),50)}
+$('#fab').onclick=openChat;
+function renderMsgs(){$('#msgs').innerHTML=(P.chat||[]).map(m=>`<div class="msg ${m.role==='user'?'me':'ai'}">${esc(m.content)}</div>`).join('')||'<p class="note">Ask about a word, a rule, or why an answer is right. For example: "Why is it je suis allé and not j\'ai allé?"</p>';const b=$('#chat .body');b.scrollTop=b.scrollHeight}
+$('#chatClear').onclick=()=>{P.chat=[];save();renderMsgs()};
+$('#chatIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#chatForm').requestSubmit()}});
+$('#chatForm').addEventListener('submit',async e=>{e.preventDefault();const t=$('#chatIn').value.trim();if(!t)return;$('#chatIn').value='';P.chat=(P.chat||[]).concat({role:'user',content:t}).slice(-30);renderMsgs();
+  $('#msgs').insertAdjacentHTML('beforeend','<div class="msg ai" id="typing">…</div>');
+  try{const saved=Object.keys(P.saved).slice(-30).join(', ');const r=await ai({mode:'chat',messages:P.chat.slice(-12),context:`Screen: ${G.ctx.label}\n${G.ctx.text}\nRecently saved words: ${saved||'none'}`});P.chat.push({role:'assistant',content:r.reply||'(no reply)'})}
+  catch(err){P.chat.push({role:'assistant',content:err.msg||'The AI tutor did not answer.'})}
+  save();renderMsgs()});
+
+/* ---------- account ---------- */
+$('#acctBtn').onclick=()=>{const email=G.session?G.session.user.email:'Not signed in';
+  $('#aBody').innerHTML=`<p><b>${esc(email)}</b></p><p class="note">${G.cloud==='on'?'Progress is saved to your account and on this device.':G.cloud==='missing'?'Progress is saved on this device only. To save it to your account, run french-progress.sql in Supabase (SQL editor).':G.demo?'Offline mode: saved on this device only.':'Progress is saved on this device.'+(G.cloudErr?' Cloud save error: '+esc(G.cloudErr):'')}</p>
+  <label class="login" style="margin:12px 0;display:grid;gap:4px;font-weight:700;color:var(--mute)">Words per day<select id="aPer" style="min-height:46px;border:2px solid var(--edge);border-radius:12px;background:var(--card);padding:0 10px">${[25,50,75,100,150,200].map(n=>`<option${n===P.perDay?' selected':''}>${n}</option>`).join('')}</select></label>
+  <div class="row"><button class="btn soft" id="aExport">Copy my saved words</button>${G.session?'<button class="btn red" id="aOut">Sign out</button>':''}</div>`;
+  $('#aPer').onchange=()=>{P.perDay=+$('#aPer').value;save();renderHome()};
+  $('#aExport').onclick=()=>{const txt=Object.keys(P.saved).map(fr=>{const w=WORDS.find(x=>x.fr===fr);return w?`${fr} = ${w.en}`:fr}).join('\n');navigator.clipboard.writeText(txt).then(()=>toast('Copied')).catch(()=>toast('Could not copy'))};
+  if($('#aOut'))$('#aOut').onclick=async()=>{await sb.auth.signOut();location.reload()};
+  openSheet('acct')};
+
+/* ---------- sign in ---------- */
+async function enter(session){G.session=session;if(!session){show('login','Sign in');return}await cloudLoad();show('home')}
+$('#loginForm').addEventListener('submit',async e=>{e.preventDefault();$('#lMsg').textContent='';if(!sb){$('#lMsg').textContent='Could not load the sign-in service. Check your connection.';return}
+  const {data,error}=await sb.auth.signInWithPassword({email:$('#lEmail').value.trim(),password:$('#lPass').value});if(error){$('#lMsg').textContent=error.message;return}enter(data.session)});
+if(sb)sb.auth.onAuthStateChange((_e,s)=>{if(s)G.session=s});
+window.__french={demo(){G.demo=true;show('home')},P:()=>P,verbs:{passeCompose,imparfait,futur,conditionnel,present}};
+(async()=>{if(!sb){show('login','Sign in');$('#lMsg').textContent='Could not load the sign-in service.';return}const {data}=await sb.auth.getSession();enter(data&&data.session)})();
+}
+</script>
+</body>
+</html>
