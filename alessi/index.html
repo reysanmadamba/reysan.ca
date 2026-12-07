@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Math Test">
+<title>Math Test</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Fredoka:wght@500;600&display=swap">
+<style>
+/* VOICE everyday, for a child: bright, calm, nothing in the way of the pencil
+   IDEA a squared maths exercise book: blue cover, white grid paper, the teacher's red pen
+   PICTURE the grid page itself with the printed sum, written on with Apple Pencil
+   COLOUR cobalt cover ground, white paper, sunflower for the active box, red for marks
+   TYPE Fredoka for headings and the score, Andika (made for young readers) for digits and text
+   LAYOUT landscape: paper left, answer pad right; portrait and phone: paper on top, pad below */
+:root{color-scheme:light dark;--bg:light-dark(#2147c9,#0d1640);--key:light-dark(#ffffff,#1c2a63);--keyink:light-dark(#13245e,#eef2ff);--card:light-dark(#ffffff,#16224f);--cardink:light-dark(#13245e,#eef2ff);--mute:light-dark(#5b6a94,#a9b5dc);--sun:#ffc93c;--red:#e0352b;--line:light-dark(#d5def5,#2c3b78);--blue:light-dark(#2147c9,#6f8dff)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--bg);color:#fff;font:16px/1.5 Andika,"Trebuchet MS",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{touch-action:manipulation;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+h1,h2,h3{font-family:Fredoka,Andika,sans-serif;font-weight:600;line-height:1.05;letter-spacing:-.01em;margin:0}
+.top{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));padding-top:max(10px,env(safe-area-inset-top))}
+.top h1{font-size:28px;white-space:nowrap}
+.top h1 small{font-size:18px;font-weight:500;opacity:.8}
+#who{display:block;font-size:14px;opacity:.85}
+.dots{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+.dot{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.55);font-size:12px;font-weight:700;color:#fff;display:grid;place-items:center}
+.dot.filled{background:rgba(255,255,255,.28);border-color:transparent}
+.dot.ok{background:#fff;color:var(--red);border-color:#fff}
+.dot.cur{border-color:var(--sun);box-shadow:0 0 0 2px var(--sun)}
+.meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-left:auto}
+#clock{font:600 22px Fredoka,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;margin-right:4px}
+.pill{min-height:44px;padding:0 16px;border-radius:22px;background:rgba(255,255,255,.16);color:#fff;font-weight:700;white-space:nowrap}
+main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;padding:0 max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));min-height:0}
+.sheet{position:relative;min-height:0;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+#paper{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#stamp{position:absolute;top:14px;right:14px;width:96px;height:96px;display:none;transform:rotate(-8deg);pointer-events:none}
+#stamp.on{display:block;animation:pop .35s ease-out}
+@keyframes pop{from{transform:rotate(-8deg) scale(1.6);opacity:0}}
+#pencilNote{position:absolute;left:12px;bottom:10px;font-size:13px;color:#5b6a94;pointer-events:none}
+.panel{display:flex;flex-direction:column;gap:12px;min-height:0}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tool{min-height:52px;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700;padding:4px}
+.tool svg{width:22px;height:22px}
+.tool.on{background:var(--sun);color:#13245e}
+.ans{background:var(--card);color:var(--cardink);border-radius:14px;padding:12px 14px}
+.ans .lab{font-size:14px;color:var(--mute)}
+.boxes{display:flex;align-items:center;gap:10px;margin-top:4px}
+.box{flex:1;min-height:60px;border-radius:10px;border:2px solid var(--line);font:600 34px Fredoka,sans-serif;font-variant-numeric:tabular-nums;color:var(--cardink);text-align:center}
+.box#br{flex:.6}
+.box.on{border-color:var(--sun);box-shadow:0 0 0 3px var(--sun)}
+.box.empty{color:var(--mute);font-weight:500}
+#rl{font:600 28px Fredoka,sans-serif}
+#msg{margin:8px 0 0;min-height:1.5em;font-size:15px;font-weight:700}
+#msg.bad{color:var(--red)}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.key{min-height:56px;border-radius:12px;background:var(--key);color:var(--keyink);font:600 28px Fredoka,sans-serif;box-shadow:0 3px 0 rgba(0,0,0,.22)}
+.key:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.22)}
+.key.sm{font:700 16px Andika,sans-serif}
+.nav{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:auto}
+.nav button{min-height:56px;border-radius:14px;font-weight:700;font-size:18px}
+#prev{background:rgba(255,255,255,.14);color:#fff}
+#next{background:var(--sun);color:#13245e;font-family:Fredoka,sans-serif;font-size:22px;font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+@media (max-width:1000px){.dots{order:3;flex:1 1 100%}}
+@media (max-aspect-ratio:1/1),(max-width:760px){
+main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+.panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"ans keys" "tools keys" "nav keys";gap:10px 14px}
+.ans{grid-area:ans}.tools{grid-area:tools}.keys{grid-area:keys}.nav{grid-area:nav}
+}
+@media (max-width:560px){
+.top h1{font-size:22px}
+.pill{min-height:40px;padding:0 12px;font-size:14px}
+.dot{width:24px;height:24px}
+#pencilNote{display:none}
+.panel{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"ans ans" "keys keys" "tools nav"}
+.keys{grid-template-columns:repeat(6,minmax(0,1fr))}
+.key{min-height:46px;font-size:22px}
+.tool span{display:none}
+.box{min-height:48px;font-size:26px}
+}
+.over{position:fixed;inset:0;background:rgba(6,12,40,.6);display:none;place-items:center;padding:16px;z-index:5}
+.over.on{display:grid}
+#viewer{z-index:7}
+#confirm{z-index:8}
+.dlg{position:relative;background:var(--card);color:var(--cardink);border-radius:18px;width:min(760px,100%);max-height:100%;overflow:auto;padding:clamp(18px,3vw,30px);-webkit-user-select:text;user-select:text}
+.dlg h2{font-size:34px;margin-bottom:6px;padding-right:44px}
+.dlg h3{font-size:20px;margin:18px 0 8px}
+.dlg p{margin:0 0 10px}
+.x{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;font-size:26px;line-height:1;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 14px;border-radius:22px;border:2px solid var(--line);font-weight:700;font-size:15px;color:var(--cardink)}
+.chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 18px}
+fieldset{border:2px solid var(--line);border-radius:14px;padding:6px 16px 14px;margin:14px 0 0}
+legend{font:600 18px Fredoka,sans-serif;padding:0 6px}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:700}
+.f input,.f select{min-height:46px;font-size:16px;border-radius:10px;border:2px solid var(--line);background:transparent;padding:0 10px;color:var(--cardink)}
+.f select option{color:#13245e}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700}
+.check input{width:22px;height:22px;accent-color:#2147c9;flex:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.big{min-height:54px;padding:0 26px;border-radius:14px;background:var(--sun);color:#13245e;font:600 21px Fredoka,sans-serif}
+.plain{min-height:54px;padding:0 20px;border-radius:14px;border:2px solid var(--line);font-weight:700;color:var(--cardink)}
+.hist{list-style:none;margin:0;padding:0;font-size:15px}
+.hist li{border-top:1px solid var(--line)}
+.hist button{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 4px;text-align:left;color:var(--cardink)}
+.hist b{font-family:Fredoka,sans-serif;font-size:19px;color:var(--red);min-width:3.4em;white-space:nowrap}
+.hist span{flex:1}
+.hist time{color:var(--mute);white-space:nowrap}
+.hist .empty{padding:12px 0;color:var(--mute)}
+.score{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.ring{width:128px;height:128px;border:5px solid var(--red);border-radius:50%;display:grid;place-items:center;color:var(--red);font:600 44px Fredoka,sans-serif;transform:rotate(-6deg);white-space:nowrap;flex:none}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:16px}
+.card{margin:0;border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.card button{display:block;width:100%;padding:0;background:#fff;cursor:zoom-in}
+.card img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain}
+.card figcaption{padding:8px 10px;display:grid;font-size:14px}
+.card b{font-family:Fredoka,sans-serif;font-size:18px}
+.card .mk{color:var(--red);font-weight:700}
+#viewer .dlg{width:min(1000px,100%);background:#fff;color:#13245e}
+#viewer img{display:block;max-width:100%;max-height:calc(100svh - 160px);margin:0 auto}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}
+.steps{margin:0;padding-left:1.3em;max-width:62ch}
+.steps li{margin-bottom:8px}
+.exfig{position:relative;height:clamp(280px,50svh,460px);border-radius:12px;overflow:hidden;background:#fff;border:2px solid var(--line)}
+.exfig canvas{position:absolute;inset:0;width:100%;height:100%}
+.extext{font-size:19px;line-height:1.45;min-height:3em;margin:14px 0 4px;max-width:62ch}
+.excount{font-size:14px;color:var(--mute)}
+.mnem{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.mnem span{padding:4px 12px;border-radius:16px;background:var(--line);font-weight:700;font-size:15px}
+@media (prefers-reduced-motion:reduce){#stamp.on{animation:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1 id="title">Problem 1 <small>of 10</small></h1><span id="who"></span></div>
+  <nav class="dots" id="dots" aria-label="Problems"></nav>
+  <div class="meta"><span id="clock"></span><button class="pill" id="helpBtn">How it works</button><button class="pill" id="pastBtn">Past tests</button><button class="pill" id="newBtn">New test</button></div>
+</header>
+<main>
+  <div class="sheet" id="wrap">
+    <canvas id="paper" aria-label="Grid paper to work out the sum with a pencil"></canvas>
+    <svg id="stamp" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="#e0352b" stroke-width="5"/><path d="M28 52 L44 68 L74 34" fill="none" stroke="#e0352b" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span id="pencilNote">Write your working on the grid, one digit in each square.</span>
+  </div>
+  <section class="panel">
+    <div class="tools" role="toolbar" aria-label="Pencil tools">
+      <button class="tool on" id="tPen" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M14 6l4 4"/></svg><span>Pencil</span></button>
+      <button class="tool" id="tErase" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 20h12"/><path d="M4 15l9-10 7 7-8 8H8z"/><path d="M9 10l6 6"/></svg><span>Eraser</span></button>
+      <button class="tool" id="tUndo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg><span>Undo</span></button>
+      <button class="tool" id="tClear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg><span>Clear</span></button>
+    </div>
+    <div class="ans">
+      <div class="lab">Your answer</div>
+      <div class="boxes">
+        <button class="box on" id="bq" aria-label="Answer"></button>
+        <span id="rl">R</span>
+        <button class="box" id="br" aria-label="Remainder"></button>
+      </div>
+      <p id="msg" aria-live="polite"></p>
+    </div>
+    <div class="keys" id="keys"></div>
+    <div class="nav"><button id="prev">Back</button><button id="next">Next</button></div>
+  </section>
+</main>
+
+<div class="over" id="setup" role="dialog" aria-modal="true" aria-labelledby="suT">
+  <form class="dlg" id="suForm">
+    <h2 id="suT">New math test</h2>
+    <p>Pick what to practise, then hand over the iPad. Each problem has grid paper for the working and a keypad for the final answer.</p>
+    <div class="grid2"><label class="f">Name<input id="fName" maxlength="24" autocomplete="off" placeholder="Optional"></label>
+    <label class="f">Number of problems<select id="fN"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label></div>
+    <h3>Type</h3>
+    <div class="chips" id="ops"><button type="button" class="chip" data-op="div">Long division</button><button type="button" class="chip" data-op="mul">Multiplication</button><button type="button" class="chip" data-op="mix">Both, mixed</button></div>
+    <fieldset id="divSet"><legend>Long division</legend>
+      <div class="chips" id="divPresets"></div>
+      <div class="grid2" style="margin-top:12px">
+        <label class="f">Number being divided<select id="fA"><option value="2">2 digits (e.g. 84)</option><option value="3" selected>3 digits (e.g. 852)</option><option value="4">4 digits (e.g. 6,048)</option><option value="5">5 digits (e.g. 37,215)</option></select></label>
+        <label class="f">Dividing by<select id="fB"><option value="1" selected>1 digit (2 to 9)</option><option value="2">2 digits (11 to 99)</option></select></label>
+      </div>
+      <label class="check"><input type="checkbox" id="fR"> Include remainders</label>
+    </fieldset>
+    <fieldset id="mulSet"><legend>Multiplication</legend>
+      <div class="chips" id="mulPresets"></div>
+      <div class="grid2" style="margin-top:12px">
+        <label class="f">Top number<select id="fMA"><option value="2" selected>2 digits (e.g. 47)</option><option value="3">3 digits (e.g. 386)</option><option value="4">4 digits (e.g. 2,519)</option></select></label>
+        <label class="f">Times<select id="fMB"><option value="1" selected>1 digit (2 to 9)</option><option value="2">2 digits (11 to 99)</option></select></label>
+      </div>
+    </fieldset>
+    <h3>Mode</h3>
+    <label class="check"><input type="radio" name="mode" id="mTest" checked> Test: marks at the end</label>
+    <label class="check"><input type="radio" name="mode" id="mPrac"> Practice: check each answer, two tries</label>
+    <label class="check"><input type="checkbox" id="fShow" checked> Show marks to the child at the end</label>
+    <label class="check"><input type="checkbox" id="fT" checked> Show the clock</label>
+    <div class="row"><button class="big" type="submit">Start test</button><button class="plain" type="button" id="suCancel">Keep current test</button></div>
+  </form>
+</div>
+
+<div class="over" id="past" role="dialog" aria-modal="true" aria-labelledby="paT">
+  <div class="dlg"><button class="x" data-close="past" aria-label="Close">×</button>
+    <h2 id="paT">Past tests</h2>
+    <p>Finished tests saved on this iPad, newest first. Tap one to see the marks and the working.</p>
+    <ul class="hist" id="hist"></ul>
+  </div>
+</div>
+
+<div class="over" id="results" role="dialog" aria-modal="true" aria-labelledby="rsT">
+  <div class="dlg"><button class="x" data-close="results" aria-label="Close" id="rsX">×</button>
+    <div class="score"><div class="ring" id="rsScore"></div><div><h2 id="rsT"></h2><p id="rsMeta"></p></div></div>
+    <div class="row"><button class="big" id="rsRetry"></button><button class="plain" id="rsNew">New test</button></div>
+    <p style="margin-top:14px;color:var(--mute)">Tap the working to see it big.</p>
+    <div class="cards" id="cards"></div>
+  </div>
+</div>
+
+<div class="over" id="done" role="dialog" aria-modal="true" aria-labelledby="dnT">
+  <div class="dlg" style="width:min(480px,100%);text-align:center">
+    <svg width="120" height="120" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="#ffc93c" stroke-width="7"/><path d="M28 52 L44 68 L74 34" fill="none" stroke="#2147c9" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h2 id="dnT" style="padding:0">All done!</h2>
+    <p>Hand the iPad to a grown-up so they can check your answers.</p>
+    <div class="row" style="justify-content:center"><button class="big" id="dnShow">Grown-up: see the marks</button></div>
+  </div>
+</div>
+
+<div class="over" id="viewer" role="dialog" aria-modal="true" aria-labelledby="vwT">
+  <div class="dlg"><button class="x" data-close="viewer" aria-label="Close">×</button><h2 id="vwT" style="font-size:26px"></h2><p id="vwSub"></p><img id="vwImg" alt=""></div>
+</div>
+
+<div class="over" id="help" role="dialog" aria-modal="true" aria-labelledby="hpT">
+  <div class="dlg"><button class="x" data-close="help" aria-label="Close">×</button>
+    <h2 id="hpT">How it works</h2>
+    <div class="tabs" role="tablist"><button class="chip on" data-tab="app">Using the app</button><button class="chip" data-tab="div">Long division</button><button class="chip" data-tab="mul">Multiplication</button></div>
+    <div id="tabApp">
+      <ol class="steps">
+        <li><b>Do the working on the grid paper.</b> Use the Apple Pencil and write one digit in each square, the same as in a squared exercise book. Once the Pencil touches the screen, fingers stop drawing, so a hand can rest on the glass.</li>
+        <li><b>Pencil, Eraser, Undo, Clear.</b> The eraser rubs out a whole mark when you touch it. Undo takes back the last thing you did. Clear empties the page for this problem only.</li>
+        <li><b>Type the final answer on the keypad.</b> For division with remainders, tap the R box and type the remainder there. The keypad answer is the one that gets marked.</li>
+        <li><b>Next and Back</b> move between problems. The circles at the top jump straight to a problem, and fill in once it has an answer.</li>
+        <li><b>Test or practice.</b> In a test the marks come at the end. In practice each answer is checked straight away, with two tries before the answer is shown.</li>
+        <li><b>Grown-ups:</b> New test picks the type, level and number of problems. Turn off "Show marks to the child" to check the answers yourself later. Every finished test is kept under Past tests with the child's working, so you can see where a mistake happened.</li>
+        <li>Tests are saved in Safari on this iPad only. To open it like an app, tap Share, then Add to Home Screen.</li>
+      </ol>
+    </div>
+    <div id="tabEx" hidden>
+      <div class="mnem" id="mnem"></div>
+      <div class="exfig"><canvas id="exCv" aria-label="Worked example"></canvas></div>
+      <p class="extext" id="exText" aria-live="polite"></p>
+      <div class="excount" id="exCount"></div>
+      <div class="row" style="margin-top:10px"><button class="plain" id="exBack">Back</button><button class="big" id="exNext">Next step</button><button class="plain" id="exNew">Another example</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="over" id="confirm" role="dialog" aria-modal="true" aria-labelledby="cfText">
+  <div class="dlg" style="width:min(440px,100%)"><h2 id="cfText" style="font-size:26px;padding:0"></h2>
+  <div class="row"><button class="big" id="cfNo">Go back</button><button class="plain" id="cfYes"></button></div></div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const INK='#2a2d34',PRINT='#13245e',GRID='#cddcf3',PAPER='#ffffff',RED='#e0352b';
+const DIVP=[{a:2,b:1,r:false},{a:3,b:1,r:false},{a:3,b:1,r:true},{a:4,b:1,r:true},{a:3,b:2,r:false},{a:4,b:2,r:true}];
+const MULP=[{ma:2,mb:1},{ma:3,mb:1},{ma:4,mb:1},{ma:2,mb:2},{ma:3,mb:2}];
+const DEF={name:'',op:'div',a:3,b:1,r:false,ma:2,mb:1,count:10,mode:'test',timer:true,show:true};
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rnd=(lo,hi)=>lo+Math.floor(Math.random()*(hi-lo+1));
+const divLab=c=>`${c.a}-digit ÷ ${c.b}-digit${c.r?' with remainders':''}`;
+const mulLab=c=>`${c.ma}-digit × ${c.mb}-digit`;
+const label=c=>c.op==='mul'?mulLab(c):c.op==='mix'?`${divLab(c)} and ${mulLab(c)}`:divLab(c);
+const mmss=ms=>{const s=Math.floor(ms/1000);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
+let S=null,U=[],tool='pen',box='q',penSeen=false,stroke=null,eraseBefore=null,active=null,view=null;
+const cv=$('#paper'),ctx=cv.getContext('2d');let W=0,H=0,cell=40,dpr=1;
+const P=()=>S.probs[S.i];
+
+/* ---------- problems ---------- */
+function makeDiv(a,b,r){
+  for(let t=0;t<300;t++){
+    const d=b===1?rnd(2,9):rnd(11,99),lo=10**(a-1),hi=10**a-1;
+    if(!r){const ql=Math.max(2,Math.ceil(lo/d)),qh=Math.floor(hi/d);if(ql>qh)continue;const q=rnd(ql,qh);return{op:'div',n:q*d,d,q,r:0,rr:false}}
+    const n=rnd(Math.max(lo,d*2),hi);if(n%d===0&&Math.random()<.7)continue;return{op:'div',n,d,q:Math.floor(n/d),r:n%d,rr:true};
+  }
+  return{op:'div',n:852,d:4,q:213,r:0,rr:r};
+}
+function makeMul(ma,mb){
+  let x,y;
+  do{x=rnd(10**(ma-1),10**ma-1)}while(x%10===0&&Math.random()<.8);
+  do{y=mb===1?rnd(2,9):rnd(11,99)}while(y%10===0);
+  return{op:'mul',x,y,ans:x*y};
+}
+const base=x=>x.op==='mul'?{op:'mul',x:x.x,y:x.y,ans:x.ans}:{op:'div',n:x.n,d:x.d,q:x.q,r:x.r,rr:!!x.rr};
+const blank=x=>({...base(x),strokes:[],aq:'',ar:'',tries:0,st:null,shown:false});
+const pkey=p=>p.op==='mul'?`m${p.x}*${p.y}`:`d${p.n}/${p.d}`;
+const ptext=p=>p.op==='mul'?`${p.x} × ${p.y}`:`${p.n} ÷ ${p.d}`;
+const hasR=p=>p.op==='div'&&p.rr;
+function newState(cfg,list){
+  let probs=[];
+  if(list)probs=list.map(blank);
+  else{const seen=new Set();let t=0;while(probs.length<cfg.count&&t++<600){
+    const op=cfg.op==='mix'?(probs.length%2?'mul':'div'):cfg.op;
+    const x=op==='mul'?makeMul(cfg.ma,cfg.mb):makeDiv(cfg.a,cfg.b,cfg.r);
+    if(seen.has(pkey(x)))continue;seen.add(pkey(x));probs.push(blank(x))}}
+  return{cfg,probs,i:0,el:0,t0:Date.now(),done:false};
+}
+const elapsed=()=>S.done?S.el:S.el+(Date.now()-S.t0);
+function persist(){if(!S.done){S.el=elapsed();S.t0=Date.now()}store.set('mt-cur',S)}
+
+/* ---------- paper ---------- */
+function geom(p){
+  if(p.op==='mul'){const ad=String(p.x).length,bd=String(p.y).length,L=ad+bd;return{ad,bd,L,cols:L+3,rows:4+(bd>1?bd+1:1)+2}}
+  const dd=String(p.d).length,nd=String(p.n).length;return{dd,nd,cols:dd+nd+3,rows:2*nd+4};
+}
+const font=(c,k,w)=>`${w||700} ${c*k}px Andika, "Trebuchet MS", sans-serif`;
+function hline(x,c,y,c1,c2){x.beginPath();x.moveTo(c1*c,y*c);x.lineTo(c2*c,y*c);x.stroke()}
+function printed(x,p,c){
+  const g=geom(p);x.fillStyle=PRINT;x.font=font(c,.7);x.textAlign='center';x.textBaseline='middle';
+  x.strokeStyle=PRINT;x.lineWidth=Math.max(2,c*.06);x.lineCap='round';
+  if(p.op==='mul'){
+    const right=g.L+1,put=(s,row)=>[...s].forEach((ch,k)=>x.fillText(ch,(right-s.length+1+k+.5)*c,(row+.56)*c));
+    put(String(p.x),2);put(String(p.y),3);
+    const xc=right-Math.max(g.ad,g.bd);x.fillText('×',(xc+.5)*c,3.56*c);
+    hline(x,c,4,xc+.1,right+.9);if(g.bd>1)hline(x,c,4+g.bd,xc+.1,right+.9);
+    return;
+  }
+  [...String(p.d)].forEach((ch,k)=>x.fillText(ch,(1+k+.5)*c,2.56*c));
+  [...String(p.n)].forEach((ch,k)=>x.fillText(ch,(1+g.dd+k+.5)*c,2.56*c));
+  const bx=(1+g.dd)*c-c*.1;x.beginPath();
+  x.moveTo(bx,2*c);x.quadraticCurveTo(bx+c*.3,2.5*c,bx-c*.04,3*c-2);x.moveTo(bx,2*c);x.lineTo((1+g.dd+g.nd)*c+c*.3,2*c);x.stroke();
+}
+function renderTo(x,p,c,w,h){
+  x.fillStyle=PAPER;x.fillRect(0,0,w,h);x.strokeStyle=GRID;x.lineWidth=1;x.beginPath();
+  for(let i=1;i*c<w;i++){const v=Math.round(i*c)+.5;x.moveTo(v,0);x.lineTo(v,h)}
+  for(let j=1;j*c<h;j++){const v=Math.round(j*c)+.5;x.moveTo(0,v);x.lineTo(w,v)}
+  x.stroke();printed(x,p,c);
+  (p.strokes||[]).forEach(s=>drawStroke(x,s,c));
+}
+function seg(x,a,b,c,w){x.lineWidth=Math.max(1.2,c*w*b[2]);x.beginPath();x.moveTo(a[0]*c,a[1]*c);x.lineTo(b[0]*c,b[1]*c);x.stroke()}
+function drawStroke(x,s,c){
+  x.strokeStyle=INK;x.lineCap='round';x.lineJoin='round';const p=s.p;
+  if(p.length===1){seg(x,p[0],[p[0][0]+.001,p[0][1],p[0][2]],c,s.w);return}
+  for(let k=1;k<p.length;k++)seg(x,p[k-1],p[k],c,s.w);
+}
+function draw(){if(!S)return;ctx.setTransform(dpr,0,0,dpr,0,0);renderTo(ctx,P(),cell,W,H)}
+function fitCell(){const g=geom(P());cell=Math.max(28,Math.min(84,Math.floor(Math.min(W/g.cols,H/g.rows))))}
+function size(){const r=$('#wrap').getBoundingClientRect();dpr=window.devicePixelRatio||1;W=r.width;H=r.height;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);if(S){fitCell();draw()}}
+const ro=new ResizeObserver(size);ro.observe($('#wrap'));
+
+const r3=v=>Math.round(v*1000)/1000;
+function pt(e){const r=cv.getBoundingClientRect(),f=e.pointerType==='pen'?.45+(e.pressure||.5)*1.1:1;return[r3((e.clientX-r.left)/cell),r3((e.clientY-r.top)/cell),r3(f)]}
+function eraseAt(q){const p=P(),n=p.strokes.length;p.strokes=p.strokes.filter(s=>!s.p.some(([x,y])=>(x-q[0])**2+(y-q[1])**2<.12));if(p.strokes.length!==n)draw()}
+cv.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='pen'){penSeen=true;$('#pencilNote').textContent='Apple Pencil only: resting your hand on the screen is fine.'}
+  if(penSeen&&e.pointerType==='touch')return;
+  if(S.done||active!==null)return;
+  e.preventDefault();cv.setPointerCapture(e.pointerId);active=e.pointerId;
+  const p=P();
+  if(tool==='pen'){U.push(p.strokes.slice());stroke={w:.055,p:[pt(e)]};p.strokes.push(stroke);drawStroke(ctx,stroke,cell)}
+  else{eraseBefore=p.strokes.slice();eraseAt(pt(e))}
+});
+cv.addEventListener('pointermove',e=>{
+  if(e.pointerId!==active)return;e.preventDefault();
+  const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
+  for(const ev of (evs.length?evs:[e])){const q=pt(ev);
+    if(tool==='pen'){const a=stroke.p[stroke.p.length-1];if((a[0]-q[0])**2+(a[1]-q[1])**2<.0004)continue;stroke.p.push(q);ctx.strokeStyle=INK;ctx.lineCap='round';seg(ctx,a,q,cell,stroke.w)}
+    else eraseAt(q)}
+});
+function endStroke(e){
+  if(e.pointerId!==active)return;active=null;
+  if(tool==='eraser'&&eraseBefore&&eraseBefore.length!==P().strokes.length)U.push(eraseBefore);
+  stroke=null;eraseBefore=null;persist();
+}
+cv.addEventListener('pointerup',endStroke);cv.addEventListener('pointercancel',endStroke);
+cv.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+
+function setTool(t){tool=t;$('#tPen').classList.toggle('on',t==='pen');$('#tErase').classList.toggle('on',t==='eraser');$('#tPen').setAttribute('aria-pressed',t==='pen');$('#tErase').setAttribute('aria-pressed',t==='eraser')}
+$('#tPen').onclick=()=>setTool('pen');
+$('#tErase').onclick=()=>setTool('eraser');
+$('#tUndo').onclick=()=>{if(!U.length||S.done)return;P().strokes=U.pop();draw();persist()};
+$('#tClear').onclick=()=>{const p=P();if(!p.strokes.length||S.done)return;U.push(p.strokes.slice());p.strokes=[];draw();persist()};
+
+/* ---------- answer pad ---------- */
+const KEYS=['1','2','3','4','5','6','7','8','9','clear','0','del'];
+$('#keys').innerHTML=KEYS.map(k=>k==='clear'?`<button class="key sm" data-k="clear">Clear</button>`:k==='del'?`<button class="key sm" data-k="del" aria-label="Delete"><svg width="26" height="20" viewBox="0 0 26 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M8 2h16v16H8L2 10z"/><path d="M12 7l6 6M18 7l-6 6"/></svg></button>`:`<button class="key" data-k="${k}">${k}</button>`).join('');
+const canEdit=()=>{const p=P();return!S.done&&!(S.cfg.mode==='practice'&&(p.st==='right'||p.shown))};
+function key(k){
+  if(!canEdit())return;const p=P(),f=box==='r'&&hasR(p)?'ar':'aq';
+  if(k==='clear')p[f]='';else if(k==='del')p[f]=p[f].slice(0,-1);else if(p[f].length<7)p[f]=(p[f]+k).replace(/^0+(?=\d)/,'');
+  say('');renderPad();renderDots();persist();
+}
+$('#keys').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)key(b.dataset.k)});
+$('#bq').onclick=()=>{box='q';renderPad()};
+$('#br').onclick=()=>{box='r';renderPad()};
+function say(t,bad){$('#msg').textContent=t;$('#msg').classList.toggle('bad',!!bad)}
+const isRight=p=>p.aq!==''&&(p.op==='mul'?+p.aq===p.ans:+p.aq===p.q&&+(p.ar||0)===p.r);
+const fmt=p=>p.op==='mul'?`${p.ans}`:p.rr||p.r?`${p.q} R ${p.r}`:`${p.q}`;
+const fmtA=p=>p.aq===''?'no answer':hasR(p)?`${p.aq} R ${p.ar||0}`:p.aq;
+
+function onNext(){
+  const p=P(),n=S.probs.length;
+  if(S.cfg.mode==='practice'&&p.st!=='right'&&!p.shown){
+    if(p.aq===''){say('Type your answer on the keypad first.',true);return}
+    p.tries++;
+    if(isRight(p)){p.st='right';say('Correct!')}
+    else if(p.tries>=2){p.shown=true;p.st='wrong';say(`The answer is ${fmt(p)}. Compare it with your working.`,true)}
+    else say('Not quite. Check your working and try again.',true);
+    renderAll();persist();return;
+  }
+  if(S.i<n-1)go(S.i+1);
+  else{const b=S.probs.filter(q=>q.aq==='').length;
+    if(b)ask(`${b} ${b===1?'problem has':'problems have'} no answer yet.`,'Finish anyway',finish);else finish()}
+}
+$('#next').onclick=onNext;
+$('#prev').onclick=()=>{if(S.i>0)go(S.i-1)};
+function go(k){S.i=k;U=[];box='q';say('');const p=P();if(S.cfg.mode==='practice'&&p.shown)say(`The answer is ${fmt(p)}.`,true);else if(p.st==='right'&&S.cfg.mode==='practice')say('Correct!');fitCell();renderAll();persist()}
+$('#dots').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b&&!S.done)go(+b.dataset.k)});
+
+function renderDots(){
+  const pr=S.cfg.mode==='practice';
+  $('#dots').innerHTML=S.probs.map((p,k)=>`<button class="dot${k===S.i?' cur':''}${pr&&p.st==='right'?' ok':p.aq!==''?' filled':''}" data-k="${k}" aria-label="Problem ${k+1}">${k+1}</button>`).join('');
+}
+function renderPad(){
+  const p=P(),r=hasR(p);
+  $('#bq').textContent=p.aq||'?';$('#bq').classList.toggle('empty',!p.aq);
+  $('#br').textContent=p.ar||'?';$('#br').classList.toggle('empty',!p.ar);
+  $('#br').hidden=$('#rl').hidden=!r;if(!r)box='q';
+  $('#bq').classList.toggle('on',box==='q');$('#br').classList.toggle('on',box==='r');
+  const pr=S.cfg.mode==='practice',last=S.i===S.probs.length-1;
+  $('#next').textContent=pr&&p.st!=='right'&&!p.shown?'Check':last?'Finish':'Next';
+  $('#prev').disabled=S.i===0;
+  $('#stamp').classList.toggle('on',pr&&p.st==='right');
+}
+function renderAll(){
+  $('#title').innerHTML=`Problem ${S.i+1} <small>of ${S.probs.length}</small>`;
+  $('#who').textContent=(S.cfg.name?S.cfg.name+' · ':'')+label(S.cfg)+(S.cfg.mode==='practice'?' · practice':'');
+  renderDots();renderPad();draw();tick();
+}
+function tick(){$('#clock').textContent=S&&S.cfg.timer?mmss(elapsed()):''}
+setInterval(tick,1000);
+
+document.addEventListener('keydown',e=>{
+  if(document.querySelector('.over.on'))return;
+  if(/^\d$/.test(e.key))key(e.key);else if(e.key==='Backspace')key('del');else if(e.key==='Enter')onNext();
+  else if((e.key==='r'||e.key==='R')&&hasR(P())){box=box==='r'?'q':'r';renderPad()}
+});
+
+/* ---------- dialogs ---------- */
+function open(id,on){$('#'+id).classList.toggle('on',on)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-close]');if(b)open(b.dataset.close,false)});
+let askFn=null;
+function ask(t,yes,fn){$('#cfText').textContent=t;$('#cfYes').textContent=yes;askFn=fn;open('confirm',true)}
+$('#cfNo').onclick=()=>open('confirm',false);
+$('#cfYes').onclick=()=>{open('confirm',false);askFn&&askFn()};
+
+function saveHist(t){
+  let h=store.get('mt-hist')||[];h.unshift(t);h=h.slice(0,15);
+  while(h.length&&!store.set('mt-hist',h))h.pop();
+}
+function finish(){
+  const pr=S.cfg.mode==='practice';
+  S.probs.forEach(p=>{p.st=pr&&(p.st==='right'||p.shown)?p.st:isRight(p)?'right':'wrong'});
+  S.el=elapsed();S.done=true;S.at=Date.now();
+  S.right=S.probs.filter(p=>p.st==='right').length;
+  saveHist({cfg:S.cfg,probs:S.probs,el:S.el,at:S.at,right:S.right});
+  persist();afterFinish();
+}
+function afterFinish(){if(S.cfg.show===false)open('done',true);else showResults(S)}
+$('#dnShow').onclick=()=>{open('done',false);showResults(S)};
+function thumb(p,c){
+  const g=geom(p);let mx=g.cols,my=g.rows;
+  p.strokes.forEach(s=>s.p.forEach(([a,b])=>{mx=Math.max(mx,Math.ceil(a+.5));my=Math.max(my,Math.ceil(b+.5))}));
+  const k=2,o=document.createElement('canvas');o.width=mx*c*k;o.height=my*c*k;
+  const x=o.getContext('2d');x.scale(k,k);renderTo(x,p,c,mx*c,my*c);return o.toDataURL('image/png');
+}
+function showResults(T){
+  view=T;
+  const n=T.probs.length,right=T.probs.filter(p=>p.st==='right').length,miss=n-right;
+  $('#rsScore').textContent=`${right}/${n}`;
+  $('#rsT').textContent=`${right} right out of ${n}`;
+  const when=T.at?new Date(T.at).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}):'';
+  $('#rsMeta').textContent=[T.cfg.name,label(T.cfg),`time ${mmss(T.el)}`,when].filter(Boolean).join(' · ');
+  $('#rsRetry').textContent=`Practise the ${miss} missed`;$('#rsRetry').hidden=!miss;
+  $('#cards').innerHTML=T.probs.map((p,k)=>`<figure class="card"><button data-v="${k}" aria-label="See the working for problem ${k+1} big"><img alt="" src="${thumb(p,22)}"></button><figcaption><b>${k+1}. ${ptext(p)}</b><span class="mk">${p.st==='right'?'✓ Right':'✗ Not right'}</span><span>Answer given: ${esc(fmtA(p))}</span>${p.st==='right'?'':`<span>Correct answer: ${fmt(p)}</span>`}</figcaption></figure>`).join('');
+  open('past',false);open('results',true);
+}
+$('#cards').addEventListener('click',e=>{
+  const b=e.target.closest('[data-v]');if(!b||!view)return;const k=+b.dataset.v,p=view.probs[k];
+  $('#vwT').textContent=`${k+1}. ${ptext(p)}`;
+  $('#vwSub').textContent=`${p.st==='right'?'Right':'Not right'} · answer given: ${fmtA(p)}${p.st==='right'?'':` · correct answer: ${fmt(p)}`}`;
+  $('#vwImg').src=thumb(p,44);$('#vwImg').alt=`Working for ${ptext(p)}`;open('viewer',true);
+});
+$('#rsRetry').onclick=()=>{const w=view.probs.filter(p=>p.st!=='right');begin(newState({...view.cfg,mode:'practice',count:w.length},w))};
+$('#rsNew').onclick=()=>openSetup();
+$('#newBtn').onclick=()=>openSetup();
+
+function openPast(){
+  const h=store.get('mt-hist')||[];
+  $('#hist').innerHTML=h.length?h.map((t,k)=>`<li><button data-h="${k}"><b>${t.right}/${t.probs.length}</b><span>${esc(t.cfg.name?t.cfg.name+' · ':'')}${esc(label(t.cfg))}${t.cfg.mode==='practice'?' · practice':''} · ${mmss(t.el)}</span><time>${new Date(t.at).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</time></button></li>`).join(''):'<li class="empty">No finished tests yet. They appear here when a test is finished.</li>';
+  open('past',true);
+}
+$('#pastBtn').onclick=openPast;
+$('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;const t=(store.get('mt-hist')||[])[+b.dataset.h];if(t){open('past',false);showResults(t)}});
+
+/* ---------- setup ---------- */
+let opSel='div';
+function cfgFromForm(){
+  let a=+$('#fA').value;const b=+$('#fB').value;if(b===2&&a<3)a=3;
+  return{name:$('#fName').value.trim(),op:opSel,a,b,r:$('#fR').checked,ma:+$('#fMA').value,mb:+$('#fMB').value,count:+$('#fN').value,mode:$('#mPrac').checked?'practice':'test',timer:$('#fT').checked,show:$('#fShow').checked};
+}
+function syncForm(){
+  const c=cfgFromForm();
+  $('#ops').querySelectorAll('.chip').forEach(b=>b.classList.toggle('on',b.dataset.op===opSel));
+  $('#divSet').hidden=opSel==='mul';$('#mulSet').hidden=opSel==='div';
+  $('#divPresets').querySelectorAll('.chip').forEach((b,k)=>{const p=DIVP[k];b.classList.toggle('on',p.a===c.a&&p.b===c.b&&p.r===c.r)});
+  $('#mulPresets').querySelectorAll('.chip').forEach((b,k)=>{const p=MULP[k];b.classList.toggle('on',p.ma===c.ma&&p.mb===c.mb)});
+}
+$('#divPresets').innerHTML=DIVP.map((p,k)=>`<button type="button" class="chip" data-p="${k}">${divLab(p)}</button>`).join('');
+$('#mulPresets').innerHTML=MULP.map((p,k)=>`<button type="button" class="chip" data-p="${k}">${mulLab(p)}</button>`).join('');
+$('#ops').addEventListener('click',e=>{const b=e.target.closest('[data-op]');if(b){opSel=b.dataset.op;syncForm()}});
+$('#divPresets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=DIVP[+b.dataset.p];$('#fA').value=p.a;$('#fB').value=p.b;$('#fR').checked=p.r;syncForm()});
+$('#mulPresets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=MULP[+b.dataset.p];$('#fMA').value=p.ma;$('#fMB').value=p.mb;syncForm()});
+['#fA','#fB','#fR','#fMA','#fMB'].forEach(s=>$(s).addEventListener('change',()=>{if(+$('#fB').value===2&&+$('#fA').value<3)$('#fA').value=3;syncForm()}));
+function openSetup(){
+  const c={...DEF,...S.cfg};opSel=c.op;
+  $('#fName').value=c.name||'';$('#fN').value=[5,10,15,20].includes(c.count)?c.count:10;
+  $('#fA').value=c.a;$('#fB').value=c.b;$('#fR').checked=c.r;$('#fMA').value=c.ma;$('#fMB').value=c.mb;
+  $('#mPrac').checked=c.mode==='practice';$('#mTest').checked=c.mode!=='practice';$('#fT').checked=c.timer;$('#fShow').checked=c.show!==false;
+  syncForm();$('#suCancel').hidden=S.done;
+  ['results','past','done'].forEach(id=>open(id,false));open('setup',true);
+}
+$('#suCancel').onclick=()=>open('setup',false);
+$('#suForm').addEventListener('submit',e=>{e.preventDefault();const c=cfgFromForm();store.set('mt-cfg',c);begin(newState(c))});
+function begin(st){S=st;U=[];box='q';setTool('pen');say('');['setup','results','done','past','viewer'].forEach(id=>open(id,false));fitCell();renderAll();persist()}
+
+/* ---------- how it works: worked examples ---------- */
+function divSteps(n,d){
+  const ns=String(n),dd=String(d).length,nd=ns.length,c0=1+dd,st=[],cells=[],lines=[];
+  const snap=t=>st.push({t,cells:cells.slice(),lines:lines.slice()});
+  const put=(s,end,row,sm)=>[...s].forEach((ch,k)=>cells.push({ch,col:end-s.length+1+k,row,sm}));
+  snap(`We want ${n} ÷ ${d}. Work from left to right, one digit at a time. Each round has four steps: divide, multiply, subtract, bring down.`);
+  let cur=0,row=3,started=false,q='',shown=0;
+  for(let i=0;i<nd;i++){
+    cur=cur*10+ +ns[i];
+    if(!started&&cur<d&&i<nd-1){snap(`${d} does not fit into ${cur}, so use the next digit as well and look at ${cur*10+ +ns[i+1]}.`);continue}
+    const col=c0+i,qd=Math.floor(cur/d),prod=qd*d,rem=cur-prod;
+    if(started&&qd===0){
+      put('0',col,1);q+='0';
+      if(i<nd-1){put(ns[i+1],col+1,row-1);snap(`${d} does not fit into ${cur}, so write 0 on top. Then bring down the next digit, ${ns[i+1]}, to make ${cur*10+ +ns[i+1]}.`)}
+      else snap(`${d} does not fit into ${cur}, so write 0 on top.`);
+      continue;
+    }
+    started=true;q+=qd;
+    put(String(qd),col,1);snap(`Divide: how many ${d}s fit into ${cur}? ${qd}, because ${qd} × ${d} = ${prod}${prod+d<=cur?'':` and ${qd+1} × ${d} = ${prod+d} is too big`}. Write ${qd} on top, above the ${ns[i]}.`);
+    put(String(prod),col,row);const w=Math.max(String(prod).length,String(cur).length);
+    lines.push([row+1,col-w+1,col+1]);snap(`Multiply: ${qd} × ${d} = ${prod}. Write it under ${cur}, lined up on the right, and draw a line.`);
+    put(String(rem),col,row+1);snap(`Subtract: ${cur} − ${prod} = ${rem}. This must be smaller than ${d}.`);
+    if(i<nd-1){put(ns[i+1],col+1,row+1);snap(`Bring down the next digit, ${ns[i+1]}, next to the ${rem}. Now we have ${rem*10+ +ns[i+1]}.`)}
+    cur=rem;row+=2;
+  }
+  const r=n%d;
+  if(r)put('R'+r,c0+nd+String(r).length,1);
+  snap(`Nothing left to bring down, so we are done. ${n} ÷ ${d} = ${+q}${r?` remainder ${r}, written ${+q} R ${r}`:''}. Check: ${+q} × ${d}${r?` + ${r}`:''} = ${n}.`);
+  return st;
+}
+const PLACE=['ones','tens','hundreds'];
+function mulSteps(x,y){
+  const xs=String(x),ys=String(y),ad=xs.length,bd=ys.length,L=ad+bd,colOf=k=>L+1-k,st=[],lines=[];
+  let cells=[];
+  const snap=t=>st.push({t,cells:cells.slice(),lines:lines.slice()});
+  const put=(s,end,row,sm)=>[...s].forEach((ch,k)=>cells.push({ch,col:end-s.length+1+k,row,sm}));
+  snap(`We want ${x} × ${y}. The numbers are lined up on the right: ones under ones, tens under tens. Start with the ones digit at the bottom.`);
+  const parts=[];
+  for(let j=0;j<bd;j++){
+    const m=+ys[bd-1-j],row=4+j;let carry=0;
+    cells=cells.filter(c=>!c.sm);
+    if(j>0){for(let z=0;z<j;z++)put('0',colOf(z),row);snap(`Now the ${PLACE[j]} digit, ${m}. It really means ${m*10**j}, so first write a 0 in the ones place of the new row.`)}
+    for(let k=0;k<ad;k++){
+      const dg=+xs[ad-1-k],t=dg*m+carry,last=k===ad-1;
+      const sum=`${m} × ${dg} = ${dg*m}${carry?`, plus the carried ${carry} makes ${t}`:''}`;
+      if(last){put(String(t),colOf(k+j),row);snap(`${sum}. That is the last digit on top, so write ${t>9?'all of ':''}${t}.`)}
+      else{const nc=Math.floor(t/10);put(String(t%10),colOf(k+j),row);if(nc)put(String(nc),colOf(k+j+1),1,true);
+        snap(`${sum}. Write ${t%10}${nc?` and carry the ${nc}: write it small above the next column`:''}.`);carry=nc}
+    }
+    parts.push(x*m*10**j);
+  }
+  cells=cells.filter(c=>!c.sm);
+  if(bd>1){put(String(x*y),colOf(0),4+bd);snap(`Add the two rows: ${parts.join(' + ')} = ${x*y}. Add them column by column from the right, carrying as usual.`)}
+  snap(`So ${x} × ${y} = ${x*y}.`);
+  return st;
+}
+const ex={tab:'div',p:null,steps:[],i:0};
+const MNEM={div:['Divide','Multiply','Subtract','Bring down'],mul:['Ones first','Carry small','0 for the tens row','Add the rows']};
+function newExample(){
+  const p=ex.tab==='mul'?makeMul(rnd(2,3),2):makeDiv(3,1,Math.random()<.5);
+  ex.p={...p,strokes:[]};ex.steps=p.op==='mul'?mulSteps(p.x,p.y):divSteps(p.n,p.d);ex.i=0;drawEx();
+}
+function drawEx(){
+  const c=$('#exCv'),r=c.getBoundingClientRect();if(!r.width||!ex.p)return;
+  const k=window.devicePixelRatio||1;c.width=Math.round(r.width*k);c.height=Math.round(r.height*k);
+  const x=c.getContext('2d'),g=geom(ex.p),cl=Math.min(60,Math.floor(Math.min(r.width/g.cols,r.height/g.rows)));
+  x.setTransform(k,0,0,k,0,0);
+  const ox=Math.max(0,Math.floor((r.width/cl-g.cols)/2))*cl;
+  x.fillStyle=PAPER;x.fillRect(0,0,r.width,r.height);x.translate(ox,0);renderTo(x,ex.p,cl,r.width,r.height);
+  const s=ex.steps[ex.i],prev=ex.i?ex.steps[ex.i-1].cells:[];
+  const isNew=cc=>!prev.some(o=>o.ch===cc.ch&&o.col===cc.col&&o.row===cc.row&&!!o.sm===!!cc.sm);
+  x.textAlign='center';x.textBaseline='middle';x.lineWidth=Math.max(1.5,cl*.045);x.strokeStyle=INK;
+  s.lines.forEach(([row,c1,c2])=>hline(x,cl,row,c1+.1,c2-.1));
+  s.cells.forEach(cc=>{x.fillStyle=isNew(cc)?RED:INK;
+    if(cc.sm){x.font=font(cl,.42);x.fillText(cc.ch,(cc.col+.5)*cl,(cc.row+.3)*cl)}else{x.font=font(cl,.66,400);x.fillText(cc.ch,(cc.col+.5)*cl,(cc.row+.56)*cl)}});
+  $('#exText').textContent=s.t;$('#exCount').textContent=`Step ${ex.i+1} of ${ex.steps.length}`;
+  $('#exBack').disabled=ex.i===0;$('#exNext').textContent=ex.i===ex.steps.length-1?'Start again':'Next step';
+}
+function helpTab(t){
+  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  $('#tabApp').hidden=t!=='app';$('#tabEx').hidden=t==='app';
+  if(t!=='app'){ex.tab=t;$('#mnem').innerHTML=MNEM[t].map(w=>`<span>${w}</span>`).join('');newExample()}
+}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)helpTab(b.dataset.tab)});
+$('#exNext').onclick=()=>{ex.i=ex.i===ex.steps.length-1?0:ex.i+1;drawEx()};
+$('#exBack').onclick=()=>{if(ex.i>0){ex.i--;drawEx()}};
+$('#exNew').onclick=newExample;
+$('#helpBtn').onclick=()=>{open('help',true);const t=document.querySelector('[data-tab].on').dataset.tab;helpTab(t==='app'?'app':t)};
+const exro=new ResizeObserver(()=>drawEx());exro.observe($('#exCv'));
+
+function start(data){
+  S=data&&data.probs?data:store.get('mt-cur');
+  if(!S||!S.probs||!S.probs.length){S=newState({...DEF,...(store.get('mt-cfg')||{})})}
+  S.cfg={...DEF,...S.cfg};
+  S.t0=Date.now();size();renderAll();if(S.done)afterFinish();
+  document.fonts&&document.fonts.ready.then(()=>{draw();drawEx()});
+}
+window.claude?.hot?.snapshot?.(()=>{if(S&&!S.done){S.el=elapsed();S.t0=Date.now()}return S});
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
