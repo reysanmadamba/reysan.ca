@@ -30,7 +30,20 @@ svg{display:block}
 [hidden]{display:none!important}
 .top{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:10px;padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));padding-top:max(10px,env(safe-area-inset-top));background:var(--deep);color:#fff}
 .top h1{font-size:20px;flex:1}
-.ib{width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.14);display:grid;place-items:center;color:#fff}
+.ib{min-width:48px;height:48px;padding:0 14px;border-radius:14px;background:rgba(255,255,255,.14);display:flex;align-items:center;gap:6px;color:#fff;font-weight:700;font-size:16px}
+.resume{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--lemon);color:#3a2a00;border-radius:20px;padding:14px 18px;margin:14px 0 0;box-shadow:0 5px 0 rgba(0,0,0,.25)}
+.resume span{flex:1;font-size:17px}
+.resume b{font-size:20px;display:block}
+.slots2{min-height:66px;border:3px dashed var(--line);border-radius:16px;padding:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:6px}
+.slots2.good{border-color:var(--ok);border-style:solid}
+.slots2.bad{border-color:var(--bad)}
+.bank{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.tile{min-height:48px;padding:6px 14px;border-radius:12px;background:var(--line);font-weight:600;font-size:20px;box-shadow:0 3px 0 rgba(0,0,0,.18);text-align:left}
+.tile:active{transform:translateY(2px);box-shadow:none}
+.tile.letter{min-width:50px;font-size:26px;text-align:center}
+.tile.sent{width:100%;font-size:18px;line-height:1.5;font-weight:500;padding:10px 14px}
+.slots2 .tile{background:color-mix(in srgb,var(--coral) 22%,var(--card))}
+@media (max-width:640px){.ib span{display:none}}
 .ib svg{width:24px;height:24px}
 .math{min-height:44px;padding:0 14px;border-radius:22px;background:rgba(255,255,255,.14);color:#fff;font-weight:700;font-size:15px;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap}
 .pts{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:22px;background:var(--lemon);color:#3a2a00;font-weight:800;font-size:18px;white-space:nowrap}
@@ -185,7 +198,7 @@ td.n{text-align:right;white-space:nowrap}
 </head>
 <body>
 <header class="top">
-  <button class="ib" id="homeBtn" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></button>
+  <button class="ib" id="homeBtn" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>Home</span></button>
   <h1 id="topT">Reading Room</h1>
   <a class="math" href="../">Math<span>&nbsp;tests</span></a>
   <div class="flame" id="flame" title="Daily streak"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z" fill="#ffb000"/><path d="M12 12c1 2 3 3 3 5a3 3 0 0 1-6 0c0-1.5 1-2.5 1.5-3 .3 1 .8 1.5 1.5 1.5 0-1.5-.5-2.5 0-3.5z" fill="#fff3b0"/></svg><span id="flameN">0</span></div>
@@ -198,12 +211,14 @@ td.n{text-align:right;white-space:nowrap}
     <div><h2 id="hi">Hi, Alessi!</h2><p>Read a story or an article, answer the questions, and level up. Tap any word to hear it. Words with a dotted line also show their meaning.</p></div>
     <div class="lvl" id="lvlBox"></div>
   </div>
+  <div class="resume" id="resume" hidden></div>
   <div class="today" id="today"></div>
   <div id="sets"></div>
   <h2 class="sec">Practice</h2>
   <div class="acts">
     <button class="act" id="aSpell"><span class="ic" style="background:#ff6b4a">Aa</span><span><h3>Spelling test</h3><p>Prefixes, homophones, Canadian spelling and more</p></span></button>
     <button class="act" id="aVocab"><span class="ic" style="background:#12a39a">?!</span><span><h3>Word meanings</h3><p>Match each meaning to the right word</p></span></button>
+    <button class="act" id="aScram"><span class="ic" style="background:#7b5cff">⇄</span><span><h3>Unscramble</h3><p>Fix mixed-up words, sentences and paragraphs</p></span></button>
     <button class="act" id="aBadges"><span class="ic" style="background:#e5a800" id="bdgCount">0</span><span><h3>Badges</h3><p id="bdgLine">See what you have earned</p></span></button>
   </div>
   <button class="grown" id="grownBtn">For grown-ups: progress, recordings and settings</button>
@@ -252,6 +267,19 @@ td.n{text-align:right;white-space:nowrap}
   </div>
 </section>
 
+<section class="view" id="v-scram">
+  <div class="panel">
+    <div class="qhead"><span class="qnum" id="scNum"></span><div class="prog" id="scProg"></div></div>
+    <p class="tip" id="scTip" style="margin-top:12px;font-size:16px"></p>
+    <div class="q" id="scClue" style="margin:8px 0 6px"></div>
+    <div class="slots2" id="scAns"></div>
+    <div class="bank" id="scBank"></div>
+    <p class="fb" id="scFb" aria-live="polite"></p>
+    <div id="scWhy"></div>
+    <div class="ctrl" style="margin-top:14px;justify-content:space-between"><button class="btn soft" id="scReset">Start over</button><button class="btn coral" id="scNext" hidden>Next</button></div>
+  </div>
+</section>
+
 <section class="view" id="v-lists">
   <h2 class="sec" style="margin-top:4px">Spelling test</h2>
   <p style="color:#fff;margin:-4px 0 16px">Pick a list. You will hear each word and a sentence that uses it.</p>
@@ -293,6 +321,7 @@ td.n{text-align:right;white-space:nowrap}
     <p style="color:var(--mute);margin:8px 0 0">For the most natural voice on iPad: open Settings, then Accessibility, Spoken Content, Voices, English. Download a voice marked Enhanced or Premium (Ava, Zoe and Evan sound very natural). Then reload this page and choose it here.</p>
     <label style="display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700"><input type="checkbox" id="gSfx" style="width:22px;height:22px"> Play a soft ding for right answers</label>
     <label style="display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px;font-weight:700"><input type="checkbox" id="gOpen" style="width:22px;height:22px"> Open all reading sets now (normally the next set opens when every text in the set before it is finished)</label>
+    <label class="f" style="max-width:300px;margin-top:6px">Texts to read for the daily tasks<select id="gPer"><option value="1">1 a day</option><option value="2">2 a day</option><option value="3">3 a day</option><option value="4">4 a day</option><option value="5">5 a day</option></select></label>
     <h3>Daily tasks, last 14 days <small id="gBest" style="font-weight:600"></small></h3><div class="scroll"><table id="gtDaily"></table></div>
     <h3>Reading</h3><div class="scroll"><table id="gtRead"></table></div>
     <h3>Spelling</h3><div class="scroll"><table id="gtSpell"></table></div>
@@ -306,6 +335,8 @@ td.n{text-align:right;white-space:nowrap}
 
 <script src="../../kids-art.js"></script>
 <script src="../../kids-voice.js"></script>
+<script src="../../kids-practice.js"></script>
+<script src="../../kids-share.js"></script>
 <script src="more.js"></script>
 <script>
 {
@@ -509,8 +540,8 @@ function award(n,el){
 const newRound=()=>{G.earned=0;G.newB=[];G.lvlUp=null};
 
 /* ---------- views ---------- */
-const VIEWS=['home','story','quiz','vocab','lists','spell','reward','badges'];
-function show(v,title){stopTalk();stopRec();stopPlay();$('#def').hidden=true;VIEWS.forEach(x=>$('#v-'+x).classList.toggle('on',x===v));$('#topT').textContent=title||'Reading Room';$('#homeBtn').style.visibility=v==='home'?'hidden':'visible';window.scrollTo(0,0);if(v==='home')renderHome()}
+const VIEWS=['home','story','quiz','vocab','lists','spell','reward','badges','scram'];
+function show(v,title){stopTalk();stopRec();stopPlay();$('#def').hidden=true;VIEWS.forEach(x=>$('#v-'+x).classList.toggle('on',x===v));$('#topT').textContent=title||'Reading Room';window.scrollTo(0,0);if(v==='home')renderHome()}
 $('#homeBtn').onclick=()=>show('home');
 function renderHome(){
   $('#hi').textContent=`Hi, ${P.name||'reader'}!`;$('#ptsN').textContent=P.pts;
@@ -529,19 +560,21 @@ function setOpen(n){return n===SETS[0]||P.allOpen||setDone(n-1)}
 function todayText(){const open=TEXTS.filter(t=>setOpen(t.set));return open.find(t=>!P.texts[t.id])||open.slice().sort((a,b)=>P.texts[a.id].reads-P.texts[b.id].reads)[0]}
 function todaySpell(){return SPELL.find(l=>!P.spell[l.id]||P.spell[l.id].best<8)||SPELL[Math.floor(Date.now()/864e5)%SPELL.length]}
 function streak(){const T=P.daily||{},d=new Date();let n=0;if(!(T[today(d)]||{}).done)d.setDate(d.getDate()-1);while((T[today(d)]||{}).done){n++;d.setDate(d.getDate()-1)}return n}
-function markTask(kind){P.daily=P.daily||{};const k=today(),t=P.daily[k]=P.daily[k]||{};if(t[kind])return false;t[kind]=true;if(t.read&&t.spell&&!t.done){t.done=true;save();return true}save();return false}
-function dailyExtra(kind,el){if(!markTask(kind)){renderFlame();return ''}award(25,el);let h='<p style="font-weight:800;font-size:21px;color:var(--ok)">All of today&#39;s tasks are done! Daily bonus: +25</p>';const st=streak();P.best=Math.max(P.best||0,st);P.miles=P.miles||{};if([3,7,14,30,50,100].includes(st)&&!P.miles[st]){P.miles[st]=1;const n=st>=14?100:50;award(n,el);h+=`<p style="font-weight:800;font-size:22px;color:#e8701f">${st}-day streak! Bonus: +${n}</p>`}save();checkBadges();renderFlame();return h}
+const perDay=()=>P.perDay||3;
+function markTask(kind){P.daily=P.daily||{};const k=today(),t=P.daily[k]=P.daily[k]||{};if(kind==='read'){t.reads=(t.reads||0)+1;if(t.reads>=perDay())t.read=true}else{if(t[kind])return false;t[kind]=true}if(t.read&&t.spell&&t.chal&&!t.done){t.done=true;save();return true}save();return false}
+function dailyExtra(kind,el){if(!markTask(kind)){renderFlame();return ''}award(40,el);let h='<p style="font-weight:800;font-size:21px;color:var(--ok)">All of today&#39;s tasks are done! Daily bonus: +40</p>';const st=streak();P.best=Math.max(P.best||0,st);P.miles=P.miles||{};if([3,7,14,30,50,100].includes(st)&&!P.miles[st]){P.miles[st]=1;const n=st>=14?100:50;award(n,el);h+=`<p style="font-weight:800;font-size:22px;color:#e8701f">${st}-day streak! Bonus: +${n}</p>`}save();checkBadges();renderFlame();return h}
 function newSetNote(before){const now=SETS.filter(setOpen);if(now.length>before){const n=now[now.length-1];return `<p style="font-weight:800;font-size:21px">Set ${n} is open: ${TEXTS.filter(t=>t.set===n).length} new texts!</p>`}return ''}
 function weekStrip(){const L='SMTWTFS';let h='<span class="week" aria-label="This week">';for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const t=(P.daily||{})[today(d)]||{};h+=`<i class="${t.done?'on':''}${i===0?' now':''}" title="${d.toDateString()}${t.done?': done':''}">${L[d.getDay()]}</i>`}return h+'</span>'}
 function renderFlame(){const st=streak(),T=(P.daily||{})[today()]||{};$('#flameN').textContent=st;$('#flame').classList.toggle('on',!!T.done);$('#flame').title=`Daily streak: ${st} ${st===1?'day':'days'}${T.done?'':'. Finish both tasks today to keep it going.'}`}
-function renderToday(){renderFlame();
+function renderToday(){renderFlame();renderResume();
   const T=(P.daily||{})[today()]||{},t=todayText(),l=todaySpell(),st=streak();
   $('#today').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><h2>Today's tasks</h2>${weekStrip()}<span class="streak">${st?`${st}-day streak`:'Finish both tasks to start a streak'}</span></div>
-  <div class="task${T.read?' done':''}"><b class="ck">${T.read?'✓':'1'}</b><span><b>Read a text and answer the questions</b><br>${T.read?'Done!':esc(t.title)}</span>${T.read?'':'<button class="btn coral" data-go="read">Start</button>'}</div>
+  <div class="task${T.read?' done':''}"><b class="ck">${T.read?'✓':'1'}</b><span><b>Read ${perDay()} ${perDay()===1?'text':'texts'} and answer the questions</b><br>${T.read?'Done!':`${T.reads||0} of ${perDay()} done. Next: ${esc(t.title)}`}</span>${T.read?'':'<button class="btn coral" data-go="read">Start</button>'}</div>
   <div class="task${T.spell?' done':''}"><b class="ck">${T.spell?'✓':'2'}</b><span><b>Spelling list</b><br>${T.spell?'Done!':esc(l.title)}</span>${T.spell?'':'<button class="btn coral" data-go="spell">Start</button>'}</div>
+  <div class="task${T.chal?' done':''}"><b class="ck">${T.chal?'✓':'3'}</b><span><b>Daily challenge</b><br>${T.chal?'Done! Play again any time for new questions.':'10 new questions every time'}</span><button class="btn ${T.chal?'soft':'coral'}" data-go="chal">${T.chal?'Again':'Start'}</button></div>
   ${T.done?'<p style="margin:0;font-weight:800;font-size:18px;color:var(--ok)">All done for today. Nice work!</p>':''}`;
 }
-$('#today').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;if(b.dataset.go==='read')openText(todayText().id);else startSpell(todaySpell())});
+$('#today').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;if(b.dataset.go==='read')openText(todayText().id);else if(b.dataset.go==='chal')startChallenge();else startSpell(todaySpell())});
 
 /* ---------- reading ---------- */
 function openText(id,page){G.fromQuiz=false;G.text=TEXTS.find(t=>t.id===id);G.page=page||0;show('story',G.text.title);$('#scene').innerHTML=artOf(G.text);$('#sTitle').textContent=G.text.title;renderPage()}
@@ -549,7 +582,7 @@ function renderPage(){
   const t=G.text,n=t.pages.length;$('#ptext').innerHTML=wordsHTML(t.pages[G.page]);
   $('#pdots').innerHTML=t.pages.map((_,i)=>`<i class="${i===G.page?'on':''}"></i>`).join('');
   $('#pPrev').disabled=G.page===0;$('#pNext').textContent=G.page===n-1?(G.fromQuiz?'Back to the question':'Questions'):'Next page';
-  stopRec();stopPlay();$('#recMsg').textContent='';renderRec();
+  stopRec();stopPlay();$('#recMsg').textContent='';renderRec();if(!G.fromQuiz)saveWhere({v:'story',id:G.text.id,page:G.page});
 }
 $('#readBtn').onclick=()=>{
   if(G.reading){stopTalk();return}
@@ -605,8 +638,8 @@ $('#recBtn').onclick=async()=>{
 };
 
 /* ---------- questions ---------- */
-function startQuiz(){G.q=0;G.qr=[];G.fromQuiz=false;newRound();show('quiz',G.text.title+': questions');renderQ()}
-function renderQ(){
+function startQuiz(){G.q=0;G.qr=[];G.fromQuiz=false;newRound();$('#qLook').hidden=G.text.id==='challenge';show('quiz',G.text.title+': questions');renderQ()}
+function renderQ(){saveWhere({v:'quiz',id:G.text.id,q:G.q,qr:G.qr,quiz:G.text.id==='challenge'?G.text.quiz:null,earned:G.earned||0});
   const qq=G.text.quiz[G.q];G.opts=shuffle(qq.slice(1,4).map((t,i)=>({t,ok:i===0})));G.tries=0;G.locked=false;
   $('#qNum').textContent=`Question ${G.q+1} of ${G.text.quiz.length}`;
   $('#qProg').innerHTML=G.text.quiz.map((_,i)=>`<i class="${i<G.q?(G.qr[i]===2?'ok':G.qr[i]===1?'half':'no'):i===G.q?'cur':''}"></i>`).join('');
@@ -614,7 +647,7 @@ function renderQ(){
   $('#qOpts').innerHTML=G.opts.map((o,i)=>`<button class="opt" data-i="${i}"><b>${'ABC'[i]}</b><span>${esc(o.t)}</span></button>`).join('');
   $('#qFb').textContent='';$('#qFb').className='fb';$('#qWhy').innerHTML='';$('#qNext').hidden=true;
 }
-$('#qHear').onclick=()=>speak(G.text.quiz[G.q][0]+' '+G.opts.map((o,i)=>'ABC'[i]+'. '+o.t+'.').join(' '));
+$('#qHear').onclick=()=>speak(G.text.quiz[G.q][0].replace(/_+/g,'blank')+' '+G.opts.map((o,i)=>'ABC'[i]+'. '+o.t+'.').join(' '));
 $('#qLook').onclick=()=>{const keep={q:G.q,qr:G.qr,opts:G.opts,tries:G.tries,locked:G.locked};G.fromQuiz=true;const t=G.text;show('story',t.title);$('#scene').innerHTML=artOf(t);$('#sTitle').textContent=t.title;G.page=0;Object.assign(G,keep);renderPage()};
 $('#qOpts').addEventListener('click',e=>{
   const b=e.target.closest('.opt');if(!b||G.locked)return;const o=G.opts[+b.dataset.i],qq=G.text.quiz[G.q];
@@ -628,7 +661,13 @@ $('#qOpts').addEventListener('click',e=>{
   }else{G.tries++;b.classList.add('wrong','shake');$('#qFb').textContent=G.tries===1?'Not quite. Look back at the text and try again.':'Try one more.';$('#qFb').className='fb bad'}
 });
 $('#qNext').onclick=()=>{G.q++;if(G.q<G.text.quiz.length)renderQ();else endQuiz()};
-function endQuiz(){
+function makeChallenge(){const K=window.KIDPRACTICE;if(!K)return [];const sens=K.sentencesOf(TEXTS.filter(t=>setOpen(t.set)));const gl=Object.entries(GLOSS);
+  const mean=shuffle(gl).slice(0,3).map(([w,d])=>({q:`What does "${w}" mean?`,right:d,wrong:shuffle(gl.filter(([x,dd])=>x!==w&&dd!==d)).slice(0,2).map(e=>e[1]),why:`"${w}" means ${d}.`}));
+  return shuffle([...K.cloze(sens,5,5),...mean,...K.spellChoice(SPELL.flatMap(l=>l.words),2)]).map(x=>[x.q,x.right,x.wrong[0],x.wrong[1],x.why])}
+function startChallenge(){const qz=makeChallenge();if(qz.length<3)return;G.text={id:'challenge',title:'Daily challenge',quiz:qz};startQuiz()}
+function endChallenge(){const n=G.text.quiz.length,right=G.qr.filter(x=>x===2).length;P.chal=P.chal||{plays:0,best:0};P.chal.plays++;P.chal.best=Math.max(P.chal.best,right);P.chal.last=right;markDay();save();const dx=dailyExtra('chal',$('#qOpts'));checkBadges();
+  reward(right>=n-1?'Challenge champion!':'Nice work!',`${right} out of ${n} correct on the first try. Play again for new questions.`,[['Home',()=>show('home')],['Play again',startChallenge]],dx)}
+function endQuiz(){if(G.text.id==='challenge'){endChallenge();return}
   const right=G.qr.filter(x=>x===2).length,id=G.text.id,prev=P.texts[id]||{best:0,reads:0};
   const before=SETS.filter(setOpen).length;
   P.texts[id]={best:Math.max(prev.best,right),reads:prev.reads+1,last:right,at:Date.now()};
@@ -638,11 +677,62 @@ function endQuiz(){
 }
 
 /* ---------- reward ---------- */
-function reward(title,line,btns,extra){
+function saveWhere(w){P.where=w;save()}
+function whereLabel(w){if(!w)return '';if(w.v==='story'){const t=TEXTS.find(x=>x.id===w.id);return t?`${t.title}, page ${w.page+1}`:''}if(w.v==='quiz'){if(w.id==='challenge')return `Daily challenge, question ${w.q+1}`;const t=TEXTS.find(x=>x.id===w.id);return t?`${t.title} questions, question ${w.q+1}`:''}if(w.v==='spell'){const l=SPELL.find(x=>x.id===w.id);return l?`Spelling: ${l.title}, word ${w.si+1}`:''}if(w.v==='scram')return `Unscramble, puzzle ${w.i+1}`;return ''}
+function resume(){const w=P.where;if(!w)return;
+  if(w.v==='story'){openText(w.id,Math.min(w.page,TEXTS.find(t=>t.id===w.id).pages.length-1));return}
+  if(w.v==='quiz'){G.text=w.id==='challenge'?{id:'challenge',title:'Daily challenge',quiz:w.quiz}:TEXTS.find(t=>t.id===w.id);if(!G.text||!G.text.quiz)return;G.fromQuiz=false;newRound();G.earned=w.earned||0;$('#qLook').hidden=w.id==='challenge';show('quiz',G.text.title+': questions');G.q=w.q;G.qr=w.qr||[];renderQ();return}
+  if(w.v==='spell'){const l=SPELL.find(x=>x.id===w.id);if(!l)return;G.sl=l;G.sw=w.words.map(x=>l.words.find(y=>y[0]===x)).filter(Boolean);G.si=Math.min(w.si,G.sw.length-1);G.sres=w.sres||[];newRound();G.earned=w.earned||0;show('spell','Spelling: '+l.title);renderSpell(true);return}
+  if(w.v==='scram'){G.sc=w.rounds;G.sci=w.i;G.scRes=w.res||[];newRound();G.earned=w.earned||0;show('scram','Unscramble');scramRound()}}
+function renderResume(){const lab=whereLabel(P.where);$('#resume').innerHTML=lab?`<span><b>Continue where you left off</b>${esc(lab)}</span><button class="btn coral" data-go="resume">Continue</button>`:'';$('#resume').hidden=!lab}
+$('#resume').addEventListener('click',e=>{if(e.target.closest('[data-go]'))resume()});
+
+/* ---------- unscramble ---------- */
+function mix(n){const idx=[...Array(n).keys()];if(n<2)return idx;let o;do{o=shuffle(idx)}while(o.every((v,i)=>v===i));return o}
+function scramRounds(){
+  const K=window.KIDPRACTICE,open=TEXTS.filter(t=>setOpen(t.set));
+  const words=shuffle(Object.entries(GLOSS).filter(([w])=>/^[a-z]{5,10}$/.test(w))).slice(0,2).map(([w,d])=>({type:'letters',pieces:w.split(''),clue:d}));
+  const sens=shuffle(K?K.sentencesOf(open).filter(x=>{const n=x.s.split(/\s+/).length;return n>=6&&n<=13}):[]).slice(0,2).map(x=>({type:'words',pieces:x.s.split(/\s+/),src:x.title}));
+  const paras=shuffle(open.flatMap(t=>t.pages.map(p=>({t,ss:sentences(p).map(a=>a.join(' '))})))).filter(x=>x.ss.length>=3&&x.ss.length<=5).slice(0,1).map(x=>({type:'para',pieces:x.ss,src:x.t.title}));
+  return [words[0],sens[0],words[1],sens[1],paras[0]].filter(Boolean);
+}
+function startScram(){G.sc=scramRounds();G.sci=0;G.scRes=[];newRound();show('scram','Unscramble');scramRound()}
+function scramRound(){const r=G.sc[G.sci];G.scBank=mix(r.pieces.length);G.scPlaced=[];G.scMist=0;G.scLock=false;$('#scNext').hidden=true;$('#scFb').textContent='';$('#scFb').className='fb';$('#scWhy').innerHTML='';$('#scAns').className='slots2';
+  saveWhere({v:'scram',rounds:G.sc,i:G.sci,res:G.scRes,earned:G.earned||0});
+  $('#scNum').textContent=`Puzzle ${G.sci+1} of ${G.sc.length}`;
+  $('#scProg').innerHTML=G.sc.map((_,i)=>`<i class="${i<G.sci?(G.scRes[i]?'ok':'half'):i===G.sci?'cur':''}"></i>`).join('');
+  $('#scTip').textContent={letters:'Unscramble the letters to spell the word that matches this meaning.',words:'Tap the words in order to build the sentence.',para:'Tap the sentences in order so the paragraph makes sense.'}[r.type];
+  $('#scClue').textContent=r.type==='letters'?`Meaning: ${r.clue}`:`From "${r.src}"`;
+  drawScram()}
+function drawScram(){const r=G.sc[G.sci],cls=r.type==='letters'?'tile letter':r.type==='para'?'tile sent':'tile';
+  $('#scAns').innerHTML=G.scPlaced.length?G.scPlaced.map((p,k)=>`<button class="${cls}" data-a="${k}">${esc(r.pieces[p])}</button>`).join(''):'<span class="tip" style="padding:10px">Tap the pieces below in the right order.</span>';
+  $('#scBank').innerHTML=G.scBank.map((p,k)=>`<button class="${cls}" data-b="${k}">${esc(r.pieces[p])}</button>`).join('')}
+$('#scBank').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b||G.scLock)return;G.scPlaced.push(G.scBank.splice(+b.dataset.b,1)[0]);drawScram();if(!G.scBank.length)checkScram()});
+$('#scAns').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||G.scLock)return;G.scBank.push(G.scPlaced.splice(+b.dataset.a,1)[0]);$('#scAns').className='slots2';drawScram()});
+$('#scReset').onclick=()=>{if(G.scLock)return;G.scBank=G.scBank.concat(G.scPlaced);G.scPlaced=[];$('#scAns').className='slots2';drawScram()};
+function checkScram(){const r=G.sc[G.sci],got=G.scPlaced.map(p=>r.pieces[p]);
+  if(got.join('\u0001')===r.pieces.join('\u0001')){
+    G.scLock=true;G.scRes[G.sci]=G.scMist===0;const pts=G.scMist===0?10:5;$('#scAns').className='slots2 good';$('#scFb').textContent=`Correct! +${pts}`;$('#scFb').className='fb good';award(pts,$('#scAns'));
+    const full=r.type==='letters'?r.pieces.join(''):r.pieces.join(' ');
+    $('#scWhy').innerHTML=`<div class="why">${r.type==='letters'?`<b>${esc(full)}</b> means ${esc(r.clue)}.`:esc(full)}</div>`;
+    speak(full);$('#scNext').hidden=false;$('#scNext').textContent=G.sci===G.sc.length-1?'See my results':'Next puzzle';
+  }else{
+    G.scMist++;const k=got.findIndex((p,i)=>p!==r.pieces[i]);$('#scAns').className='slots2 bad shake';$('#scFb').textContent='Not quite. The pieces from the first mistake will go back so you can try again.';$('#scFb').className='fb bad';
+    setTimeout(()=>{G.scBank=G.scBank.concat(shuffle(G.scPlaced.splice(k)));$('#scAns').className='slots2';drawScram()},1300);
+  }}
+$('#scNext').onclick=()=>{G.sci++;if(G.sci<G.sc.length)scramRound();else endScram()};
+function endScram(){const n=G.sc.length,right=G.scRes.filter(Boolean).length;P.scram=P.scram||{plays:0,best:0};P.scram.plays++;P.scram.best=Math.max(P.scram.best,right);markDay();save();checkBadges();
+  reward(right===n?'Perfectly unscrambled!':'Nice unscrambling!',`${right} of ${n} puzzles solved with no mistakes.`,[['Home',()=>show('home')],['Play again',startScram]])}
+$('#aScram').onclick=startScram;
+
+function reward(title,line,btns,extra){P.where=null;save();
+  {const st=streak(),T=(P.daily||{})[today()]||{};G.shareFile=null;G.shareText=`${P.name||'Reader'} in the Reading Room: ${title} ${line}${G.earned?` Earned ${G.earned} points.`:''}${st?` Daily streak: ${st} ${st===1?'day':'days'}.`:''}${T.done?' All tasks done today!':''}`;
+  if(window.KIDSHARE)KIDSHARE.prepare({bg:'#3b1d58',ink:'#1f1730',accent:'#ff6b4a',font:'Lexend, sans-serif',app:"Alessi's Reading Room",name:P.name||'Reader',title,line,big:G.earned?'+'+G.earned+' points':'',bigColor:'#e5a800',streak:st?st+'-day streak'+(T.done?' · all tasks done today!':''):(T.done?'All tasks done today!':''),foot:new Date().toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'})}).then(f=>{G.shareFile=f})}
   show('reward','Results');
   const i=lvlOf(P.pts),nx=LEVELS[i+1];
-  $('#reward').innerHTML=`<h2>${esc(title)}</h2><p style="font-size:19px">${esc(line)}</p><div class="bigpts">+${G.earned||0} points</div>${G.lvlUp?`<p style="font-weight:800;font-size:22px">Level up! You are now a ${esc(G.lvlUp)}.</p>`:''}<p style="color:var(--mute)">Total: ${P.pts} points, ${LEVELS[i][1]}${nx?`. ${nx[0]-P.pts} more to ${nx[1]}.`:'.'}</p>${(G.newB||[]).map(b=>`<div class="newb">${medal(b,true)}<b>New badge: ${esc(b.name)}</b></div>`).join('')}${extra||''}<div class="ctrl" style="justify-content:center;margin-top:18px">${btns.map((b,k)=>`<button class="btn ${k?'soft':'coral'}" data-b="${k}">${b[0]}</button>`).join('')}</div>`;
+  $('#reward').innerHTML=`<h2>${esc(title)}</h2><p style="font-size:19px">${esc(line)}</p><div class="bigpts">+${G.earned||0} points</div>${G.lvlUp?`<p style="font-weight:800;font-size:22px">Level up! You are now a ${esc(G.lvlUp)}.</p>`:''}<p style="color:var(--mute)">Total: ${P.pts} points, ${LEVELS[i][1]}${nx?`. ${nx[0]-P.pts} more to ${nx[1]}.`:'.'}</p>${(G.newB||[]).map(b=>`<div class="newb">${medal(b,true)}<b>New badge: ${esc(b.name)}</b></div>`).join('')}${extra||''}<div class="ctrl" style="justify-content:center;margin-top:18px">${btns.map((b,k)=>`<button class="btn ${k?'soft':'coral'}" data-b="${k}">${b[0]}</button>`).join('')}<button class="btn lemon" id="shareBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg><span>Share my result</span></button></div><p class="tip" style="margin-top:10px">Share sends a picture of this result, for example to a grown-up in Messages.</p>`;
   $('#reward').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>btns[+b.dataset.b][1]());
+  $('#shareBtn').onclick=()=>{if(!window.KIDSHARE)return;KIDSHARE.share(G.shareFile,G.shareText).then(r=>{if(r==='copied')toast('Copied! Paste it in a message to a grown-up.')}).catch(()=>{})};
   speak(`${title} You earned ${G.earned||0} points.`);
 }
 
@@ -677,7 +767,7 @@ $('#lists').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if
 const ROWS=['qwertyuiop','asdfghjkl','zxcvbnm'];
 $('#kb').innerHTML=ROWS.map((r,i)=>`<div class="kr">${[...r].map(c=>`<button class="k" data-k="${c}">${c}</button>`).join('')}${i===2?`<button class="k wide" data-k="del" aria-label="Delete">⌫</button>`:''}</div>`).join('')+`<div class="kr"><button class="k wide" data-k="'" style="max-width:80px">'</button><button class="k wide go" data-k="ok" style="max-width:260px">Check</button></div>`;
 function sayWord(){const [w,s]=G.sw[G.si];speak(`${w}. ${s} ${w}.`)}
-function renderSpell(sayIt){
+function renderSpell(sayIt){saveWhere({v:'spell',id:G.sl.id,words:G.sw.map(x=>x[0]),si:G.si,sres:G.sres,earned:G.earned||0});
   G.typed='';G.stage='first';
   $('#spNum').textContent=`Word ${G.si+1} of ${G.sw.length}`;
   $('#spProg').innerHTML=G.sw.map((_,i)=>`<i class="${i<G.si?(G.sres[i].ok?'ok':'no'):i===G.si?'cur':''}"></i>`).join('');
@@ -726,11 +816,11 @@ $('#aBadges').onclick=()=>{
 /* ---------- grown-ups ---------- */
 $('#grownBtn').onclick=()=>{
   $('#gName').value=P.name;$('#gRate').value=String(P.rate);fillVoices();$('#gSfx').checked=P.sfx!==false;
-  $('#gOpen').checked=!!P.allOpen;$('#gBest').textContent=`(current streak ${streak()}, longest ${Math.max(P.best||0,streak())} days)`;
+  $('#gOpen').checked=!!P.allOpen;$('#gPer').value=String(perDay());$('#gBest').textContent=`(current streak ${streak()}, longest ${Math.max(P.best||0,streak())} days)`;
   $('#gtDaily').innerHTML='<tr><th>Day</th><th>Reading</th><th>Spelling</th></tr>'+Array.from({length:14},(_,i)=>{const d=new Date();d.setDate(d.getDate()-i);const t=(P.daily||{})[today(d)]||{};return `<tr><td>${d.toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric'})}</td><td>${t.read?'✓ done':'–'}</td><td>${t.spell?'✓ done':'–'}</td></tr>`}).join('');
   $('#gtRead').innerHTML=`<tr><th>Text</th><th>Times</th><th>Best</th><th>Last</th></tr>`+TEXTS.map(t=>{const r=P.texts[t.id];return `<tr><td>Set ${t.set}: ${esc(t.title)}</td><td class="n">${r?r.reads:0}</td><td class="n">${r?r.best+' of 5':'not yet'}</td><td class="n">${r?r.last+' of 5':''}</td></tr>`}).join('');
   $('#gtSpell').innerHTML=`<tr><th>List</th><th>Best</th><th>Missed last time</th></tr>`+SPELL.map(l=>{const r=P.spell[l.id];const miss=r&&r.last?r.last.filter(x=>!x.ok).map(x=>`${x.w} (typed "${x.typed}")`).join(', '):'';return `<tr><td>${esc(l.title)}</td><td class="n">${r?r.best+' of 10':'not yet'}</td><td>${r?esc(miss||'none'):''}</td></tr>`}).join('');
-  $('#gtVocab').textContent=`${P.vocab.plays?`Played ${P.vocab.plays} ${P.vocab.plays===1?'time':'times'}, best ${P.vocab.best} of 8.`:'Not played yet.'} Total points: ${P.pts}. Badges: ${P.badges.length} of ${BADGES.length}. Days read: ${P.days.length}.`;
+  $('#gtVocab').textContent=`${P.vocab.plays?`Played ${P.vocab.plays} ${P.vocab.plays===1?'time':'times'}, best ${P.vocab.best} of 8.`:'Not played yet.'} Total points: ${P.pts}. Badges: ${P.badges.length} of ${BADGES.length}. Days read: ${P.days.length}. Daily challenge best: ${P.chal?P.chal.best+' of 10':'not played yet'}. Unscramble best: ${P.scram?P.scram.best+' of 5':'not played yet'}.`;
   G.resetArm=false;$('#gReset').textContent='Reset all progress';$('#grown').classList.add('on');renderRecs();
 };
 async function renderRecs(){
@@ -754,7 +844,7 @@ $('#gtRec').addEventListener('click',async e=>{
 function fillVoices(){const vs=window.KIDVOICE?KIDVOICE.voices():[];$('#gVoice').innerHTML=vs.length?vs.map((v,i)=>`<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})${i===0?', best found':''}</option>`).join(''):'<option value="">Default voice</option>';$('#gVoice').value=voice?voice.name:''}
 function testVoice(){P.voice=$('#gVoice').value||P.voice;P.rate=+$('#gRate').value;pickVoice();speak(`Hi ${P.name||'there'}! This is how I will read your texts to you.`)}
 $('#gVoice').onchange=testVoice;$('#gTest').onclick=testVoice;
-$('#gClose').onclick=()=>{stopPlay();P.sfx=$('#gSfx').checked;P.voice=$('#gVoice').value||P.voice;pickVoice();P.name=$('#gName').value.trim()||'Alessi';P.rate=+$('#gRate').value;P.allOpen=$('#gOpen').checked;save();$('#grown').classList.remove('on');renderHome()};
+$('#gClose').onclick=()=>{stopPlay();P.sfx=$('#gSfx').checked;P.voice=$('#gVoice').value||P.voice;pickVoice();P.name=$('#gName').value.trim()||'Alessi';P.rate=+$('#gRate').value;P.allOpen=$('#gOpen').checked;P.perDay=+$('#gPer').value;save();$('#grown').classList.remove('on');renderHome()};
 $('#gReset').onclick=()=>{if(!G.resetArm){G.resetArm=true;$('#gReset').textContent='Tap again to erase everything, recordings too';return}const n=P.name;P=fresh();P.name=n;save();stopPlay();DB.clear().catch(()=>{});$('#grown').classList.remove('on');renderHome()};
 
 show('home');

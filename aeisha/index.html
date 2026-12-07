@@ -29,7 +29,11 @@ h1,h2,h3{font-family:Fredoka,Andika,sans-serif;font-weight:600;line-height:1.05;
 svg{display:block}
 .top{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:12px;padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));padding-top:max(10px,env(safe-area-inset-top));background:var(--deep);color:#fff}
 .top h1{font-size:22px;flex:1}
-.homeBtn{width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.18);display:grid;place-items:center;color:#fff}
+.homeBtn{min-width:48px;height:48px;padding:0 14px;border-radius:14px;background:rgba(255,255,255,.18);display:flex;align-items:center;gap:6px;color:#fff;font:600 18px Fredoka,sans-serif}
+.resume{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--sun);color:#3a2a00;border-radius:20px;padding:14px 18px;margin:6px 0 8px;box-shadow:0 5px 0 rgba(0,0,0,.18)}
+.resume span{flex:1;font-size:18px}
+.resume b{font:600 22px Fredoka,sans-serif;display:block}
+@media (max-width:640px){.homeBtn span{display:none}}
 .homeBtn svg{width:26px;height:26px}
 .stars{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:22px;background:var(--sun);color:#3a2a00;font:700 22px Fredoka,sans-serif;white-space:nowrap}
 .wrap{max-width:1180px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left))}
@@ -183,11 +187,13 @@ td.n{text-align:right;white-space:nowrap}
 .week i{font-style:normal;width:34px;height:34px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:14px;font-weight:700;color:var(--mute)}
 .week i.on{background:#ff7a2e;border-color:#ff7a2e;color:#fff}
 .week i.now{box-shadow:0 0 0 3px var(--sun)}
+.toast{position:fixed;top:calc(74px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:20;background:var(--sun);color:#3a2a00;font:600 18px Fredoka,sans-serif;padding:12px 18px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.3);width:max-content;max-width:90vw;text-align:center}
+.book.waiting .art{filter:grayscale(.7);opacity:.7}
 </style>
 </head>
 <body>
 <header class="top">
-  <button class="homeBtn" id="homeBtn" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></button>
+  <button class="homeBtn" id="homeBtn" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>Home</span></button>
   <h1 id="topT">Reading Nook</h1>
   <div class="flame" id="flame" title="Daily streak"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z" fill="#ffb000"/><path d="M12 12c1 2 3 3 3 5a3 3 0 0 1-6 0c0-1.5 1-2.5 1.5-3 .3 1 .8 1.5 1.5 1.5 0-1.5-.5-2.5 0-3.5z" fill="#fff3b0"/></svg><span id="flameN">0</span></div>
   <div class="stars" id="starPill" aria-label="Stars">★ <span id="starN">0</span></div>
@@ -199,6 +205,7 @@ td.n{text-align:right;white-space:nowrap}
     <div><h2 id="hi">Hi, Aeisha!</h2><p>Pick a story or a game. Tap any word and it will read it to you.</p></div>
     <div class="next" id="nextBox"></div>
   </div>
+  <div class="resume" id="resume" hidden></div>
   <div class="today" id="today"></div>
   <div id="sets"></div>
   <h2 class="sec">Games</h2>
@@ -293,6 +300,7 @@ td.n{text-align:right;white-space:nowrap}
     <p style="color:var(--mute);margin:8px 0 0">For the most natural voice on iPad: open Settings, then Accessibility, Spoken Content, Voices, English. Download a voice marked Enhanced or Premium (Ava, Zoe and Evan sound very natural). Then reload this page and choose it here.</p>
     <label style="display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700"><input type="checkbox" id="gSfx" style="width:22px;height:22px"> Play a soft ding for right answers</label>
     <label style="display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px;font-weight:700"><input type="checkbox" id="gOpen" style="width:22px;height:22px"> Open all story sets now (normally the next set opens when she finishes every story in the set before it)</label>
+    <label class="f" style="max-width:300px;margin-top:6px">Stories to read for the daily tasks<select id="gPer"><option value="1">1 a day</option><option value="2">2 a day</option><option value="3">3 a day</option><option value="4">4 a day</option><option value="5">5 a day</option></select></label>
     <h3>Daily tasks, last 14 days <small id="gBest" style="font-weight:600"></small></h3><table id="gtDaily"></table>
     <h3>Stories</h3><table id="gStories"></table>
     <h3>Spelling</h3><table id="gtSpell"></table>
@@ -304,6 +312,8 @@ td.n{text-align:right;white-space:nowrap}
 
 <script src="../kids-art.js"></script>
 <script src="../kids-voice.js"></script>
+<script src="../kids-practice.js"></script>
+<script src="../kids-share.js"></script>
 <script src="more.js"></script>
 <script>
 {
@@ -471,7 +481,7 @@ const wordsHTML=t=>(t.match(/[^.!?]+[.!?]+["']?|[^.!?]+$/g)||[t]).map(s=>`<span 
 
 /* ---------- views ---------- */
 const VIEWS=['home','story','quiz','pop','lists','spell','reward','stickers'];
-function show(v,title){stopTalk();stopRec();stopPlay();VIEWS.forEach(x=>$('#v-'+x).classList.toggle('on',x===v));$('#topT').textContent=title||'Reading Nook';$('#homeBtn').style.visibility=v==='home'?'hidden':'visible';window.scrollTo(0,0);if(v==='home')renderHome()}
+function show(v,title){stopTalk();stopRec();stopPlay();VIEWS.forEach(x=>$('#v-'+x).classList.toggle('on',x===v));$('#topT').textContent=title||'Reading Nook';window.scrollTo(0,0);if(v==='home')renderHome()}
 $('#homeBtn').onclick=()=>show('home');
 let AC=null;
 function chime(){if(P.sfx===false)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume();const t=AC.currentTime;[[880,0],[1318.5,.13]].forEach(([f,d])=>[[1,.11],[2,.025],[3,.01]].forEach(([m,pk])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f*m;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(pk,t+d+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d+1.1);o.connect(g);g.connect(AC.destination);o.start(t+d);o.stop(t+d+1.2)}))}catch(e){}}
@@ -492,12 +502,15 @@ function renderHome(){
   const got=Math.min(ANIMALS.length,Math.floor(P.stars/5)),need=5-P.stars%5;
   $('#nextBox').innerHTML=got>=ANIMALS.length?`${face(ANIMALS.length-1)}<div><b style="font-family:Fredoka;font-size:22px">Sticker book full!</b><p style="margin:0">You found all ${ANIMALS.length} stickers.</p></div>`:`<span style="color:var(--mute)">${lockFace()}</span><div style="flex:1"><b style="font-family:Fredoka;font-size:22px">${need} more ${need===1?'star':'stars'}</b><div style="font-size:16px">for your next sticker</div><div class="bar"><i style="width:${(P.stars%5)*20}%"></i></div></div>`;
   renderToday();
-  const book=s=>{const r=P.stories[s.id];return `<button class="book" data-s="${s.id}"><div class="art">${artOf(s)}</div><div class="bt"><span class="tag">${s.kind}</span><h3>${s.title}</h3>${r?`<span class="got">${'★'.repeat(r.best)}${'☆'.repeat(4-r.best)}</span>`:'<span class="new">New</span>'}</div></button>`};
+  const book=s=>{const r=P.stories[s.id],wait=waitsTomorrow(s);return `<button class="book${wait?' waiting':''}" data-s="${s.id}"><div class="art">${artOf(s)}</div><div class="bt"><span class="tag">${s.kind}</span><h3>${s.title}</h3>${r?`<span class="got">${'★'.repeat(r.best)}${'☆'.repeat(4-r.best)}</span>`:(wait?'<span class="new" style="background:#8a93ab">Opens tomorrow</span>':'<span class="new">New</span>')}</div></button>`};
   const open=SETS.filter(setOpen).reverse(),next=SETS.find(n=>!setOpen(n));
   $('#sets').innerHTML=open.map(n=>{const list=STORIES.filter(s=>s.set===n),done=list.filter(s=>P.stories[s.id]).length;return `<h2 class="sec">Set ${n} <small>${done} of ${list.length} read</small></h2><div class="shelf">${list.map(book).join('')}</div>`}).join('')+(next?`<h2 class="sec">Set ${next} <small>locked</small></h2><div class="locked">Finish every story in Set ${next-1} to open ${STORIES.filter(s=>s.set===next).length} new stories.</div>`:'');
   $('#stickRow').innerHTML=got?Array.from({length:Math.min(got,6)},(_,i)=>face(i)).join(''):'<span style="font-size:16px;color:var(--mute)">Earn 5 stars for your first sticker</span>';
 }
-$('#sets').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)openStory(b.dataset.s)});
+$('#sets').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;const st=STORIES.find(x=>x.id===b.dataset.s);if(waitsTomorrow(st)){toast('You already read a new story today. This one opens tomorrow! You can read old stories again any time.');speak('This story opens tomorrow.');return}openStory(st.id)});
+function toast(t){const el=document.createElement('div');el.className='toast';el.textContent=t;document.body.appendChild(el);setTimeout(()=>el.remove(),3200)}
+function newToday(){return ((P.daily||{})[dayKey()]||{}).newId}
+function waitsTomorrow(s){return P.oneADay===true&&!P.stories[s.id]&&!!newToday()&&newToday()!==s.id}
 const artOf=s=>ART[s.id]?ART[s.id]():(window.KIDART?window.KIDART(s.scene,400,260):'');
 const dayKey=d=>{d=d||new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 function setDone(n){return STORIES.filter(s=>s.set===n).every(s=>P.stories[s.id])}
@@ -505,19 +518,21 @@ function setOpen(n){return n===SETS[0]||P.allOpen||setDone(n-1)}
 function todayStory(){const open=STORIES.filter(s=>setOpen(s.set));return open.find(s=>!P.stories[s.id])||open.slice().sort((a,b)=>P.stories[a.id].reads-P.stories[b.id].reads)[0]}
 function todaySpell(){return SPELL.find(l=>!P.spell[l.id]||P.spell[l.id].best<8)||SPELL[Math.floor(Date.now()/864e5)%SPELL.length]}
 function streak(){const T=P.daily||{},d=new Date();let n=0;if(!(T[dayKey(d)]||{}).done)d.setDate(d.getDate()-1);while((T[dayKey(d)]||{}).done){n++;d.setDate(d.getDate()-1)}return n}
-function markTask(kind){P.daily=P.daily||{};const k=dayKey(),t=P.daily[k]=P.daily[k]||{};if(t[kind])return 0;t[kind]=true;if(t.read&&t.spell&&!t.done){t.done=true;save();return 2}save();return 0}
+const perDay=()=>P.perDay||3;
+function markTask(kind){P.daily=P.daily||{};const k=dayKey(),t=P.daily[k]=P.daily[k]||{};if(kind==='read'){t.reads=(t.reads||0)+1;if(t.reads>=perDay())t.read=true}else{if(t[kind])return 0;t[kind]=true}if(t.read&&t.spell&&t.chal&&!t.done){t.done=true;save();return 3}save();return 0}
 function dailyExtra(kind){const b=markTask(kind);let h='';if(b){G.earned=(G.earned||0)+b;G.un=(G.un||[]).concat(addStars(b));h=`<p style="font:600 22px Fredoka,sans-serif;color:var(--ok)">Today's tasks are all done! +${b} bonus stars</p>`}if(b){const st=streak();P.best=Math.max(P.best||0,st);P.miles=P.miles||{};if([3,7,14,30,50,100].includes(st)&&!P.miles[st]){P.miles[st]=1;G.earned+=5;G.un=G.un.concat(addStars(5));h+=`<p style="font:600 24px Fredoka,sans-serif;color:#e8701f">${st}-day streak! +5 bonus stars</p>`}save()}renderFlame();return {h}}
 function newSetNote(before){const now=SETS.filter(setOpen);if(now.length>before){const n=now[now.length-1];return `<p style="font:600 22px Fredoka,sans-serif">Set ${n} is open: ${STORIES.filter(s=>s.set===n).length} new stories to read!</p>`}return ''}
 function weekStrip(){const L='SMTWTFS';let h='<span class="week" aria-label="This week">';for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const t=(P.daily||{})[dayKey(d)]||{};h+=`<i class="${t.done?'on':''}${i===0?' now':''}" title="${d.toDateString()}${t.done?': done':''}">${L[d.getDay()]}</i>`}return h+'</span>'}
 function renderFlame(){const st=streak(),T=(P.daily||{})[dayKey()]||{};$('#flameN').textContent=st;$('#flame').classList.toggle('on',!!T.done);$('#flame').title=`Daily streak: ${st} ${st===1?'day':'days'}${T.done?'':'. Finish both tasks today to keep it going.'}`}
-function renderToday(){renderFlame();
+function renderToday(){renderFlame();renderResume();
   const T=(P.daily||{})[dayKey()]||{},s=todayStory(),l=todaySpell(),st=streak();
   $('#today').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><h2>Today's tasks</h2>${weekStrip()}<span class="streak">${st?`${st} ${st===1?'day':'days'} in a row`:'Do both tasks to start a streak'}</span></div>
-  <div class="task${T.read?' done':''}"><b class="ck">${T.read?'✓':'1'}</b><span><b>Read a story and answer the questions</b><br>${T.read?'Done!':esc(s.title)}</span>${T.read?'':'<button class="btn pink" data-go="read">Start</button>'}</div>
+  <div class="task${T.read?' done':''}"><b class="ck">${T.read?'✓':'1'}</b><span><b>Read ${perDay()} ${perDay()===1?'story':'stories'} and answer the questions</b><br>${T.read?'Done!':`${T.reads||0} of ${perDay()} done. Next: ${esc(s.title)}`}</span>${T.read?'':'<button class="btn pink" data-go="read">Start</button>'}</div>
   <div class="task${T.spell?' done':''}"><b class="ck">${T.spell?'✓':'2'}</b><span><b>Spelling practice</b><br>${T.spell?'Done!':esc(l.title)}</span>${T.spell?'':'<button class="btn pink" data-go="spell">Start</button>'}</div>
+  <div class="task${T.chal?' done':''}"><b class="ck">${T.chal?'✓':'3'}</b><span><b>Daily challenge</b><br>${T.chal?'Done! Play again any time for new questions.':'New questions every time'}</span><button class="btn ${T.chal?'soft':'pink'}" data-go="chal">${T.chal?'Again':'Start'}</button></div>
   ${T.done?'<p style="margin:0;font:600 20px Fredoka,sans-serif;color:var(--ok)">All done for today. Great job!</p>':''}`;
 }
-$('#today').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;if(b.dataset.go==='read')openStory(todayStory().id);else startSpell(todaySpell())});
+$('#today').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;if(b.dataset.go==='read')openStory(todayStory().id);else if(b.dataset.go==='chal')startChallenge();else startSpell(todaySpell())});
 
 /* ---------- reading ---------- */
 function openStory(id){G.story=STORIES.find(s=>s.id===id);G.page=0;show('story',G.story.title);$('#scene').innerHTML=artOf(G.story);$('#sTitle').textContent=G.story.title;renderPage()}
@@ -525,7 +540,7 @@ function renderPage(){
   const s=G.story,n=s.pages.length;$('#ptext').innerHTML=wordsHTML(s.pages[G.page]);
   $('#pdots').innerHTML=s.pages.map((_,i)=>`<i class="${i===G.page?'on':''}"></i>`).join('');
   $('#pPrev').disabled=G.page===0;$('#pNext').textContent=G.page===n-1?'Questions':'Next page';
-  stopRec();stopPlay();$('#recMsg').textContent='';renderRec();
+  stopRec();stopPlay();$('#recMsg').textContent='';renderRec();saveWhere({v:'story',id:G.story.id,page:G.page});
 }
 
 /* ---------- recording her reading (kept in this browser only) ---------- */
@@ -584,7 +599,7 @@ $('#pNext').onclick=()=>{stopTalk();if(G.page<G.story.pages.length-1){G.page++;r
 
 /* ---------- quiz ---------- */
 function startQuiz(){G.q=0;G.qr=[];newRound();show('quiz',G.story.title+': questions');renderQ()}
-function renderQ(){
+function renderQ(){saveWhere({v:'quiz',id:G.story.id,q:G.q,qr:G.qr,quiz:G.story.id==='challenge'?G.story.quiz:null,earned:G.earned||0});
   const qq=G.story.quiz[G.q];G.opts=shuffle(qq.slice(1).map((t,i)=>({t,ok:i===0})));G.tried=false;G.locked=false;
   $('#qNum').textContent=`Question ${G.q+1} of ${G.story.quiz.length}`;
   $('#qProg').innerHTML=G.story.quiz.map((_,i)=>`<i class="${i<G.q?(G.qr[i]?'ok':'no'):i===G.q?'cur':''}"></i>`).join('');
@@ -592,26 +607,41 @@ function renderQ(){
   $('#qOpts').innerHTML=G.opts.map((o,i)=>`<button class="opt" data-i="${i}"><b>${'ABC'[i]}</b><span>${esc(o.t)}</span></button>`).join('');
   $('#qFb').textContent='';$('#qFb').className='fb';
 }
-$('#qHear').onclick=()=>speak(G.story.quiz[G.q][0]+' '+G.opts.map((o,i)=>'ABC'[i]+'. '+o.t+'.').join(' '));
+$('#qHear').onclick=()=>speak(G.story.quiz[G.q][0].replace(/_+/g,'blank')+' '+G.opts.map((o,i)=>'ABC'[i]+'. '+o.t+'.').join(' '));
 $('#qOpts').addEventListener('click',e=>{
   const b=e.target.closest('.opt');if(!b||G.locked)return;const o=G.opts[+b.dataset.i];
   if(o.ok){G.locked=true;b.classList.add('right');G.qr[G.q]=!G.tried;$('#qFb').textContent=G.tried?'Yes, that\'s it!':'Correct! ★';$('#qFb').className='fb good';speak(G.tried?'Yes!':'Correct! You get a star!');if(!G.tried){winStar(b);$('#qProg').children[G.q].className='ok'}
     setTimeout(()=>{G.q++;if(G.q<G.story.quiz.length)renderQ();else endQuiz()},1300)}
   else{G.tried=true;b.classList.add('wrong','shake');$('#qFb').textContent='Not that one. Try again!';$('#qFb').className='fb bad';speak('Try again')}
 });
-function endQuiz(){
+function makeChallenge(){const K=window.KIDPRACTICE;if(!K)return [];const sens=K.sentencesOf(STORIES.filter(s=>setOpen(s.set)));const words=SPELL.flatMap(l=>l.words);return shuffle([...K.cloze(sens,5,4),...K.spellChoice(words,3)]).map(x=>[x.q,x.right,x.wrong[0],x.wrong[1]])}
+function startChallenge(){const qz=makeChallenge();if(qz.length<3)return;G.story={id:'challenge',title:'Daily challenge',quiz:qz};startQuiz()}
+function endChallenge(){const n=G.story.quiz.length,right=G.qr.filter(Boolean).length;P.chal=P.chal||{plays:0,best:0};P.chal.plays++;P.chal.best=Math.max(P.chal.best,right);P.chal.last=right;save();const d=dailyExtra('chal');reward(right>=n-1?'Challenge champion!':'Nice work!',`You got ${right} out of ${n} right on the first try. Play again for new questions!`,G.earned,G.un,'',[['Home',()=>show('home')],['Play again',startChallenge]],d.h)}
+function endQuiz(){if(G.story.id==='challenge'){endChallenge();return}
   const right=G.qr.filter(Boolean).length,id=G.story.id,prev=P.stories[id]||{best:0,reads:0};
   const before=SETS.filter(setOpen).length;
-  P.stories[id]={best:Math.max(prev.best,right),reads:prev.reads+1,last:right};save();
+  P.stories[id]={best:Math.max(prev.best,right),reads:prev.reads+1,last:right};
+  {const tk=dayKey();P.daily=P.daily||{};P.daily[tk]=P.daily[tk]||{};if(!prev.reads&&!P.daily[tk].newId)P.daily[tk].newId=id}save();
   const d=dailyExtra('read');
   reward(right===4?'Super reading!':right>=2?'Great job!':'Good try!',`You got ${right} out of 4 questions right on the first try.`,G.earned,G.un,'',[['Back to the shelf',()=>show('home')],['Read it again',()=>openStory(id)]],d.h+newSetNote(before));
 }
 
 /* ---------- reward ---------- */
-function reward(title,line,earned,un,note,btns,extra){
+function saveWhere(w){P.where=w;save()}
+function whereLabel(w){if(!w)return '';if(w.v==='story'){const s=STORIES.find(x=>x.id===w.id);return s?`${s.title}, page ${w.page+1}`:''}if(w.v==='quiz'){if(w.id==='challenge')return `Daily challenge, question ${w.q+1}`;const s=STORIES.find(x=>x.id===w.id);return s?`${s.title} questions, question ${w.q+1}`:''}if(w.v==='spell'){const l=SPELL.find(x=>x.id===w.id);return l?`Spelling: ${l.title}, word ${w.si+1}`:''}return ''}
+function resume(){const w=P.where;if(!w)return;
+  if(w.v==='story'){openStory(w.id);G.page=Math.min(w.page,G.story.pages.length-1);renderPage();return}
+  if(w.v==='quiz'){G.story=w.id==='challenge'?{id:'challenge',title:'Daily challenge',quiz:w.quiz}:STORIES.find(s=>s.id===w.id);if(!G.story||!G.story.quiz)return;G.q=w.q;G.qr=w.qr||[];newRound();G.earned=w.earned||0;show('quiz',G.story.title+': questions');renderQ();return}
+  if(w.v==='spell'){const l=SPELL.find(x=>x.id===w.id);if(!l)return;G.sl=l;G.sw=w.words.map(x=>l.words.find(y=>y[0]===x)).filter(Boolean);G.si=Math.min(w.si,G.sw.length-1);G.sres=w.sres||[];newRound();G.earned=w.earned||0;show('spell','Spelling: '+l.title);renderSpell(true)}}
+function renderResume(){const lab=whereLabel(P.where);$('#resume').innerHTML=lab?`<span><b>Continue where you left off</b>${esc(lab)}</span><button class="btn pink" data-go="resume">Continue</button>`:'';$('#resume').hidden=!lab}
+$('#resume').addEventListener('click',e=>{if(e.target.closest('[data-go]'))resume()});
+function reward(title,line,earned,un,note,btns,extra){P.where=null;save();
+  {const st=streak(),T=(P.daily||{})[dayKey()]||{};G.shareFile=null;G.shareText=`${P.name||'Reader'} in the Reading Nook: ${title} ${line}${earned?` Earned ${earned} ${earned===1?'star':'stars'}.`:''}${st?` Daily streak: ${st} ${st===1?'day':'days'}.`:''}${T.done?' All tasks done today!':''}`;
+  if(window.KIDSHARE)KIDSHARE.prepare({bg:'#2b8fd8',ink:'#1d2340',accent:'#ff4f8b',font:'Fredoka, sans-serif',app:"Aeisha's Reading Nook",name:P.name||'Reader',title,line,big:earned?'+'+earned+' ★':'',bigColor:'#f2b600',streak:st?st+'-day streak'+(T.done?' · all tasks done today!':''):(T.done?'All tasks done today!':''),foot:new Date().toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric'})}).then(f=>{G.shareFile=f})}
   show('reward','Well done');
-  $('#reward').innerHTML=`<h2>${esc(title)}</h2><p style="font-size:20px">${esc(line)}</p><div class="bigstars">${earned?'+'+earned+' ★':''}</div>${note?`<p style="color:var(--mute)">${esc(note)}</p>`:''}${un.map(i=>`<div class="unlock">${face(i)}<b style="font:600 22px Fredoka">New sticker: ${ANIMALS[i][0]}!</b></div>`).join('')}${extra||''}<div class="ctrl" style="justify-content:center;margin-top:18px">${btns.map((b,i)=>`<button class="btn ${i?'soft':'pink'}" data-b="${i}">${b[0]}</button>`).join('')}</div>`;
+  $('#reward').innerHTML=`<h2>${esc(title)}</h2><p style="font-size:20px">${esc(line)}</p><div class="bigstars">${earned?'+'+earned+' ★':''}</div>${note?`<p style="color:var(--mute)">${esc(note)}</p>`:''}${un.map(i=>`<div class="unlock">${face(i)}<b style="font:600 22px Fredoka">New sticker: ${ANIMALS[i][0]}!</b></div>`).join('')}${extra||''}<div class="ctrl" style="justify-content:center;margin-top:18px">${btns.map((b,i)=>`<button class="btn ${i?'soft':'pink'}" data-b="${i}">${b[0]}</button>`).join('')}<button class="btn yellow" id="shareBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg><span>Share my result</span></button></div><p class="tip" style="margin-top:10px">Share sends a picture of this result, for example to a grown-up in Messages.</p>`;
   $('#reward').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>btns[+b.dataset.b][1]());
+  $('#shareBtn').onclick=()=>{if(!window.KIDSHARE)return;KIDSHARE.share(G.shareFile,G.shareText).then(r=>{if(r==='copied')toast('Copied! Paste it in a message to a grown-up.')}).catch(()=>{})};
   speak(title+' '+(earned?`You earned ${earned} ${earned===1?'star':'stars'}.`:'')+(un.length?` You got a new sticker!`:''));
 }
 
@@ -648,7 +678,7 @@ $('#lists').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if
 const ROWS=['qwertyuiop','asdfghjkl','zxcvbnm'];
 $('#kb').innerHTML=ROWS.map((r,i)=>`<div class="kr">${[...r].map(c=>`<button class="k" data-k="${c}">${c}</button>`).join('')}${i===2?`<button class="k wide" data-k="del" aria-label="Delete">⌫</button>`:''}</div>`).join('')+`<div class="kr"><button class="k wide" data-k="'" style="max-width:80px">'</button><button class="k wide go" data-k="ok" style="max-width:260px">Check</button></div>`;
 function sayWord(){const [w,s]=G.sw[G.si];speak(`${w}. ${s} ${w}.`)}
-function renderSpell(sayIt){
+function renderSpell(sayIt){saveWhere({v:'spell',id:G.sl.id,words:G.sw.map(x=>x[0]),si:G.si,sres:G.sres,earned:G.earned||0});
   const [w]=G.sw[G.si];G.typed='';G.stage='first';
   $('#spNum').textContent=`Word ${G.si+1} of ${G.sw.length}`;
   $('#spProg').innerHTML=G.sw.map((_,i)=>`<i class="${i<G.si?(G.sres[i].ok?'ok':'no'):i===G.si?'cur':''}"></i>`).join('');
@@ -700,7 +730,7 @@ $('#gStick').onclick=()=>{
 /* ---------- grown-ups ---------- */
 $('#grownBtn').onclick=()=>{
   $('#gName').value=P.name;$('#gRate').value=String(P.rate);fillVoices();$('#gSfx').checked=P.sfx!==false;
-  $('#gOpen').checked=!!P.allOpen;$('#gBest').textContent=`(current streak ${streak()}, longest ${Math.max(P.best||0,streak())} days)`;
+  $('#gOpen').checked=!!P.allOpen;$('#gPer').value=String(perDay());$('#gBest').textContent=`(current streak ${streak()}, longest ${Math.max(P.best||0,streak())} days)`;
   $('#gtDaily').innerHTML='<tr><th>Day</th><th>Story</th><th>Spelling</th></tr>'+Array.from({length:14},(_,i)=>{const d=new Date();d.setDate(d.getDate()-i);const t=(P.daily||{})[dayKey(d)]||{};return `<tr><td>${d.toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric'})}</td><td>${t.read?'✓ done':'–'}</td><td>${t.spell?'✓ done':'–'}</td></tr>`}).join('');
   $('#gStories').innerHTML=`<tr><th>Book</th><th>Times read</th><th>Best quiz</th></tr>`+STORIES.map(s=>{const r=P.stories[s.id];return `<tr><td>Set ${s.set}: ${s.title}</td><td class="n">${r?r.reads:0}</td><td class="n">${r?r.best+' of 4':'not yet'}</td></tr>`}).join('');
   $('#gtSpell').innerHTML=`<tr><th>List</th><th>Best</th><th>Missed last time</th></tr>`+SPELL.map(l=>{const r=P.spell[l.id];const miss=r&&r.last?r.last.filter(x=>!x.ok).map(x=>`${x.w} (wrote "${x.typed}")`).join(', '):'';return `<tr><td>${l.title}</td><td class="n">${r?r.best+' of 10':'not yet'}</td><td>${r?esc(miss||'none'):''}</td></tr>`}).join('');
@@ -730,7 +760,7 @@ $('#gtRec').addEventListener('click',async e=>{
 function fillVoices(){const vs=window.KIDVOICE?KIDVOICE.voices():[];$('#gVoice').innerHTML=vs.length?vs.map((v,i)=>`<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})${i===0?', best found':''}</option>`).join(''):'<option value="">Default voice</option>';$('#gVoice').value=voice?voice.name:''}
 function testVoice(){P.voice=$('#gVoice').value||P.voice;P.rate=+$('#gRate').value;pickVoice();speak(`Hi ${P.name||'there'}! This is how I will read your stories to you.`)}
 $('#gVoice').onchange=testVoice;$('#gTest').onclick=testVoice;
-$('#gClose').onclick=()=>{stopPlay();P.sfx=$('#gSfx').checked;P.voice=$('#gVoice').value||P.voice;pickVoice();P.name=$('#gName').value.trim()||'Aeisha';P.rate=+$('#gRate').value;P.allOpen=$('#gOpen').checked;save();$('#grown').classList.remove('on');renderHome()};
+$('#gClose').onclick=()=>{stopPlay();P.sfx=$('#gSfx').checked;P.voice=$('#gVoice').value||P.voice;pickVoice();P.name=$('#gName').value.trim()||'Aeisha';P.rate=+$('#gRate').value;P.allOpen=$('#gOpen').checked;P.perDay=+$('#gPer').value;save();$('#grown').classList.remove('on');renderHome()};
 $('#gReset').onclick=()=>{if(!G.resetArm){G.resetArm=true;$('#gReset').textContent='Tap again to erase everything';return}const n=P.name;P=fresh();P.name=n;save();stopPlay();DB.clear().catch(()=>{});$('#grown').classList.remove('on');renderHome()};
 
 document.fonts&&document.fonts.ready.then(()=>{});
