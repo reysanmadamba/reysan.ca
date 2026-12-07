@@ -62,6 +62,15 @@ svg{display:block}
 .game p{margin:2px 0 0;font-size:16px;color:var(--mute)}
 .stickRow{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .stickRow svg{width:46px;height:46px}
+.today{background:var(--card);color:var(--ink);border-radius:20px;padding:16px 18px;margin:6px 0 4px;display:grid;gap:10px;box-shadow:0 5px 0 rgba(0,0,0,.18)}
+.today h2{font-size:26px}
+.streak{color:var(--mute);font-size:16px;font-weight:700}
+.task{display:flex;align-items:center;gap:12px;font-size:18px}
+.task .ck{width:42px;height:42px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center;font:700 22px Fredoka,sans-serif;flex:none}
+.task.done .ck{background:var(--ok);border-color:var(--ok);color:#fff}
+.task>span{flex:1}
+.locked{background:rgba(255,255,255,.16);color:#fff;border-radius:18px;padding:22px;font-size:19px;border:2px dashed rgba(255,255,255,.55)}
+.sec small{font-size:18px;opacity:.85;font-weight:500}
 .grown{margin-top:28px;color:#fff;text-decoration:underline;font-size:16px;min-height:44px}
 /* reading */
 .read{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:stretch;min-height:min(calc(100svh - 120px),760px)}
@@ -181,8 +190,8 @@ td.n{text-align:right;white-space:nowrap}
     <div><h2 id="hi">Hi, Aeisha!</h2><p>Pick a story or a game. Tap any word and it will read it to you.</p></div>
     <div class="next" id="nextBox"></div>
   </div>
-  <h2 class="sec">Stories</h2>
-  <div class="shelf" id="shelf"></div>
+  <div class="today" id="today"></div>
+  <div id="sets"></div>
   <h2 class="sec">Games</h2>
   <div class="games">
     <button class="game" id="gSpell"><span class="ic" style="background:#ff4f8b">Abc</span><span><h3>Spelling test</h3><p>Listen to a word, then spell it</p></span></button>
@@ -271,6 +280,8 @@ td.n{text-align:right;white-space:nowrap}
       <label class="f">Child's name<input id="gName" maxlength="20" autocomplete="off"></label>
       <label class="f">Reading voice speed<select id="gRate"><option value="0.7">Slow</option><option value="0.85">Normal</option><option value="1">Quick</option></select></label>
     </div>
+    <label style="display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px;font-weight:700"><input type="checkbox" id="gOpen" style="width:22px;height:22px"> Open all story sets now (normally the next set opens when she finishes every story in the set before it)</label>
+    <h3>Daily tasks, last 14 days</h3><table id="gtDaily"></table>
     <h3>Stories</h3><table id="gStories"></table>
     <h3>Spelling</h3><table id="gtSpell"></table>
     <h3>Word pop</h3><p id="gtPop"></p>
@@ -279,6 +290,8 @@ td.n{text-align:right;white-space:nowrap}
   </div>
 </div>
 
+<script src="../kids-art.js"></script>
+<script src="more.js"></script>
 <script>
 {
 /* ---------- content ---------- */
@@ -336,6 +349,9 @@ const SPELL=[
 {id:'oa',title:'oa and ow',hint:'boat, snow, grow, coat',words:[['boat','We rowed the boat.'],['snow','The snow is deep today.'],['grow','Plants need water to grow.'],['coat','Zip up your coat.'],['road','Look both ways before you cross the road.'],['slow','The turtle is slow.'],['show','Show me your picture.'],['toad','A toad hopped by the pond.'],['soap','Wash your hands with soap.'],['yellow','The sun is yellow.']]},
 {id:'tricky',title:'Tricky words',hint:'because, friend, colour',words:[['because','I smiled because I was happy.'],['friend','My friend sits beside me.'],['said','She said hello.'],['were','We were at the park.'],['always','I always brush my teeth.'],['again','Read it again, please.'],['does','Does your dog bark?'],['many','How many apples are there?'],['colour','Blue is my favourite colour.'],['favourite','Pizza is my favourite food.']]}
 ];
+
+STORIES.forEach(s=>{s.set=s.set||1});STORIES.push(...(window.MORE_STORIES||[]));SPELL.push(...(window.MORE_SPELL||[]));
+const SETS=[...new Set(STORIES.map(s=>s.set))].sort((a,b)=>a-b);
 
 /* ---------- pictures ---------- */
 const star=(cx,cy,r,f)=>{let p='';for(let i=0;i<10;i++){const a=Math.PI/5*i-Math.PI/2,rr=i%2?r*.45:r;p+=`${(cx+rr*Math.cos(a)).toFixed(1)},${(cy+rr*Math.sin(a)).toFixed(1)} `}return `<polygon points="${p}" fill="${f}"/>`};
@@ -421,7 +437,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const KEY='aeisha-reading-v1';
-const fresh=()=>({name:'Aeisha',rate:.85,stars:0,stories:{},spell:{},pop:{plays:0,best:0},rec:{}});
+const fresh=()=>({name:'Aeisha',rate:.85,stars:0,stories:{},spell:{},pop:{plays:0,best:0},rec:{},daily:{},allOpen:false});
 let P;try{P=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){P=fresh()}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
 let G={};
@@ -462,13 +478,34 @@ function renderHome(){
   $('#hi').textContent=`Hi, ${P.name||'reader'}!`;$('#starN').textContent=P.stars;
   const got=Math.min(ANIMALS.length,Math.floor(P.stars/5)),need=5-P.stars%5;
   $('#nextBox').innerHTML=got>=ANIMALS.length?`${face(ANIMALS.length-1)}<div><b style="font-family:Fredoka;font-size:22px">Sticker book full!</b><p style="margin:0">You found all ${ANIMALS.length} stickers.</p></div>`:`<span style="color:var(--mute)">${lockFace()}</span><div style="flex:1"><b style="font-family:Fredoka;font-size:22px">${need} more ${need===1?'star':'stars'}</b><div style="font-size:16px">for your next sticker</div><div class="bar"><i style="width:${(P.stars%5)*20}%"></i></div></div>`;
-  $('#shelf').innerHTML=STORIES.map(s=>{const r=P.stories[s.id];return `<button class="book" data-s="${s.id}"><div class="art">${ART[s.id]()}</div><div class="bt"><span class="tag">${s.kind}</span><h3>${s.title}</h3>${r?`<span class="got">${'★'.repeat(r.best)}${'☆'.repeat(4-r.best)}</span>`:'<span class="new">New</span>'}</div></button>`}).join('');
+  renderToday();
+  const book=s=>{const r=P.stories[s.id];return `<button class="book" data-s="${s.id}"><div class="art">${artOf(s)}</div><div class="bt"><span class="tag">${s.kind}</span><h3>${s.title}</h3>${r?`<span class="got">${'★'.repeat(r.best)}${'☆'.repeat(4-r.best)}</span>`:'<span class="new">New</span>'}</div></button>`};
+  const open=SETS.filter(setOpen).reverse(),next=SETS.find(n=>!setOpen(n));
+  $('#sets').innerHTML=open.map(n=>{const list=STORIES.filter(s=>s.set===n),done=list.filter(s=>P.stories[s.id]).length;return `<h2 class="sec">Set ${n} <small>${done} of ${list.length} read</small></h2><div class="shelf">${list.map(book).join('')}</div>`}).join('')+(next?`<h2 class="sec">Set ${next} <small>locked</small></h2><div class="locked">Finish every story in Set ${next-1} to open ${STORIES.filter(s=>s.set===next).length} new stories.</div>`:'');
   $('#stickRow').innerHTML=got?Array.from({length:Math.min(got,6)},(_,i)=>face(i)).join(''):'<span style="font-size:16px;color:var(--mute)">Earn 5 stars for your first sticker</span>';
 }
-$('#shelf').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)openStory(b.dataset.s)});
+$('#sets').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)openStory(b.dataset.s)});
+const artOf=s=>ART[s.id]?ART[s.id]():(window.KIDART?window.KIDART(s.scene,400,260):'');
+const dayKey=d=>{d=d||new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+function setDone(n){return STORIES.filter(s=>s.set===n).every(s=>P.stories[s.id])}
+function setOpen(n){return n===SETS[0]||P.allOpen||setDone(n-1)}
+function todayStory(){const open=STORIES.filter(s=>setOpen(s.set));return open.find(s=>!P.stories[s.id])||open.slice().sort((a,b)=>P.stories[a.id].reads-P.stories[b.id].reads)[0]}
+function todaySpell(){return SPELL.find(l=>!P.spell[l.id]||P.spell[l.id].best<8)||SPELL[Math.floor(Date.now()/864e5)%SPELL.length]}
+function streak(){const T=P.daily||{},d=new Date();let n=0;if(!(T[dayKey(d)]||{}).done)d.setDate(d.getDate()-1);while((T[dayKey(d)]||{}).done){n++;d.setDate(d.getDate()-1)}return n}
+function markTask(kind){P.daily=P.daily||{};const k=dayKey(),t=P.daily[k]=P.daily[k]||{};if(t[kind])return 0;t[kind]=true;if(t.read&&t.spell&&!t.done){t.done=true;save();return 2}save();return 0}
+function dailyExtra(kind){const b=markTask(kind);let h='';if(b){G.earned=(G.earned||0)+b;G.un=(G.un||[]).concat(addStars(b));h=`<p style="font:600 22px Fredoka,sans-serif;color:var(--ok)">Today's tasks are all done! +${b} bonus stars</p>`}return {h}}
+function newSetNote(before){const now=SETS.filter(setOpen);if(now.length>before){const n=now[now.length-1];return `<p style="font:600 22px Fredoka,sans-serif">Set ${n} is open: ${STORIES.filter(s=>s.set===n).length} new stories to read!</p>`}return ''}
+function renderToday(){
+  const T=(P.daily||{})[dayKey()]||{},s=todayStory(),l=todaySpell(),st=streak();
+  $('#today').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><h2>Today's tasks</h2><span class="streak">${st?`${st} ${st===1?'day':'days'} in a row`:'Do both tasks to start a streak'}</span></div>
+  <div class="task${T.read?' done':''}"><b class="ck">${T.read?'✓':'1'}</b><span><b>Read a story and answer the questions</b><br>${T.read?'Done!':esc(s.title)}</span>${T.read?'':'<button class="btn pink" data-go="read">Start</button>'}</div>
+  <div class="task${T.spell?' done':''}"><b class="ck">${T.spell?'✓':'2'}</b><span><b>Spelling practice</b><br>${T.spell?'Done!':esc(l.title)}</span>${T.spell?'':'<button class="btn pink" data-go="spell">Start</button>'}</div>
+  ${T.done?'<p style="margin:0;font:600 20px Fredoka,sans-serif;color:var(--ok)">All done for today. Great job!</p>':''}`;
+}
+$('#today').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;if(b.dataset.go==='read')openStory(todayStory().id);else startSpell(todaySpell())});
 
 /* ---------- reading ---------- */
-function openStory(id){G.story=STORIES.find(s=>s.id===id);G.page=0;show('story',G.story.title);$('#scene').innerHTML=ART[id]();$('#sTitle').textContent=G.story.title;renderPage()}
+function openStory(id){G.story=STORIES.find(s=>s.id===id);G.page=0;show('story',G.story.title);$('#scene').innerHTML=artOf(G.story);$('#sTitle').textContent=G.story.title;renderPage()}
 function renderPage(){
   const s=G.story,n=s.pages.length;$('#ptext').innerHTML=wordsHTML(s.pages[G.page]);
   $('#pdots').innerHTML=s.pages.map((_,i)=>`<i class="${i===G.page?'on':''}"></i>`).join('');
@@ -549,8 +586,10 @@ $('#qOpts').addEventListener('click',e=>{
 });
 function endQuiz(){
   const right=G.qr.filter(Boolean).length,id=G.story.id,prev=P.stories[id]||{best:0,reads:0};
+  const before=SETS.filter(setOpen).length;
   P.stories[id]={best:Math.max(prev.best,right),reads:prev.reads+1,last:right};save();
-  reward(right===4?'Super reading!':right>=2?'Great job!':'Good try!',`You got ${right} out of 4 questions right on the first try.`,G.earned,G.un,'',[['Read it again',()=>openStory(id)],['Back to the shelf',()=>show('home')]]);
+  const d=dailyExtra('read');
+  reward(right===4?'Super reading!':right>=2?'Great job!':'Good try!',`You got ${right} out of 4 questions right on the first try.`,G.earned,G.un,'',[['Back to the shelf',()=>show('home')],['Read it again',()=>openStory(id)]],d.h+newSetNote(before));
 }
 
 /* ---------- reward ---------- */
@@ -589,7 +628,8 @@ $('#gSpell').onclick=()=>{
   show('lists','Spelling test');
   $('#lists').innerHTML=SPELL.map(l=>{const r=P.spell[l.id];return `<button class="list" data-l="${l.id}"><h3>${l.title}</h3><span>${l.hint} and more</span>${r?`<em>Best: ${r.best} of 10</em>`:''}</button>`}).join('');
 };
-$('#lists').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;const l=SPELL.find(x=>x.id===b.dataset.l);G.sl=l;G.sw=shuffle(l.words);G.si=0;G.sres=[];newRound();show('spell','Spelling: '+l.title);renderSpell(true)});
+function startSpell(l){G.sl=l;G.sw=shuffle(l.words);G.si=0;G.sres=[];newRound();show('spell','Spelling: '+l.title);renderSpell(true)}
+$('#lists').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)startSpell(SPELL.find(x=>x.id===b.dataset.l))});
 const ROWS=['qwertyuiop','asdfghjkl','zxcvbnm'];
 $('#kb').innerHTML=ROWS.map((r,i)=>`<div class="kr">${[...r].map(c=>`<button class="k" data-k="${c}">${c}</button>`).join('')}${i===2?`<button class="k wide" data-k="del" aria-label="Delete">⌫</button>`:''}</div>`).join('')+`<div class="kr"><button class="k wide" data-k="'" style="max-width:80px">'</button><button class="k wide go" data-k="ok" style="max-width:260px">Check</button></div>`;
 function sayWord(){const [w,s]=G.sw[G.si];speak(`${w}. ${s} ${w}.`)}
@@ -631,8 +671,9 @@ function spKey(k){
 function endSpell(){
   const right=G.sres.filter(r=>r.ok).length,id=G.sl.id,prev=P.spell[id]||{best:0,tries:0};
   P.spell[id]={best:Math.max(prev.best,right),tries:prev.tries+1,last:G.sres,at:Date.now()};save();
-  const list=`<ul class="results">${G.sres.map(r=>`<li><span class="mk ${r.ok?'ok':'no'}">${r.ok?'✓':'✗'}</span><b>${esc(r.w)}</b>${r.ok?'':`<span style="color:var(--mute)">you wrote "${esc(r.typed)}"</span>`}</li>`).join('')}</ul>`;
-  reward(right>=9?'Spelling star!':right>=6?'Great spelling!':'Good practice!',`You spelled ${right} of 10 words right the first time.`,G.earned,G.un,'',[['Try this list again',()=>{G.sw=shuffle(G.sl.words);G.si=0;G.sres=[];newRound();show('spell','Spelling: '+G.sl.title);renderSpell(true)}],['Other lists',()=>$('#gSpell').click()]],list);
+  const d=dailyExtra('spell');
+  const list=d.h+`<ul class="results">${G.sres.map(r=>`<li><span class="mk ${r.ok?'ok':'no'}">${r.ok?'✓':'✗'}</span><b>${esc(r.w)}</b>${r.ok?'':`<span style="color:var(--mute)">you wrote "${esc(r.typed)}"</span>`}</li>`).join('')}</ul>`;
+  reward(right>=9?'Spelling star!':right>=6?'Great spelling!':'Good practice!',`You spelled ${right} of 10 words right the first time.`,G.earned,G.un,'',[['Home',()=>show('home')],['Try this list again',()=>startSpell(G.sl)],['Other lists',()=>$('#gSpell').click()]],list);
 }
 
 /* ---------- stickers ---------- */
@@ -644,7 +685,9 @@ $('#gStick').onclick=()=>{
 /* ---------- grown-ups ---------- */
 $('#grownBtn').onclick=()=>{
   $('#gName').value=P.name;$('#gRate').value=String(P.rate);
-  $('#gStories').innerHTML=`<tr><th>Book</th><th>Times read</th><th>Best quiz</th></tr>`+STORIES.map(s=>{const r=P.stories[s.id];return `<tr><td>${s.title}</td><td class="n">${r?r.reads:0}</td><td class="n">${r?r.best+' of 4':'not yet'}</td></tr>`}).join('');
+  $('#gOpen').checked=!!P.allOpen;
+  $('#gtDaily').innerHTML='<tr><th>Day</th><th>Story</th><th>Spelling</th></tr>'+Array.from({length:14},(_,i)=>{const d=new Date();d.setDate(d.getDate()-i);const t=(P.daily||{})[dayKey(d)]||{};return `<tr><td>${d.toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric'})}</td><td>${t.read?'✓ done':'–'}</td><td>${t.spell?'✓ done':'–'}</td></tr>`}).join('');
+  $('#gStories').innerHTML=`<tr><th>Book</th><th>Times read</th><th>Best quiz</th></tr>`+STORIES.map(s=>{const r=P.stories[s.id];return `<tr><td>Set ${s.set}: ${s.title}</td><td class="n">${r?r.reads:0}</td><td class="n">${r?r.best+' of 4':'not yet'}</td></tr>`}).join('');
   $('#gtSpell').innerHTML=`<tr><th>List</th><th>Best</th><th>Missed last time</th></tr>`+SPELL.map(l=>{const r=P.spell[l.id];const miss=r&&r.last?r.last.filter(x=>!x.ok).map(x=>`${x.w} (wrote "${x.typed}")`).join(', '):'';return `<tr><td>${l.title}</td><td class="n">${r?r.best+' of 10':'not yet'}</td><td>${r?esc(miss||'none'):''}</td></tr>`}).join('');
   $('#gtPop').textContent=P.pop.plays?`Played ${P.pop.plays} ${P.pop.plays===1?'time':'times'}, best ${P.pop.best} of 8. Stars: ${P.stars}.`:`Not played yet. Stars: ${P.stars}.`;
   G.resetArm=false;$('#gReset').textContent='Reset all progress';$('#grown').classList.add('on');
@@ -669,7 +712,7 @@ $('#gtRec').addEventListener('click',async e=>{
   if(sv)saveRec(G.recs[+sv.dataset.save]);
   if(d){const r=G.recs[+d.dataset.del];stopPlay();await DB.del(`${r.story}:${r.page}`);renderRecs()}
 });
-$('#gClose').onclick=()=>{stopPlay();P.name=$('#gName').value.trim()||'Aeisha';P.rate=+$('#gRate').value;save();$('#grown').classList.remove('on');renderHome()};
+$('#gClose').onclick=()=>{stopPlay();P.name=$('#gName').value.trim()||'Aeisha';P.rate=+$('#gRate').value;P.allOpen=$('#gOpen').checked;save();$('#grown').classList.remove('on');renderHome()};
 $('#gReset').onclick=()=>{if(!G.resetArm){G.resetArm=true;$('#gReset').textContent='Tap again to erase everything';return}const n=P.name;P=fresh();P.name=n;save();stopPlay();DB.clear().catch(()=>{});$('#grown').classList.remove('on');renderHome()};
 
 document.fonts&&document.fonts.ready.then(()=>{});
