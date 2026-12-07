@@ -102,7 +102,15 @@ svg{display:block}
 .fb.good{color:var(--ok)}.fb.bad{color:var(--berry)}
 .prog{display:flex;gap:6px;flex-wrap:wrap}
 .prog i{width:18px;height:18px;border-radius:50%;background:var(--line)}
-.prog i.ok{background:var(--sun)}.prog i.no{background:var(--berry)}.prog i.cur{box-shadow:0 0 0 3px var(--berry)}
+.prog i.ok{background:none;display:grid;place-items:center;width:22px;height:22px;color:#f2b600;font:700 24px/1 Fredoka,sans-serif}.prog i.ok::before{content:'★'}
+[hidden]{display:none!important}
+.flystar{position:fixed;z-index:20;pointer-events:none;font:700 110px/1 Fredoka,sans-serif;color:#ffc400;text-shadow:0 4px 0 #e09b00,0 0 30px rgba(255,210,63,.8);transform:translate(-50%,-50%) scale(0)}
+.stars.bump{animation:bump .45s ease-out}
+@keyframes bump{40%{transform:scale(1.35)}}
+.btn.rec{background:#d7263d;color:#fff;box-shadow:0 4px 0 #a51428}
+.btn.rec i{width:12px;height:12px;border-radius:50%;background:#fff;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+#recMsg{flex:1 1 100%}.prog i.no{background:var(--berry)}.prog i.cur{box-shadow:0 0 0 3px var(--berry)}
 .listen{width:120px;height:120px;border-radius:50%;background:var(--berry);color:#fff;display:grid;place-items:center;margin:8px auto 4px;box-shadow:0 6px 0 var(--berry2)}
 .listen svg{width:56px;height:56px}
 .listen:active{transform:translateY(4px);box-shadow:0 2px 0 var(--berry2)}
@@ -189,11 +197,14 @@ td.n{text-align:right;white-space:nowrap}
     <div class="scene" id="scene"></div>
     <div class="page">
       <h2 id="sTitle"></h2>
-      <p class="tip">Tap a word to hear it.</p>
+      <p class="tip">Tap a word to hear it. Tap Record me to read the page out loud.</p>
       <div class="ptext" id="ptext"></div>
       <div class="ctrl">
         <button class="btn yellow" id="readBtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8a5 5 0 010 8M18.5 5.5a8.5 8.5 0 010 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Read to me</span></button>
+        <button class="btn pink" id="recBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span>Record me</span></button>
+        <button class="btn soft" id="playBtn" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg><span>Hear me</span></button>
         <span class="pdots" id="pdots"></span>
+        <p class="tip" id="recMsg" aria-live="polite"></p>
       </div>
       <div class="ctrl" style="margin-top:12px;justify-content:space-between">
         <button class="btn soft" id="pPrev">Back</button>
@@ -258,11 +269,12 @@ td.n{text-align:right;white-space:nowrap}
     <p>Progress is saved on this iPad only. Tip: in Safari, tap Share, then Add to Home Screen, so it opens like an app.</p>
     <div class="two">
       <label class="f">Child's name<input id="gName" maxlength="20" autocomplete="off"></label>
-      <label class="f">Reading voice speed<select id="gRate"><option value=".7">Slow</option><option value=".85">Normal</option><option value="1">Quick</option></select></label>
+      <label class="f">Reading voice speed<select id="gRate"><option value="0.7">Slow</option><option value="0.85">Normal</option><option value="1">Quick</option></select></label>
     </div>
     <h3>Stories</h3><table id="gStories"></table>
-    <h3>Spelling</h3><table id="gSpell"></table>
-    <h3>Word pop</h3><p id="gPop"></p>
+    <h3>Spelling</h3><table id="gtSpell"></table>
+    <h3>Word pop</h3><p id="gtPop"></p>
+    <h3>Her reading recordings</h3><p style="margin:0 0 6px;color:var(--mute)">Saved on this iPad only. Nothing is uploaded.</p><table id="gtRec"></table>
     <div class="ctrl" style="margin-top:18px"><button class="btn pink" id="gClose">Done</button><button class="btn soft" id="gReset">Reset all progress</button></div>
   </div>
 </div>
@@ -409,7 +421,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const KEY='aeisha-reading-v1';
-const fresh=()=>({name:'Aeisha',rate:.85,stars:0,stories:{},spell:{},pop:{plays:0,best:0}});
+const fresh=()=>({name:'Aeisha',rate:.85,stars:0,stories:{},spell:{},pop:{plays:0,best:0},rec:{}});
 let P;try{P=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){P=fresh()}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
 let G={};
@@ -430,8 +442,21 @@ const wordsHTML=t=>(t.match(/[^.!?]+[.!?]+["']?|[^.!?]+$/g)||[t]).map(s=>`<span 
 
 /* ---------- views ---------- */
 const VIEWS=['home','story','quiz','pop','lists','spell','reward','stickers'];
-function show(v,title){stopTalk();VIEWS.forEach(x=>$('#v-'+x).classList.toggle('on',x===v));$('#topT').textContent=title||'Reading Nook';$('#homeBtn').style.visibility=v==='home'?'hidden':'visible';window.scrollTo(0,0);if(v==='home')renderHome()}
+function show(v,title){stopTalk();stopRec();stopPlay();VIEWS.forEach(x=>$('#v-'+x).classList.toggle('on',x===v));$('#topT').textContent=title||'Reading Nook';$('#homeBtn').style.visibility=v==='home'?'hidden':'visible';window.scrollTo(0,0);if(v==='home')renderHome()}
 $('#homeBtn').onclick=()=>show('home');
+let AC=null;
+function chime(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume();const t=AC.currentTime;[[1047,0],[1319,.09],[1568,.18]].forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.16,t+d+.02);g.gain.exponentialRampToValueAtTime(.001,t+d+.4);o.connect(g);g.connect(AC.destination);o.start(t+d);o.stop(t+d+.45)})}catch(e){}}
+function bump(){const p=$('#starPill');p.classList.remove('bump');void p.offsetWidth;p.classList.add('bump')}
+function winStar(el){
+  G.earned=(G.earned||0)+1;G.un=(G.un||[]).concat(addStars(1));chime();
+  const s=document.createElement('div');s.className='flystar';s.textContent='★';document.body.appendChild(s);
+  const r=(el||document.body).getBoundingClientRect(),p=$('#starPill').getBoundingClientRect(),x0=r.left+r.width/2,y0=r.top+Math.min(r.height/2,200),dx=p.left+p.width/2-x0,dy=p.top+p.height/2-y0;
+  s.style.left=x0+'px';s.style.top=y0+'px';
+  if(!s.animate||matchMedia('(prefers-reduced-motion: reduce)').matches){s.remove();bump();return}
+  const a=s.animate([{transform:'translate(-50%,-50%) scale(.2) rotate(-90deg)',opacity:0},{transform:'translate(-50%,-50%) scale(1.5) rotate(0deg)',opacity:1,offset:.3},{transform:'translate(-50%,-50%) scale(1.3)',opacity:1,offset:.55},{transform:`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.25)`,opacity:.8}],{duration:1200,easing:'ease-in-out'});
+  a.onfinish=()=>{s.remove();bump()};
+}
+const newRound=()=>{G.earned=0;G.un=[]};
 function addStars(n){const before=Math.floor(P.stars/5);P.stars+=n;save();$('#starN').textContent=P.stars;const after=Math.min(ANIMALS.length,Math.floor(P.stars/5));const out=[];for(let i=before;i<after;i++)out.push(i);return out}
 function renderHome(){
   $('#hi').textContent=`Hi, ${P.name||'reader'}!`;$('#starN').textContent=P.stars;
@@ -448,7 +473,53 @@ function renderPage(){
   const s=G.story,n=s.pages.length;$('#ptext').innerHTML=wordsHTML(s.pages[G.page]);
   $('#pdots').innerHTML=s.pages.map((_,i)=>`<i class="${i===G.page?'on':''}"></i>`).join('');
   $('#pPrev').disabled=G.page===0;$('#pNext').textContent=G.page===n-1?'Questions':'Next page';
+  stopRec();stopPlay();$('#recMsg').textContent='';renderRec();
 }
+
+/* ---------- recording her reading (kept in this browser only) ---------- */
+const DB={p:null,
+  open(){return this.p||(this.p=new Promise((res,rej)=>{const r=indexedDB.open('aeisha-recordings',1);r.onupgradeneeded=()=>r.result.createObjectStore('rec');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
+  async run(mode,fn){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction('rec',mode),q=fn(t.objectStore('rec'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})},
+  put(k,v){return this.run('readwrite',s=>s.put(v,k))},get(k){return this.run('readonly',s=>s.get(k))},
+  all(){return this.run('readonly',s=>s.getAll())},del(k){return this.run('readwrite',s=>s.delete(k))},clear(){return this.run('readwrite',s=>s.clear())}};
+const recKey=()=>`${G.story.id}:${G.page}`;
+let player=null;
+function stopPlay(){if(player){player.pause();URL.revokeObjectURL(player.src);player=null}}
+function playBlob(blob){stopTalk();stopPlay();player=new Audio(URL.createObjectURL(blob));player.play().catch(()=>{})}
+async function renderRec(){
+  const key=recKey();let r=null;try{r=await DB.get(key)}catch(e){}
+  if(!G.story||key!==recKey())return;
+  const pb=$('#playBtn');pb.hidden=!r;if(r){pb.querySelector('span').textContent=`Hear me (${r.secs}s)`;pb.onclick=()=>playBlob(r.blob)}
+  if(!G.mr)$('#recBtn').innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span>${r?'Record again':'Record me'}</span>`;
+}
+function stopRec(){if(G.mr&&G.mr.state!=='inactive')G.mr.stop()}
+$('#recBtn').onclick=async()=>{
+  if(G.mr){stopRec();return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){$('#recMsg').textContent='Recording does not work in this browser. Try Safari on the iPad.';return}
+  stopTalk();stopPlay();
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){$('#recMsg').textContent='The microphone is not allowed. A grown-up can turn it on: tap "aA" in the Safari address bar, then Website Settings, then Microphone.';return}
+  const type=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
+  const mr=new MediaRecorder(stream,type?{mimeType:type}:undefined),chunks=[],key=recKey(),page=G.page,story=G.story.id,t0=Date.now();
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  mr.onstop=async()=>{
+    stream.getTracks().forEach(t=>t.stop());clearTimeout(G.recLimit);clearInterval(G.recTick);G.mr=null;
+    const secs=Math.round((Date.now()-t0)/1000);
+    if(secs<1||!chunks.length){$('#recMsg').textContent='That was too short. Tap Record me and read the page.';renderRec();return}
+    const blob=new Blob(chunks,{type:mr.mimeType||type||'audio/mp4'});
+    try{await DB.put(key,{blob,secs,story,page,at:Date.now()})}catch(e){$('#recMsg').textContent='The recording could not be saved on this iPad.';renderRec();return}
+    if(G.story&&G.story.id===story&&G.page===page){
+      $('#recMsg').textContent='Saved! Tap Hear me to listen to yourself.';
+      if(!P.rec[key]){P.rec[key]=1;save();G.earned=0;G.un=[];winStar($('#recBtn'));const u=G.un;if(u.length)$('#recMsg').textContent=`Saved! You earned a star and a new sticker: ${ANIMALS[u[0]][0]}!`;else $('#recMsg').textContent='Saved! You earned a star for reading out loud.'}
+    }else if(!P.rec[key]){P.rec[key]=1;addStars(1)}
+    renderRec();
+  };
+  mr.start();G.mr=mr;
+  const btn=$('#recBtn');btn.classList.add('rec');btn.innerHTML='<i></i><span>Stop 0:00</span>';
+  G.recTick=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);btn.querySelector('span').textContent=`Stop ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`},500);
+  G.recLimit=setTimeout(stopRec,120000);
+  $('#recMsg').textContent='Recording. Read the page out loud, then tap Stop.';
+  mr.addEventListener('stop',()=>btn.classList.remove('rec'));
+};
 function setReadBtn(){const b=$('#readBtn span');if(b)b.textContent=G.reading?'Stop':'Read to me'}
 $('#readBtn').onclick=()=>{
   if(G.reading){stopTalk();return}
@@ -460,7 +531,7 @@ $('#pPrev').onclick=()=>{if(G.page>0){stopTalk();G.page--;renderPage()}};
 $('#pNext').onclick=()=>{stopTalk();if(G.page<G.story.pages.length-1){G.page++;renderPage();window.scrollTo(0,0)}else startQuiz()};
 
 /* ---------- quiz ---------- */
-function startQuiz(){G.q=0;G.qr=[];show('quiz',G.story.title+': questions');renderQ()}
+function startQuiz(){G.q=0;G.qr=[];newRound();show('quiz',G.story.title+': questions');renderQ()}
 function renderQ(){
   const qq=G.story.quiz[G.q];G.opts=shuffle(qq.slice(1).map((t,i)=>({t,ok:i===0})));G.tried=false;G.locked=false;
   $('#qNum').textContent=`Question ${G.q+1} of ${G.story.quiz.length}`;
@@ -472,15 +543,14 @@ function renderQ(){
 $('#qHear').onclick=()=>speak(G.story.quiz[G.q][0]+' '+G.opts.map((o,i)=>'ABC'[i]+'. '+o.t+'.').join(' '));
 $('#qOpts').addEventListener('click',e=>{
   const b=e.target.closest('.opt');if(!b||G.locked)return;const o=G.opts[+b.dataset.i];
-  if(o.ok){G.locked=true;b.classList.add('right');G.qr[G.q]=!G.tried;$('#qFb').textContent=G.tried?'Yes, that\'s it!':'Correct! ★';$('#qFb').className='fb good';speak(G.tried?'Yes!':'Correct!');
+  if(o.ok){G.locked=true;b.classList.add('right');G.qr[G.q]=!G.tried;$('#qFb').textContent=G.tried?'Yes, that\'s it!':'Correct! ★';$('#qFb').className='fb good';speak(G.tried?'Yes!':'Correct! You get a star!');if(!G.tried){winStar(b);$('#qProg').children[G.q].className='ok'}
     setTimeout(()=>{G.q++;if(G.q<G.story.quiz.length)renderQ();else endQuiz()},1300)}
   else{G.tried=true;b.classList.add('wrong','shake');$('#qFb').textContent='Not that one. Try again!';$('#qFb').className='fb bad';speak('Try again')}
 });
 function endQuiz(){
   const right=G.qr.filter(Boolean).length,id=G.story.id,prev=P.stories[id]||{best:0,reads:0};
-  const earned=Math.max(0,right-prev.best);P.stories[id]={best:Math.max(prev.best,right),reads:prev.reads+1,last:right};
-  const un=addStars(earned);
-  reward(right===4?'Super reading!':right>=2?'Great job!':'Good try!',`You got ${right} out of 4 questions right on the first try.`,earned,un,earned?'':`You already have ${prev.best} stars for this book. Get more right to earn more.`,[['Read it again',()=>openStory(id)],['Back to the shelf',()=>show('home')]]);
+  P.stories[id]={best:Math.max(prev.best,right),reads:prev.reads+1,last:right};save();
+  reward(right===4?'Super reading!':right>=2?'Great job!':'Good try!',`You got ${right} out of 4 questions right on the first try.`,G.earned,G.un,'',[['Read it again',()=>openStory(id)],['Back to the shelf',()=>show('home')]]);
 }
 
 /* ---------- reward ---------- */
@@ -492,7 +562,7 @@ function reward(title,line,earned,un,note,btns,extra){
 }
 
 /* ---------- word pop ---------- */
-$('#gPop').onclick=()=>{G.pw=shuffle(SIGHT).slice(0,8);G.pi=0;G.pr=[];show('pop','Word pop');renderPop()};
+$('#gPop').onclick=()=>{G.pw=shuffle(SIGHT).slice(0,8);G.pi=0;G.pr=[];newRound();show('pop','Word pop');renderPop()};
 function renderPop(){
   const t=G.pw[G.pi];const others=shuffle(SIGHT.filter(w=>w!==t));const near=others.filter(w=>w[0]===t[0]).slice(0,1);
   G.popt=shuffle([t,...near,...others.filter(w=>!near.includes(w))].slice(0,4));G.ptried=false;G.plock=false;
@@ -505,14 +575,13 @@ function renderPop(){
 $('#popHear').onclick=()=>speak(G.pw[G.pi],null,.75);
 $('#bubbles').addEventListener('click',e=>{
   const b=e.target.closest('.bub');if(!b||G.plock)return;const w=b.dataset.p,t=G.pw[G.pi];
-  if(w===t){G.plock=true;G.pr[G.pi]=!G.ptried;b.classList.add('pop');$('#popFb').textContent='Pop! You found it!';$('#popFb').className='fb good';speak(t);
+  if(w===t){G.plock=true;G.pr[G.pi]=!G.ptried;if(!G.ptried){winStar(b);$('#popProg').children[G.pi].className='ok'}b.classList.add('pop');$('#popFb').textContent=G.ptried?'Pop! You found it!':'Pop! You found it! ★';$('#popFb').className='fb good';speak(t);
     setTimeout(()=>{G.pi++;if(G.pi<G.pw.length)renderPop();else endPop()},1100)}
   else{G.ptried=true;b.classList.add('shake');setTimeout(()=>b.classList.remove('shake'),450);$('#popFb').textContent=`That one says "${w}". Try again!`;$('#popFb').className='fb bad';speak(`That says ${w}. Find ${t}.`)}
 });
 function endPop(){
-  const right=G.pr.filter(Boolean).length,earned=Math.floor(right/2);P.pop.plays++;P.pop.best=Math.max(P.pop.best,right);P.pop.last=right;
-  const un=addStars(earned);
-  reward(right>=7?'Word wizard!':'Nice popping!',`You found ${right} of 8 words on the first try.`,earned,un,'',[['Play again',()=>$('#gPop').click()],['Home',()=>show('home')]]);
+  const right=G.pr.filter(Boolean).length;P.pop.plays++;P.pop.best=Math.max(P.pop.best,right);P.pop.last=right;save();
+  reward(right>=7?'Word wizard!':'Nice popping!',`You found ${right} of 8 words on the first try.`,G.earned,G.un,'',[['Play again',()=>$('#gPop').click()],['Home',()=>show('home')]]);
 }
 
 /* ---------- spelling ---------- */
@@ -520,7 +589,7 @@ $('#gSpell').onclick=()=>{
   show('lists','Spelling test');
   $('#lists').innerHTML=SPELL.map(l=>{const r=P.spell[l.id];return `<button class="list" data-l="${l.id}"><h3>${l.title}</h3><span>${l.hint} and more</span>${r?`<em>Best: ${r.best} of 10</em>`:''}</button>`}).join('');
 };
-$('#lists').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;const l=SPELL.find(x=>x.id===b.dataset.l);G.sl=l;G.sw=shuffle(l.words);G.si=0;G.sres=[];show('spell','Spelling: '+l.title);renderSpell(true)});
+$('#lists').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;const l=SPELL.find(x=>x.id===b.dataset.l);G.sl=l;G.sw=shuffle(l.words);G.si=0;G.sres=[];newRound();show('spell','Spelling: '+l.title);renderSpell(true)});
 const ROWS=['qwertyuiop','asdfghjkl','zxcvbnm'];
 $('#kb').innerHTML=ROWS.map((r,i)=>`<div class="kr">${[...r].map(c=>`<button class="k" data-k="${c}">${c}</button>`).join('')}${i===2?`<button class="k wide" data-k="del" aria-label="Delete">⌫</button>`:''}</div>`).join('')+`<div class="kr"><button class="k wide" data-k="'" style="max-width:80px">'</button><button class="k wide go" data-k="ok" style="max-width:260px">Check</button></div>`;
 function sayWord(){const [w,s]=G.sw[G.si];speak(`${w}. ${s} ${w}.`)}
@@ -546,7 +615,7 @@ function spKey(k){
   if(k!=='ok'){if(G.typed.length<w.length+3){G.typed+=k;drawSlots()}return}
   if(!G.typed)return;
   if(G.typed===w){
-    if(G.stage==='first'){G.sres[G.si]={w,typed:G.typed,ok:true};$('#spFb').textContent='Perfect spelling! ★';}
+    if(G.stage==='first'){G.sres[G.si]={w,typed:G.typed,ok:true};$('#spFb').textContent='Perfect spelling! ★';winStar($('#slots'));$('#spProg').children[G.si].className='ok'}
     else $('#spFb').textContent='Yes! Now you know it.';
     $('#spFb').className='fb good';drawSlots(true);G.stage='done';speak(`${[...w].join(', ')}. ${w}. Great!`);
     setTimeout(()=>{G.si++;if(G.si<G.sw.length)renderSpell(true);else endSpell()},1900);
@@ -561,10 +630,9 @@ function spKey(k){
 }
 function endSpell(){
   const right=G.sres.filter(r=>r.ok).length,id=G.sl.id,prev=P.spell[id]||{best:0,tries:0};
-  P.spell[id]={best:Math.max(prev.best,right),tries:prev.tries+1,last:G.sres,at:Date.now()};
-  const un=addStars(right);
+  P.spell[id]={best:Math.max(prev.best,right),tries:prev.tries+1,last:G.sres,at:Date.now()};save();
   const list=`<ul class="results">${G.sres.map(r=>`<li><span class="mk ${r.ok?'ok':'no'}">${r.ok?'✓':'✗'}</span><b>${esc(r.w)}</b>${r.ok?'':`<span style="color:var(--mute)">you wrote "${esc(r.typed)}"</span>`}</li>`).join('')}</ul>`;
-  reward(right>=9?'Spelling star!':right>=6?'Great spelling!':'Good practice!',`You spelled ${right} of 10 words right the first time.`,right,un,'',[['Try this list again',()=>{G.sw=shuffle(G.sl.words);G.si=0;G.sres=[];show('spell','Spelling: '+G.sl.title);renderSpell(true)}],['Other lists',()=>$('#gSpell').click()]],list);
+  reward(right>=9?'Spelling star!':right>=6?'Great spelling!':'Good practice!',`You spelled ${right} of 10 words right the first time.`,G.earned,G.un,'',[['Try this list again',()=>{G.sw=shuffle(G.sl.words);G.si=0;G.sres=[];newRound();show('spell','Spelling: '+G.sl.title);renderSpell(true)}],['Other lists',()=>$('#gSpell').click()]],list);
 }
 
 /* ---------- stickers ---------- */
@@ -577,12 +645,23 @@ $('#gStick').onclick=()=>{
 $('#grownBtn').onclick=()=>{
   $('#gName').value=P.name;$('#gRate').value=String(P.rate);
   $('#gStories').innerHTML=`<tr><th>Book</th><th>Times read</th><th>Best quiz</th></tr>`+STORIES.map(s=>{const r=P.stories[s.id];return `<tr><td>${s.title}</td><td class="n">${r?r.reads:0}</td><td class="n">${r?r.best+' of 4':'not yet'}</td></tr>`}).join('');
-  $('#gSpell').innerHTML=`<tr><th>List</th><th>Best</th><th>Missed last time</th></tr>`+SPELL.map(l=>{const r=P.spell[l.id];const miss=r&&r.last?r.last.filter(x=>!x.ok).map(x=>`${x.w} (wrote "${x.typed}")`).join(', '):'';return `<tr><td>${l.title}</td><td class="n">${r?r.best+' of 10':'not yet'}</td><td>${r?esc(miss||'none'):''}</td></tr>`}).join('');
-  $('#gPop').textContent=P.pop.plays?`Played ${P.pop.plays} ${P.pop.plays===1?'time':'times'}, best ${P.pop.best} of 8. Stars: ${P.stars}.`:`Not played yet. Stars: ${P.stars}.`;
+  $('#gtSpell').innerHTML=`<tr><th>List</th><th>Best</th><th>Missed last time</th></tr>`+SPELL.map(l=>{const r=P.spell[l.id];const miss=r&&r.last?r.last.filter(x=>!x.ok).map(x=>`${x.w} (wrote "${x.typed}")`).join(', '):'';return `<tr><td>${l.title}</td><td class="n">${r?r.best+' of 10':'not yet'}</td><td>${r?esc(miss||'none'):''}</td></tr>`}).join('');
+  $('#gtPop').textContent=P.pop.plays?`Played ${P.pop.plays} ${P.pop.plays===1?'time':'times'}, best ${P.pop.best} of 8. Stars: ${P.stars}.`:`Not played yet. Stars: ${P.stars}.`;
   G.resetArm=false;$('#gReset').textContent='Reset all progress';$('#grown').classList.add('on');
+  renderRecs();
 };
-$('#gClose').onclick=()=>{P.name=$('#gName').value.trim()||'Aeisha';P.rate=+$('#gRate').value;save();$('#grown').classList.remove('on');renderHome()};
-$('#gReset').onclick=()=>{if(!G.resetArm){G.resetArm=true;$('#gReset').textContent='Tap again to erase everything';return}const n=P.name;P=fresh();P.name=n;save();$('#grown').classList.remove('on');renderHome()};
+async function renderRecs(){
+  let all=[];try{all=await DB.all()}catch(e){}
+  all.sort((a,b)=>b.at-a.at);G.recs=all;
+  $('#gtRec').innerHTML=all.length?`<tr><th>Book and page</th><th>When</th><th>Length</th><th></th></tr>`+all.map((r,i)=>{const s=STORIES.find(x=>x.id===r.story);return `<tr><td>${esc(s?s.title:r.story)}, page ${r.page+1}</td><td>${new Date(r.at).toLocaleString('en-CA',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</td><td class="n">${r.secs}s</td><td class="n"><button class="btn soft" style="min-height:44px;font-size:16px" data-play="${i}">Play</button> <button class="btn soft" style="min-height:44px;font-size:16px" data-del="${i}">Delete</button></td></tr>`}).join(''):'<tr><td>No recordings yet. She can tap Record me on any story page.</td></tr>';
+}
+$('#gtRec').addEventListener('click',async e=>{
+  const p=e.target.closest('[data-play]'),d=e.target.closest('[data-del]');
+  if(p)playBlob(G.recs[+p.dataset.play].blob);
+  if(d){const r=G.recs[+d.dataset.del];stopPlay();await DB.del(`${r.story}:${r.page}`);renderRecs()}
+});
+$('#gClose').onclick=()=>{stopPlay();P.name=$('#gName').value.trim()||'Aeisha';P.rate=+$('#gRate').value;save();$('#grown').classList.remove('on');renderHome()};
+$('#gReset').onclick=()=>{if(!G.resetArm){G.resetArm=true;$('#gReset').textContent='Tap again to erase everything';return}const n=P.name;P=fresh();P.name=n;save();stopPlay();DB.clear().catch(()=>{});$('#grown').classList.remove('on');renderHome()};
 
 document.fonts&&document.fonts.ready.then(()=>{});
 show('home');
