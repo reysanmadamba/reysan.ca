@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Reading Room">
+<title>Alessi's Reading Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700;800&display=swap">
+<style>
+/* VOICE everyday learning for a Grade 5 reader: confident, a little grown-up, still fun
+   IDEA a reading room with a shelf of field notes and stories, and a level-up badge case
+   PICTURE each text's own illustrated scene; the shelf of covers is the home screen
+   COLOUR deep plum ground, white pages, coral for main actions, lemon for points
+   TYPE Lexend throughout (built for reading ease), heavy weights for titles
+   LAYOUT home: level card, shelf, activities; reading: picture left and text right on a landscape iPad, stacked in portrait */
+:root{color-scheme:light dark;--bg:light-dark(#3b1d58,#1f0f30);--deep:light-dark(#2c1445,#160a23);--card:light-dark(#ffffff,#2d1c45);--ink:light-dark(#1f1730,#f4efff);--mute:light-dark(#66597c,#b8aacd);--line:light-dark(#e8e1f2,#45335f);--coral:#ff6b4a;--coral2:#d94c2e;--lemon:#ffd84a;--ok:#12a39a;--bad:#e5484d}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font:18px/1.55 Lexend,"Segoe UI",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;touch-action:manipulation}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--lemon);outline-offset:3px}
+h1,h2,h3{font-weight:800;line-height:1.08;letter-spacing:-.02em;margin:0}
+svg{display:block}
+[hidden]{display:none!important}
+.top{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:10px;padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));padding-top:max(10px,env(safe-area-inset-top));background:var(--deep);color:#fff}
+.top h1{font-size:20px;flex:1}
+.ib{width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.14);display:grid;place-items:center;color:#fff}
+.ib svg{width:24px;height:24px}
+.math{min-height:44px;padding:0 14px;border-radius:22px;background:rgba(255,255,255,.14);color:#fff;font-weight:700;font-size:15px;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap}
+.pts{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:22px;background:var(--lemon);color:#3a2a00;font-weight:800;font-size:18px;white-space:nowrap}
+.pts.bump{animation:bump .45s ease-out}
+@keyframes bump{40%{transform:scale(1.3)}}
+.wrap{max-width:1180px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left))}
+.view{display:none}
+.view.on{display:block;animation:in .25s ease-out}
+@keyframes in{from{transform:translateY(10px)}}
+.hello{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;align-items:center;color:#fff;margin-bottom:8px}
+.hello h2{font-size:clamp(34px,5.5vw,52px)}
+.hello p{margin:8px 0 0;font-size:18px;opacity:.9}
+.lvl{background:var(--card);color:var(--ink);border-radius:20px;padding:16px 18px;display:grid;gap:6px}
+.lvl b{font-size:22px}
+.lvl small{color:var(--mute);font-size:15px}
+.bar{height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--coral),var(--lemon));border-radius:7px}
+.sec{color:#fff;font-size:26px;margin:26px 0 12px}
+.shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.book{background:var(--card);border-radius:18px;overflow:hidden;text-align:left;color:var(--ink);box-shadow:0 5px 0 rgba(0,0,0,.25);display:flex;flex-direction:column}
+.book:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.book .art{aspect-ratio:400/240;overflow:hidden}
+.book .art svg{width:100%;height:100%}
+.book .bt{padding:10px 14px 14px;display:grid;gap:3px}
+.book h3{font-size:20px}
+.tag{font-size:13px;color:var(--mute);font-weight:700}
+.score{font-size:14px;font-weight:700;color:var(--ok)}
+.new{display:inline-block;background:var(--coral);color:#fff;border-radius:10px;padding:0 8px;font-size:13px;font-weight:700;justify-self:start}
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.act{display:flex;gap:14px;align-items:center;text-align:left;background:var(--card);color:var(--ink);border-radius:18px;padding:16px;box-shadow:0 5px 0 rgba(0,0,0,.25);min-height:104px}
+.act .ic{width:64px;height:64px;flex:none;border-radius:16px;display:grid;place-items:center;font-weight:800;font-size:22px;color:#fff}
+.act h3{font-size:21px}
+.act p{margin:2px 0 0;font-size:15px;color:var(--mute)}
+.grown{margin-top:26px;color:#fff;text-decoration:underline;font-size:15px;min-height:44px}
+.read{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:18px;align-items:stretch;min-height:min(calc(100svh - 120px),780px)}
+.scene{border-radius:22px;overflow:hidden;background:#fff;min-height:280px;box-shadow:0 5px 0 rgba(0,0,0,.25)}
+.scene svg{width:100%;height:100%}
+.page{background:var(--card);border-radius:22px;padding:clamp(18px,3vw,30px);display:flex;flex-direction:column;box-shadow:0 5px 0 rgba(0,0,0,.25)}
+.page h2{font-size:28px}
+.tip{font-size:14px;color:var(--mute);margin:4px 0 0}
+.ptext{font-size:clamp(20px,2.1vw,24px);line-height:1.75;margin:12px 0 16px;flex:1}
+.w{border-radius:6px;cursor:pointer}
+.w.g{text-decoration:underline dotted var(--coral);text-decoration-thickness:2px;text-underline-offset:4px}
+.w.say{background:var(--lemon);color:#1f1730}
+.s.reading{background:color-mix(in srgb,var(--lemon) 38%,transparent);border-radius:6px}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{min-height:54px;padding:0 20px;border-radius:16px;font-weight:700;font-size:18px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.btn svg{width:22px;height:22px}
+.coral{background:var(--coral);color:#fff;box-shadow:0 4px 0 var(--coral2)}
+.lemon{background:var(--lemon);color:#3a2a00;box-shadow:0 4px 0 #d4ad16}
+.soft{background:var(--line);color:var(--ink)}
+.btn:active{transform:translateY(3px);box-shadow:none}
+.btn:disabled{opacity:.4}
+.btn.rec{background:var(--bad);color:#fff;box-shadow:0 4px 0 #a82a2e}
+.btn.rec i{width:12px;height:12px;border-radius:50%;background:#fff;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+.pdots{display:flex;gap:6px;margin-left:auto}
+.pdots i{width:11px;height:11px;border-radius:50%;background:var(--line)}
+.pdots i.on{background:var(--coral)}
+#recMsg{flex:1 1 100%}
+.def{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(620px,calc(100% - 32px));background:var(--ink);color:var(--card);border-radius:18px;padding:14px 18px;z-index:8;font-size:18px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.def b{font-size:22px;margin-right:8px}
+.panel{background:var(--card);border-radius:24px;padding:clamp(18px,3vw,34px);max-width:880px;margin:0 auto;box-shadow:0 5px 0 rgba(0,0,0,.25)}
+.qhead{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.qnum{font-weight:700;font-size:16px;color:var(--mute)}
+.prog{display:flex;gap:6px;flex-wrap:wrap}
+.prog i{width:16px;height:16px;border-radius:50%;background:var(--line)}
+.prog i.ok{background:var(--ok)}.prog i.no{background:var(--bad)}.prog i.half{background:var(--lemon)}.prog i.cur{box-shadow:0 0 0 3px var(--coral)}
+.q{font-size:clamp(22px,2.8vw,28px);font-weight:700;margin:14px 0 18px;line-height:1.4}
+.opts{display:grid;gap:12px}
+.opt{min-height:64px;border-radius:16px;border:3px solid var(--line);text-align:left;padding:10px 16px;font-size:20px;font-weight:600;display:flex;align-items:center;gap:14px}
+.opt b{width:36px;height:36px;flex:none;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:17px}
+.opt.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.opt.right b{background:var(--ok);color:#fff}
+.opt.wrong{border-color:var(--bad);opacity:.55}
+.shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-5px)}}
+.fb{min-height:1.5em;margin:14px 0 0;font-weight:700;font-size:20px}
+.fb.good{color:var(--ok)}.fb.bad{color:var(--bad)}
+.why{margin:10px 0 0;padding:12px 16px;border-radius:14px;background:color-mix(in srgb,var(--lemon) 22%,transparent);font-size:17px}
+.lists{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.list{background:var(--card);color:var(--ink);border-radius:18px;padding:16px;text-align:left;box-shadow:0 5px 0 rgba(0,0,0,.25);display:grid;gap:4px}
+.list h3{font-size:20px}
+.list span{font-size:15px;color:var(--mute)}
+.list em{font-style:normal;font-size:14px;font-weight:700;color:var(--ok)}
+.listen{width:104px;height:104px;border-radius:50%;background:var(--coral);color:#fff;display:grid;place-items:center;margin:8px auto 4px;box-shadow:0 6px 0 var(--coral2)}
+.listen svg{width:48px;height:48px}
+.listen:active{transform:translateY(4px);box-shadow:0 2px 0 var(--coral2)}
+.typed{display:flex;justify-content:center;margin:18px 0 6px}
+.typed span{min-width:min(420px,100%);min-height:64px;border-bottom:4px solid var(--coral);font-size:clamp(30px,4.5vw,42px);font-weight:600;letter-spacing:2px;text-align:center;padding:0 10px}
+.typed span.good{border-color:var(--ok);color:var(--ok)}.typed span.bad{border-color:var(--bad);color:var(--bad)}
+.answer{text-align:center;font-size:19px;margin:6px 0 0}
+.answer b{font-size:30px;letter-spacing:2px}
+.kb{display:grid;gap:8px;margin-top:16px}
+.kr{display:flex;justify-content:center;gap:6px}
+.k{flex:1;max-width:64px;min-height:56px;border-radius:12px;background:var(--line);font-weight:600;font-size:24px;box-shadow:0 3px 0 rgba(0,0,0,.18)}
+.k:active{transform:translateY(2px);box-shadow:none}
+.k.wide{max-width:150px;flex:2;font-size:17px;font-weight:700}
+.k.go{background:var(--coral);color:#fff}
+.reward{text-align:center}
+.reward h2{font-size:clamp(34px,5.5vw,50px);margin:6px 0}
+.bigpts{font-size:54px;font-weight:800;color:#e5a800;margin:6px 0}
+.results{text-align:left;margin:16px auto 0;max-width:540px;list-style:none;padding:0}
+.results li{display:flex;gap:12px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line);font-size:18px}
+.results .mk{font-weight:800;width:1.4em}.results .ok{color:var(--ok)}.results .no{color:var(--bad)}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.bdg{background:var(--card);border-radius:18px;padding:14px;display:grid;justify-items:center;text-align:center;gap:4px;color:var(--ink)}
+.bdg svg{width:96px;height:110px}
+.bdg b{font-size:17px}
+.bdg span{font-size:14px;color:var(--mute)}
+.bdg.locked svg{filter:grayscale(1);opacity:.35}
+.newb{display:inline-grid;justify-items:center;gap:4px;margin:8px;padding:12px 20px;border-radius:18px;background:color-mix(in srgb,var(--lemon) 25%,transparent)}
+.newb svg{width:84px;height:96px;animation:spin .8s ease-out}
+@keyframes spin{from{transform:scale(.2) rotate(-200deg)}}
+.fly{position:fixed;z-index:20;pointer-events:none;font-weight:800;font-size:46px;color:#ffcc1a;text-shadow:0 3px 0 #b07f00,0 0 24px rgba(255,216,74,.7);transform:translate(-50%,-50%)}
+.toast{position:fixed;top:calc(74px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:9;background:var(--lemon);color:#3a2a00;font-weight:800;padding:10px 18px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.over{position:fixed;inset:0;background:rgba(10,4,20,.6);display:none;place-items:center;padding:16px;z-index:10}
+.over.on{display:grid}
+.dlg{background:var(--card);color:var(--ink);border-radius:22px;width:min(760px,100%);max-height:100%;overflow:auto;padding:clamp(18px,3vw,30px);font-size:16px}
+.dlg h2{font-size:28px}
+.dlg h3{font-size:19px;margin:20px 0 6px}
+.f{display:grid;gap:4px;font-weight:700;color:var(--mute);font-size:14px}
+.f input,.f select{min-height:46px;border-radius:12px;border:2px solid var(--line);background:transparent;padding:0 12px;font-size:16px;color:var(--ink)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{text-align:left;padding:6px 4px;border-top:1px solid var(--line);vertical-align:top}
+td.n{text-align:right;white-space:nowrap}
+.sm{min-height:44px;font-size:15px;padding:0 12px}
+@media (max-width:900px){.shelf{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:900px) and (orientation:portrait),(max-width:700px){.read{grid-template-columns:minmax(0,1fr);min-height:0}.scene{min-height:0;aspect-ratio:400/220}}
+@media (max-width:640px){.hello{grid-template-columns:minmax(0,1fr)}.top h1{font-size:16px}.shelf{grid-template-columns:minmax(0,1fr)}.k{min-height:48px;font-size:20px}.kr{gap:4px}.btn{font-size:16px;padding:0 14px}.math span{display:none}}
+@media (prefers-reduced-motion:reduce){.view.on,.newb svg,.shake,.pts.bump{animation:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <button class="ib" id="homeBtn" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></button>
+  <h1 id="topT">Reading Room</h1>
+  <a class="math" href="../">Math<span>&nbsp;tests</span></a>
+  <div class="pts" id="ptsPill"><span id="ptsN">0</span>&nbsp;pts</div>
+</header>
+<div class="wrap">
+
+<section class="view on" id="v-home">
+  <div class="hello">
+    <div><h2 id="hi">Hi, Alessi!</h2><p>Read a story or an article, answer the questions, and level up. Tap any word to hear it. Words with a dotted line also show their meaning.</p></div>
+    <div class="lvl" id="lvlBox"></div>
+  </div>
+  <h2 class="sec">Reading shelf</h2>
+  <div class="shelf" id="shelf"></div>
+  <h2 class="sec">Practice</h2>
+  <div class="acts">
+    <button class="act" id="aSpell"><span class="ic" style="background:#ff6b4a">Aa</span><span><h3>Spelling test</h3><p>Prefixes, homophones, Canadian spelling and more</p></span></button>
+    <button class="act" id="aVocab"><span class="ic" style="background:#12a39a">?!</span><span><h3>Word meanings</h3><p>Match each meaning to the right word</p></span></button>
+    <button class="act" id="aBadges"><span class="ic" style="background:#e5a800" id="bdgCount">0</span><span><h3>Badges</h3><p id="bdgLine">See what you have earned</p></span></button>
+  </div>
+  <button class="grown" id="grownBtn">For grown-ups: progress, recordings and settings</button>
+</section>
+
+<section class="view" id="v-story">
+  <div class="read">
+    <div class="scene" id="scene"></div>
+    <div class="page">
+      <h2 id="sTitle"></h2>
+      <p class="tip">Tap a word to hear it. Dotted words show their meaning. Record yourself reading to earn points.</p>
+      <div class="ptext" id="ptext"></div>
+      <div class="ctrl">
+        <button class="btn lemon" id="readBtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8a5 5 0 010 8M18.5 5.5a8.5 8.5 0 010 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Read to me</span></button>
+        <button class="btn coral" id="recBtn"></button>
+        <button class="btn soft" id="playBtn" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg><span>Hear me</span></button>
+        <span class="pdots" id="pdots"></span>
+        <p class="tip" id="recMsg" aria-live="polite"></p>
+      </div>
+      <div class="ctrl" style="margin-top:12px;justify-content:space-between">
+        <button class="btn soft" id="pPrev">Back</button>
+        <button class="btn coral" id="pNext">Next page</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-quiz">
+  <div class="panel">
+    <div class="qhead"><span class="qnum" id="qNum"></span><div class="prog" id="qProg"></div></div>
+    <div class="q" id="qText"></div>
+    <div class="opts" id="qOpts"></div>
+    <p class="fb" id="qFb" aria-live="polite"></p>
+    <div id="qWhy"></div>
+    <div class="ctrl" style="margin-top:14px;justify-content:space-between"><button class="btn soft" id="qHear">Read it to me</button><button class="btn soft" id="qLook">Look back at the text</button><button class="btn coral" id="qNext" hidden>Next question</button></div>
+  </div>
+</section>
+
+<section class="view" id="v-vocab">
+  <div class="panel">
+    <div class="qhead"><span class="qnum" id="vNum"></span><div class="prog" id="vProg"></div></div>
+    <p class="tip" style="margin-top:12px">Which word means this?</p>
+    <div class="q" id="vText"></div>
+    <div class="opts" id="vOpts"></div>
+    <p class="fb" id="vFb" aria-live="polite"></p>
+  </div>
+</section>
+
+<section class="view" id="v-lists">
+  <h2 class="sec" style="margin-top:4px">Spelling test</h2>
+  <p style="color:#fff;margin:-4px 0 16px">Pick a list. You will hear each word and a sentence that uses it.</p>
+  <div class="lists" id="lists"></div>
+</section>
+
+<section class="view" id="v-spell">
+  <div class="panel" style="text-align:center">
+    <div class="qhead"><span class="qnum" id="spNum"></span><div class="prog" id="spProg"></div></div>
+    <button class="listen" id="spHear" aria-label="Hear the word"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8a5 5 0 010 8M18.5 5.5a8.5 8.5 0 010 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <div class="ctrl" style="justify-content:center"><button class="btn soft" id="spSent">Hear it in a sentence</button></div>
+    <div class="typed"><span id="typed"></span></div>
+    <div id="spShow"></div>
+    <p class="fb" id="spFb" aria-live="polite"></p>
+    <div class="kb" id="kb"></div>
+  </div>
+</section>
+
+<section class="view" id="v-reward"><div class="panel reward" id="reward"></div></section>
+
+<section class="view" id="v-badges">
+  <h2 class="sec" style="margin-top:4px">Badges</h2>
+  <p style="color:#fff;margin:-4px 0 16px" id="lvlLine"></p>
+  <div class="badges" id="badgeGrid"></div>
+</section>
+</div>
+
+<div class="def" id="def" hidden></div>
+
+<div class="over" id="grown" role="dialog" aria-modal="true" aria-labelledby="gT">
+  <div class="dlg">
+    <h2 id="gT">For grown-ups</h2>
+    <p>Progress is saved on this iPad only. Tip: in Safari tap Share, then Add to Home Screen, so it opens like an app.</p>
+    <div class="two">
+      <label class="f">Reader's name<input id="gName" maxlength="20" autocomplete="off"></label>
+      <label class="f">Reading voice speed<select id="gRate"><option value="0.8">Slow</option><option value="0.95">Normal</option><option value="1.1">Quick</option></select></label>
+    </div>
+    <h3>Reading</h3><div class="scroll"><table id="gtRead"></table></div>
+    <h3>Spelling</h3><div class="scroll"><table id="gtSpell"></table></div>
+    <h3>Word meanings</h3><p id="gtVocab"></p>
+    <h3>Reading-aloud recordings</h3>
+    <p style="margin:0 0 6px;color:var(--mute)">Kept on this iPad only, nothing is uploaded. Safari can clear website data, so tap Save to keep a copy in Files or send it to yourself. Words per minute counts every word on the page over the whole recording, pauses included. Typical oral reading in Grade 5 is roughly 110 to 140 words per minute (Hasbrouck and Tindal, 2017).</p>
+    <div class="scroll"><table id="gtRec"></table></div>
+    <div class="ctrl" style="margin-top:18px"><button class="btn coral" id="gClose">Done</button><button class="btn soft" id="gReset">Reset all progress</button></div>
+  </div>
+</div>
+
+<script>
+{
+/* ---------- texts: [question, right answer, wrong, wrong, why] ---------- */
+const TEXTS=[
+{id:'lighthouse',title:'The Lighthouse Logbook',kind:'Mystery',pages:[
+`Maya spent every August at her grandmother's house in a small fishing village in Nova Scotia. The house sat beside an old lighthouse that nobody had used for years. This summer, Grandma finally handed her the rusty key. "You're old enough to explore it now," she said, "as long as you're careful on the winding stairs."`,
+`At the top of the stairs, Maya found a dusty wooden desk. Inside the drawer was a leather logbook. The first page read, "Keeper: Thomas MacLeod, 1931." Maya gasped. Thomas MacLeod was her great-great-grandfather. Each page described the weather, the ships that passed, and how much oil the lamp had burned.`,
+`One entry was different. "October 14. Terrible storm. Wind from the northeast. At midnight I saw a small green light blinking near Gull Rock. Three blinks, then darkness. Three blinks again. No ship is expected tonight." The next page had been torn out. Maya felt a shiver run down her back.`,
+`That evening, Maya showed the logbook to Grandma. Grandma studied the entry and smiled slowly. "Three blinks," she said. "Fishermen used that signal when they needed help. My grandfather always said he once rowed out in a storm and saved two boys whose boat had hit the rocks. I never knew if the story was true."`,
+`The next day, Maya and Grandma visited the village museum. In a glass case lay an old newspaper from October 1931. The headline said, "Lighthouse Keeper Rescues Two Boys at Gull Rock." Maya grinned. That night, she opened a fresh notebook and wrote her own first entry: "August 9. Clear skies. Mystery solved."`],
+gloss:{logbook:'a book where someone writes down what happens each day',keeper:'the person who looks after a lighthouse',winding:'twisting and turning',entry:'one written record in a diary or logbook',signal:'a sign or message, like a flashing light',headline:'the title of a newspaper story',museum:'a building where old or important things are kept and shown'},
+quiz:[
+['Why did Grandma wait until this summer to give Maya the key?','She thought Maya was finally old enough to be careful','The lighthouse had just been built','Maya had lost the old key','Grandma says, "You\'re old enough to explore it now," as long as Maya is careful on the stairs.'],
+['What does the word "logbook" most likely mean in this story?','A book where someone writes down what happens each day','A book made out of logs','A list of ships for sale','Each page records the weather, the ships and the oil used. That is a daily record.'],
+['What did the three green blinks mean?','Someone needed help','A ship was arriving on time','The storm was ending','Grandma explains that fishermen used three blinks as a signal when they needed help.'],
+['How did Maya find out the old story was true?','She found a 1931 newspaper in the museum','She found the torn page in the desk','Grandma remembered the storm herself','The headline in the museum says the keeper rescued two boys at Gull Rock.'],
+['Why do you think Maya started her own logbook at the end?','She was inspired by her great-great-grandfather\'s records','Her teacher gave her homework','She wanted to sell it to the museum','The story never says it directly. You can infer it: she just solved a mystery from his logbook, and she copies his style.']]},
+{id:'terry',title:'Terry Fox and the Marathon of Hope',kind:'Biography',pages:[
+`Terry Fox grew up in Port Coquitlam, British Columbia. He loved sports, especially basketball, and he never gave up, even when he wasn't the best player on the team. In 1977, when Terry was 18, doctors found that he had a type of bone cancer in his right leg. To save his life, his leg had to be amputated, or removed, above the knee.`,
+`While Terry was in the hospital, he saw other young people fighting cancer. He decided he wanted to help. His plan was bold: he would run across Canada on an artificial leg to raise money for cancer research. He hoped every Canadian would give one dollar. He called his run the Marathon of Hope.`,
+`On April 12, 1980, Terry dipped his artificial leg into the Atlantic Ocean at St. John's, Newfoundland, and started running west. He ran about 42 kilometres almost every day. That is the length of a full marathon! He kept going through rain, snow, strong winds and summer heat.`,
+`At first, few people noticed. But as Terry ran through Quebec and Ontario, crowds began to line the roads to cheer for him. On September 1, 1980, near Thunder Bay, Ontario, Terry had to stop. The cancer had spread to his lungs. He had run 5,373 kilometres in 143 days.`,
+`Terry died in June 1981, but his dream did not. Every September, people across Canada and around the world take part in the Terry Fox Run. Together they have raised hundreds of millions of dollars for cancer research. Terry believed that anything is possible if you try, and his run showed how one person's courage can inspire a whole country.`],
+gloss:{amputated:'cut off or removed by a doctor',artificial:'made by people, not natural',research:'careful study to discover new facts',marathon:'a running race of about 42 kilometres',bold:'brave and daring',courage:'bravery when something is hard or scary',inspire:'to make someone want to do something good'},
+quiz:[
+['What was the main goal of the Marathon of Hope?','To raise money for cancer research','To win a race across Canada','To set a new speed record','Page 2 says he ran "to raise money for cancer research."'],
+['Where did Terry start his run?','St. John\'s, Newfoundland','Port Coquitlam, British Columbia','Thunder Bay, Ontario','He dipped his leg in the Atlantic Ocean at St. John\'s and ran west.'],
+['What does "amputated" mean in this text?','Removed','Healed','Broken','The author gives a context clue right after the word: "amputated, or removed."'],
+['Why did Terry have to stop running?','The cancer had spread to his lungs','He reached the Pacific Ocean','He ran out of money','Page 4 says he stopped near Thunder Bay because the cancer had spread to his lungs.'],
+['What is the author\'s main message?','One person\'s courage can inspire many people','Running is the best sport','Long runs are dangerous','The last sentence sums it up: his courage inspired a whole country.']]},
+{id:'aurora',title:'The Northern Lights',kind:'Science article',pages:[
+`On a clear winter night in northern Canada, the sky can suddenly fill with waving curtains of green, pink and purple light. These are the northern lights. Their scientific name is the aurora borealis. People travel from all over the world to Yukon, the Northwest Territories and Nunavut to see them.`,
+`The northern lights begin about 150 million kilometres away, at the Sun. The Sun constantly sends out a stream of tiny charged particles called the solar wind. When the solar wind is strong, some of these particles travel all the way to Earth.`,
+`Earth is surrounded by an invisible magnetic field, like a giant magnet. This field protects us from most of the solar wind. But near the North and South Poles, the magnetic field guides some of the particles down into our atmosphere.`,
+`High above the ground, the particles crash into gases in the air. Each crash gives off a tiny flash of light. Oxygen glows green or red, and nitrogen glows blue or purple. Millions of these flashes together create the dancing colours we see.`,
+`For thousands of years, people have told stories to explain the lights. Some Inuit and First Nations stories describe them as spirits in the sky. Today, scientists study the aurora with satellites and cameras, but many people say that seeing it in person still feels like magic.`],
+gloss:{aurora:'bands of coloured light in the night sky near the poles',borealis:'northern',particles:'tiny bits of matter, too small to see',solar:'having to do with the Sun',constantly:'all the time, without stopping',invisible:'not able to be seen',magnetic:'able to pull or push like a magnet',atmosphere:'the layer of air around Earth',oxygen:'a gas in the air that we breathe',nitrogen:'the gas that makes up most of the air',satellites:'machines that circle Earth in space'},
+quiz:[
+['What causes the northern lights?','Particles from the Sun crashing into gases in the air','Light reflecting off snow and ice','Clouds lit up by the moon','Page 4 explains that each crash between a particle and a gas gives off light.'],
+['What is the solar wind?','A stream of tiny charged particles from the Sun','A strong wind in Nunavut','Heat from summer sunshine','Page 2 defines it: "a stream of tiny charged particles called the solar wind."'],
+['Why are the lights seen mostly near the poles?','Earth\'s magnetic field guides particles there','The poles are closer to the Sun','It is always night at the poles','Page 3 says the magnetic field guides particles into the atmosphere near the poles.'],
+['Which gas glows green?','Oxygen','Nitrogen','Helium','"Oxygen glows green or red, and nitrogen glows blue or purple."'],
+['Why did the author include the last page?','To show that people have wondered about the lights for a long time','To explain how satellites are built','To tell readers where to buy cameras','It moves from science to stories people have told for thousands of years.']]},
+{id:'beavers',title:'Beavers: Nature\'s Engineers',kind:'Science article',pages:[
+`The beaver is one of Canada's official symbols. You can even find one on the Canadian nickel. But beavers are famous for more than coins. They are some of the best builders in the animal kingdom.`,
+`Beavers have large front teeth that never stop growing. The teeth are orange because they contain iron, which makes them extra strong. Beavers chew through tree trunks to cut them down, and all that chewing keeps their teeth from growing too long.`,
+`Using branches, mud and stones, beavers build dams across streams. The dam blocks the water and makes a deep, calm pond. In the pond, they build a home called a lodge. The entrances to the lodge are underwater, so predators like wolves can't easily get in.`,
+`A beaver pond changes the land around it. It creates a wetland where frogs, ducks, fish, moose and insects can live. Wetlands also hold water during dry times and slow down floods after heavy rain.`,
+`Sometimes beaver dams cause problems for people, such as flooding roads or farm fields. Communities are finding new ways to share the land, like special pipes that control how high the water can rise. Learning to live with beavers helps both people and nature.`],
+gloss:{engineers:'people who design and build things',symbol:'something that stands for an idea or a country',nickel:'a Canadian five-cent coin',dams:'walls that hold back water',lodge:'a beaver\'s home made of sticks and mud',predators:'animals that hunt other animals',wetland:'land that is soaked with water, like a marsh',communities:'groups of people who live in the same place'},
+quiz:[
+['Why are a beaver\'s teeth orange?','They contain iron','Beavers eat carrots','They are stained by mud','Page 2: "The teeth are orange because they contain iron."'],
+['Why are the lodge entrances underwater?','To keep predators out','To keep the lodge dry','To catch fish','Page 3 says predators like wolves can\'t easily get in.'],
+['What is the main idea of page 4?','Beaver ponds create homes for many living things','Moose are good swimmers','Floods happen after heavy rain','Most of page 4 is about the wetland and all the animals that live there.'],
+['What does "predators" mean?','Animals that hunt other animals','Animals that build dams','Baby animals','Wolves are given as an example: they hunt beavers.'],
+['How are communities solving problems with beaver dams?','With pipes that control the water level','By moving all beavers to zoos','By building taller roads','Page 5 describes special pipes that control how high the water can rise.']]},
+{id:'quill',title:'Quill Writes a Poem',kind:'Science fiction',pages:[
+`Room 12 had a new helper robot named Quill. Quill could sharpen pencils in two seconds, alphabetize the class library in five minutes, and solve any math problem on the board. The class thought Quill was the coolest thing that had ever happened to Pinecrest Elementary.`,
+`One Monday, Ms. Okafor announced a poetry contest. "Write a poem about something that matters to you," she said. Quill's eyes blinked blue. "Robots do not have things that matter," Quill said. "I will calculate the most popular poem topics instead."`,
+`Quill's first poem was about pizza, because 87 percent of the class liked pizza. It rhymed perfectly, but when Quill read it aloud, nobody smiled. "It's correct," said Jonah, "but it doesn't sound like you." Quill's fan whirred quietly. What did sound like a robot?`,
+`That night, Quill stayed in the dark classroom and thought. Quill remembered how Ava always said "thank you" when Quill fixed her broken zipper, and how the whole class laughed when Quill accidentally sharpened a crayon. Slowly, Quill began to type.`,
+`On Friday, Quill read a new poem called "Room 12." It was about the sound of thirty pencils, the smell of rain on the windows, and the warm feeling of being thanked. It didn't rhyme. When Quill finished, the room was silent. Then everyone clapped. Quill didn't win the contest, but Quill's eyes glowed a brighter blue than ever.`],
+gloss:{alphabetize:'to put things in ABC order',poetry:'writing that uses rhythm, sound and feeling',contest:'a competition to see who is best',calculate:'to work something out with numbers',percent:'out of every hundred',rhymed:'had words that end with the same sound',accidentally:'by mistake, without meaning to',whirred:'made a soft buzzing sound'},
+quiz:[
+['Why did Quill first choose to write about pizza?','Most of the class liked pizza','Pizza was Quill\'s favourite food','Ms. Okafor told Quill to','Quill calculated that 87 percent of the class liked pizza.'],
+['What did Jonah mean when he said the poem "doesn\'t sound like you"?','It didn\'t show Quill\'s own thoughts and feelings','Quill read it too quietly','It had spelling mistakes','The poem was correct but not personal. It was just a popular topic.'],
+['What helped Quill write the second poem?','Remembering real moments with the class','Searching the internet','Copying a famous poem','On page 4, Quill remembers Ava\'s thank-yous and the crayon accident.'],
+['How does Quill change in the story?','Quill learns it can write about what matters to it','Quill stops helping the class','Quill learns to sharpen crayons','At first Quill says robots have nothing that matters. By the end, Quill writes about the class.'],
+['What is a theme of this story?','Real creativity comes from your own experiences','Robots are better than people','Winning is the most important thing','Quill doesn\'t win, but the honest poem moves everyone. The lesson is bigger than the contest.']]},
+{id:'ice',title:'The Shortcut',kind:'Realistic fiction',pages:[
+`It was the first cold Saturday in December, and Sam and his younger sister Priya were walking to their friend's house to build a snow fort. The usual route went all the way around Miller's Pond. It took twenty minutes. "Let's just cut across the pond," Priya said. "It's frozen. Look!"`,
+`Sam looked at the pond. The ice was white near the edges, but in the middle it looked dark and grey. A few kids were already sliding near the shore. Sam remembered what their dad had told them: ice needs to be at least 15 centimetres thick to walk on, and you can't tell how thick it is just by looking.`,
+`"Come on," Priya begged. "Everybody else is doing it." Sam felt his face get hot. He didn't want his sister to think he was scared. But he pictured the dark patch in the middle and imagined the ice cracking under their boots.`,
+`"We're going the long way," Sam said firmly. "Dark ice can mean it's thin. I'm not taking that chance." Priya groaned and stomped through the snow beside him the whole way around.`,
+`When they arrived, their friend's mother was on the phone. A boy had fallen through the ice at Miller's Pond. Luckily, a neighbour had pulled him out with a long branch, and he was cold but safe. Priya was quiet for a moment. Then she squeezed Sam's hand. "Thanks for going the long way," she said.`],
+gloss:{route:'the way you travel to get somewhere',centimetres:'small units for measuring length; 100 make a metre',begged:'asked again and again, very strongly',pictured:'imagined or saw in your mind',firmly:'in a strong, certain way',neighbour:'a person who lives nearby'},
+quiz:[
+['Why did Priya want to cross the pond?','It was a faster way to get there','She wanted to go skating','Their dad told her to','The usual route took twenty minutes. Cutting across would be quicker.'],
+['What clue made Sam worry about the ice?','The middle looked dark and grey','Kids were sliding near the shore','It was snowing','Page 2 says the middle looked dark and grey, and Sam later says dark ice can mean thin ice.'],
+['How did Sam feel when Priya said "Everybody else is doing it"?','Pressured and embarrassed','Bored','Excited','His face got hot and he didn\'t want to look scared. Those are clues about his feelings.'],
+['What does "firmly" mean in "Sam said firmly"?','In a strong, certain way','Quietly and shyly','With a laugh','Sam has made up his mind: "I\'m not taking that chance."'],
+['What lesson does the story teach?','A safe choice can be brave, even when others disagree','Shortcuts are always faster','Snow forts are dangerous','Sam ignored the pressure, and the ending shows his choice was right.']]}
+];
+const SPELL=[
+{id:'prefix',title:'Prefixes',hint:'un-, re-, dis-, mis-, pre-',words:[['unhappy','The lost puppy looked unhappy.'],['rewrite','Please rewrite your answer neatly.'],['disagree','It is okay to disagree politely.'],['misplace','Try not to misplace your library card.'],['preview','We watched a preview of the movie.'],['uncover','The scientists hope to uncover a fossil.'],['reheat','Reheat the soup on the stove.'],['dishonest','Copying someone else\'s test is dishonest.'],['misbehave','The puppy will misbehave if it gets bored.'],['preheat','Preheat the oven before baking.']]},
+{id:'suffix',title:'Suffixes',hint:'-ful, -less, -ness, -ment, -able',words:[['careful','Be careful on the icy steps.'],['fearless','The fearless climber reached the top.'],['kindness','Thank you for your kindness.'],['enjoyment','Reading brings me a lot of enjoyment.'],['comfortable','This chair is very comfortable.'],['hopeful','We are hopeful the rain will stop.'],['careless','A careless mistake cost us a point.'],['darkness','The owl hunts in the darkness.'],['payment','The store accepted my payment.'],['washable','These markers are washable.']]},
+{id:'homo',title:'Homophones',hint:'their, there, they\'re, weather, whether',words:[['their','The students packed their bags.'],['there','Put the box over there.'],["they're","They're coming over for dinner tonight."],['weather','The weather is sunny today.'],['whether','I can\'t decide whether to read or draw.'],['piece','May I have a piece of cake?'],['peace','The quiet lake was full of peace.'],['too','I want to come too.'],['break','Please don\'t break the glass.'],['brake','Squeeze the brake to stop your bike.']]},
+{id:'canada',title:'Canadian spelling',hint:'colour, neighbour, centre, travelled',words:[['colour','Purple is my favourite colour.'],['neighbour','Our neighbour has a friendly dog.'],['favourite','Winter is my favourite season.'],['honour','It is an honour to meet you.'],['behaviour','The class was praised for good behaviour.'],['centre','Meet me at the community centre.'],['theatre','We saw a play at the theatre.'],['metre','The table is one metre long.'],['travelled','We travelled to Banff in the summer.'],['cancelled','The game was cancelled because of snow.']]},
+{id:'tricky',title:'Tricky words',hint:'believe, receive, separate, necessary',words:[['believe','I believe you can do it.'],['receive','Did you receive my letter?'],['separate','Keep the paints in separate cups.'],['necessary','Is it necessary to bring a lunch?'],['different','Every snowflake is different.'],['probably','It will probably snow tomorrow.'],['surprise','We planned a surprise party.'],['february','Valentine\'s Day is in February.'],['library','I borrowed three books from the library.'],['environment','We should protect the environment.']]},
+{id:'plural',title:'Tricky plurals',hint:'boxes, berries, leaves, geese',words:[['boxes','We packed the books into boxes.'],['berries','Bears love to eat berries.'],['leaves','The leaves turn red in the fall.'],['knives','Use the knives carefully.'],['children','The children played in the park.'],['geese','The geese flew south for the winter.'],['heroes','Firefighters are real heroes.'],['stories','Grandpa tells the best stories.'],['wolves','Wolves live and hunt in packs.'],['mice','Two mice hid in the barn.']]}
+];
+const LEVELS=[[0,'New Reader'],[100,'Page Turner'],[250,'Bookworm'],[450,'Story Seeker'],[700,'Word Wizard'],[1000,'Reading Champion'],[1400,'Library Legend']];
+const BADGES=[
+{id:'first',name:'First finish',desc:'Finish the questions for any text',c:'#ff6b4a',g:'1',t:P=>Object.keys(P.texts).length>=1},
+{id:'perfect',name:'Perfect score',desc:'Get 5 out of 5 first try',c:'#12a39a',g:'5/5',t:P=>Object.values(P.texts).some(r=>r.best===5)},
+{id:'shelf',name:'Whole shelf',desc:'Finish all 6 texts',c:'#7b5cff',g:'6',t:P=>Object.keys(P.texts).length>=TEXTS.length},
+{id:'speller',name:'Spelling ace',desc:'Spell 10 out of 10 first try',c:'#e5a800',g:'Aa',t:P=>Object.values(P.spell).some(r=>r.best===10)},
+{id:'lists',name:'Every list',desc:'Try all 6 spelling lists',c:'#ff4f8b',g:'ABC',t:P=>Object.keys(P.spell).length>=SPELL.length},
+{id:'vocab',name:'Word wizard',desc:'Get 8 out of 8 in Word meanings',c:'#2f7cf6',g:'?!',t:P=>P.vocab.best>=8},
+{id:'voice',name:'Read aloud',desc:'Record 5 pages of reading',c:'#d94c2e',g:'mic',t:P=>Object.keys(P.rec).length>=5},
+{id:'streak',name:'Three days',desc:'Read on 3 different days',c:'#0f8f6f',g:'3',t:P=>P.days.length>=3},
+{id:'level',name:'Bookworm',desc:'Reach 250 points',c:'#9a5b2e',g:'250',t:P=>P.pts>=250}];
+
+/* ---------- pictures ---------- */
+const star=(cx,cy,r,f)=>{let p='';for(let i=0;i<10;i++){const a=Math.PI/5*i-Math.PI/2,rr=i%2?r*.45:r;p+=`${(cx+rr*Math.cos(a)).toFixed(1)},${(cy+rr*Math.sin(a)).toFixed(1)} `}return `<polygon points="${p}" fill="${f}"/>`};
+const tree=(x,y,s,f)=>`<path d="M${x} ${y-60*s}l${18*s} ${26*s}h${-8*s}l${16*s} ${22*s}h${-9*s}l${15*s} ${20*s}h${-64*s}l${15*s} ${-20*s}h${-9*s}l${16*s} ${-22*s}h${-8*s}z" fill="${f}"/>`;
+const ART={
+lighthouse:()=>`<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="lh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2450"/><stop offset="1" stop-color="#3b4f8f"/></linearGradient></defs><rect width="400" height="240" fill="url(#lh)"/>${[[30,30],[90,60],[330,30],[370,80],[60,110]].map(([x,y])=>star(x,y,4,'#fff3c0')).join('')}<circle cx="70" cy="50" r="20" fill="#fff3c0"/>
+<polygon points="226,74 400,20 400,120" fill="#fff3a0" opacity=".35"/><path d="M190 200l14-130h26l14 130z" fill="#f4f1ea"/><path d="M196 150h42l-2 18h-38zM200 110h34l-1 16h-32z" fill="#e5484d"/><rect x="200" y="56" width="34" height="18" rx="3" fill="#ffe680"/><path d="M196 56h42l-21-18z" fill="#2c1445"/><rect x="194" y="74" width="46" height="6" fill="#2c1445"/>
+<path d="M150 206c30-16 90-18 140-6l10 40H140z" fill="#3a3a48"/><path d="M0 200c40-10 70 6 110 0s80-12 120 0 90 8 170-4v44H0z" fill="#20408a"/><path d="M0 214c50-8 90 8 140 2s100-10 150 0 70 4 110-2v26H0z" fill="#2a56b0"/>
+<g transform="translate(142 200)"><path d="M-24 0h48l-8 12h-32z" fill="#8a5a3b"/><path d="M0 0v-26" stroke="#ddd" stroke-width="2"/><circle cx="0" cy="-28" r="4" fill="#3cff8f"/><circle cx="0" cy="-28" r="10" fill="#3cff8f" opacity=".25"/></g></svg>`,
+terry:()=>`<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="ts" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb37a"/><stop offset="1" stop-color="#ffe2b8"/></linearGradient></defs><rect width="400" height="240" fill="url(#ts)"/><circle cx="300" cy="96" r="40" fill="#fff3d6"/>
+<path d="M0 150l60-50 50 40 60-60 70 60 50-30 110 60v70H0z" fill="#c98a6a"/><path d="M0 170l80-36 70 30 80-40 90 40 80-20v96H0z" fill="#8fbf6a"/>
+<path d="M170 240l28-90h4l28 90z" fill="#4a4a58"/><path d="M200 152v88" stroke="#ffd84a" stroke-width="3" stroke-dasharray="10 10"/>
+<path transform="translate(-46 0)" d="M300 210l4-10 4 6 6-3-2 8 8 2-7 4 2 4h-11l1 8h-2l1-8h-11l2-4-7-4 8-2-2-8 6 3z" fill="#e5484d"/>
+<g transform="translate(152 172)"><rect x="-26" y="-14" width="52" height="30" rx="4" fill="#fff"/><text x="0" y="5" text-anchor="middle" font-family="Lexend,sans-serif" font-weight="800" font-size="11" fill="#2c1445">5,373 km</text><path d="M-20 16v24M20 16v24" stroke="#6b5a4a" stroke-width="4"/></g></svg>`,
+aurora:()=>`<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="an" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#071433"/><stop offset="1" stop-color="#173062"/></linearGradient><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b86bff" stop-opacity="0"/><stop offset=".5" stop-color="#4dffb0" stop-opacity=".75"/><stop offset="1" stop-color="#4dffb0" stop-opacity="0"/></linearGradient></defs><rect width="400" height="240" fill="url(#an)"/>${[[20,20],[60,50],[140,14],[250,30],[330,16],[380,60],[200,70]].map(([x,y],i)=>star(x,y,i%2?3:4.5,'#fff')).join('')}
+<path d="M-10 120c60-70 110 10 170-50s120 20 250-40v60c-120 60-170-10-240 50S30 120-10 170z" fill="url(#ag)"/><path d="M40 100c50-60 120 20 190-30s110 0 180-20v26c-80 20-110-10-170 30s-140-10-200 40z" fill="url(#ag)" opacity=".7"/>
+<path d="M0 196c80-14 160-6 240-14s110 2 160-4v62H0z" fill="#e8f2ff"/>${[[30,206,1],[70,212,1.3],[120,206,.9],[300,204,1.2],[350,210,1],[380,204,.8]].map(([x,y,s])=>tree(x,y,s,'#0b1d3a')).join('')}</svg>`,
+beavers:()=>`<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice"><rect width="400" height="240" fill="#bfe6ff"/><path d="M0 110c80-20 160 10 240-10s110 10 160 0v130H0z" fill="#6fae5a"/><rect y="130" width="400" height="110" fill="#3f86c9"/><path d="M0 130h400v8H0z" fill="#6aa6de"/>
+${tree(40,120,1.1,'#2f7a46')}${tree(90,118,.9,'#3a8f52')}${tree(350,120,1.2,'#2f7a46')}
+<path d="M220 140c10-50 110-50 120 0z" fill="#7a5230"/>${[0,1,2,3,4,5,6].map(i=>`<path d="M${228+i*14} ${138-((i%3)*8)}l${10-(i%2)*20} -20" stroke="#5a3a22" stroke-width="5" stroke-linecap="round"/>`).join('')}
+<path d="M0 178c20-6 40 2 60-4M80 190c20-6 40 2 60-4M300 196c20-6 40 2 60-4" stroke="#8cc4f2" stroke-width="3" fill="none" stroke-linecap="round"/>
+<g transform="translate(130 150)"><ellipse cx="0" cy="0" rx="34" ry="14" fill="#7a4a2a"/><circle cx="-32" cy="-4" r="12" fill="#7a4a2a"/><circle cx="-38" cy="-8" r="2.4" fill="#111"/><circle cx="-28" cy="-14" r="4" fill="#5a331c"/><ellipse cx="38" cy="2" rx="16" ry="7" fill="#4a2c18"/><path d="M-44-2h6v5h-6z" fill="#ff9a2e"/><path d="M-60 6h120" stroke="#3f86c9" stroke-width="8"/></g></svg>`,
+quill:()=>`<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice"><rect width="400" height="240" fill="#ffe9d6"/><rect x="40" y="26" width="250" height="130" rx="8" fill="#1f4a3a"/><rect x="40" y="26" width="250" height="130" rx="8" fill="none" stroke="#a5703f" stroke-width="8"/>
+${['Room 12','thirty pencils whisper','rain taps the window','thank you, says Ava'].map((t,i)=>`<text x="62" y="${54+i*26}" font-family="Lexend,sans-serif" font-size="${i?15:18}" font-weight="${i?400:700}" fill="#f4f1ea">${t}</text>`).join('')}
+<rect y="200" width="400" height="40" fill="#c98a5a"/><rect x="300" y="60" width="60" height="80" rx="6" fill="#a8d8ff"/><path d="M300 100h60M330 60v80" stroke="#fff" stroke-width="4"/>${[0,1,2,3].map(i=>`<path d="M${310+i*14} ${70+i*12}l-3 8" stroke="#5a8fd0" stroke-width="2"/>`).join('')}
+<g transform="translate(262 196)"><rect x="-30" y="-50" width="60" height="50" rx="10" fill="#c7cfe0"/><rect x="-26" y="-96" width="52" height="40" rx="10" fill="#dfe5f0"/><rect x="-18" y="-88" width="36" height="22" rx="6" fill="#2c1445"/><circle cx="-8" cy="-77" r="4" fill="#5fc8ff"/><circle cx="8" cy="-77" r="4" fill="#5fc8ff"/><path d="M0-96v-12" stroke="#7b8399" stroke-width="3"/><circle cx="0" cy="-110" r="4" fill="#ff6b4a"/><path d="M-30-36l-26-24" stroke="#c7cfe0" stroke-width="8" stroke-linecap="round"/><path d="M-58-62l-8-10" stroke="#ffd84a" stroke-width="4" stroke-linecap="round"/></g></svg>`,
+ice:()=>`<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice"><rect width="400" height="240" fill="#dbeeff"/><path d="M0 90c90-16 220-10 400 0v150H0z" fill="#ffffff"/>${tree(40,96,1,'#2f6b55')}${tree(370,98,1.2,'#2f6b55')}${tree(330,94,.8,'#3d8068')}
+<ellipse cx="200" cy="150" rx="150" ry="48" fill="#cfe7f7"/><ellipse cx="200" cy="152" rx="70" ry="22" fill="#6f8fa8"/><path d="M170 146l14 8-6 8M222 150l-10 6 8 6" stroke="#4a6a85" stroke-width="2" fill="none"/>
+<path d="M30 220c60-20 110-14 160 0s120 10 200-6" stroke="#c9d8e8" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="2 18"/>
+<g transform="translate(232 166)"><rect x="-2" y="-40" width="4" height="44" fill="#7a5230"/><rect x="-28" y="-62" width="56" height="26" rx="4" fill="#ffd84a"/><text x="0" y="-45" text-anchor="middle" font-family="Lexend,sans-serif" font-weight="800" font-size="11" fill="#2c1445">THIN ICE</text></g>
+<g transform="translate(150 204)"><circle cx="0" cy="-34" r="9" fill="#8a5a3b"/><path d="M-9-38c2-10 16-10 18 0" fill="#e5484d"/><path d="M-11-24h22l4 28h-30z" fill="#2f7cf6"/><path d="M-5 4v12M5 4v12" stroke="#2c1445" stroke-width="5" stroke-linecap="round"/></g>
+<g transform="translate(178 208)"><circle cx="0" cy="-26" r="8" fill="#6b4226"/><path d="M-8-30c2-9 14-9 16 0" fill="#ff6b4a"/><path d="M-9-18h18l3 22h-24z" fill="#ff4f8b"/><path d="M-4 4v10M4 4v10" stroke="#2c1445" stroke-width="4" stroke-linecap="round"/></g></svg>`
+};
+function medal(b,on){
+  const g=b.g==='mic'?`<rect x="43" y="40" width="14" height="22" rx="7" fill="#fff"/><path d="M38 56a12 12 0 0024 0M50 68v6" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>`:`<text x="50" y="${b.g.length>2?66:68}" text-anchor="middle" font-family="Lexend,sans-serif" font-weight="800" font-size="${b.g.length>2?17:24}" fill="#fff">${b.g}</text>`;
+  return `<svg viewBox="0 0 100 115" aria-label="${b.name} badge"><path d="M30 0h16l10 34H40zM70 0H54L44 34h16z" fill="${on?'#ff6b4a':'#999'}"/><path d="M38 0h8l10 34h-8zM62 0h-8L44 34h8z" fill="${on?'#ffd84a':'#bbb'}"/><circle cx="50" cy="62" r="34" fill="${on?'#ffd84a':'#ccc'}"/><circle cx="50" cy="62" r="27" fill="${b.c}"/><circle cx="50" cy="62" r="27" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-dasharray="3 4"/>${g}</svg>`;
+}
+
+/* ---------- state ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const KEY='alessi-reading-v1';
+const fresh=()=>({name:'Alessi',rate:.95,pts:0,texts:{},spell:{},vocab:{plays:0,best:0},rec:{},days:[],badges:[]});
+let P;try{P=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){P=fresh()}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
+navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{});
+let G={};
+const GLOSS={};TEXTS.forEach(t=>Object.assign(GLOSS,t.gloss));
+
+/* ---------- voice ---------- */
+const synth=window.speechSynthesis;let voice=null;
+function pickVoice(){if(!synth)return;const v=synth.getVoices(),en=v.filter(x=>/^en/i.test(x.lang));voice=en.find(x=>/en.CA/i.test(x.lang))||en.find(x=>/en.US/i.test(x.lang)&&/Samantha|Google|Natural|Aria|Jenny|Alex/i.test(x.name))||en.find(x=>/en.US/i.test(x.lang))||en[0]||null}
+pickVoice();synth&&synth.addEventListener&&synth.addEventListener('voiceschanged',pickVoice);
+function speak(text,end,rate){
+  if(!synth){end&&end();return}
+  synth.cancel();const u=new SpeechSynthesisUtterance(text);if(voice)u.voice=voice;u.lang=voice?voice.lang:'en-CA';u.rate=rate||P.rate;
+  if(end){let done=false;const f=()=>{if(!done){done=true;end()}};u.onend=f;u.onerror=f}
+  synth.speak(u);
+}
+function stopTalk(){synth&&synth.cancel();G.reading=false;document.querySelectorAll('.s.reading').forEach(e=>e.classList.remove('reading'));const b=$('#readBtn span');if(b)b.textContent='Read to me'}
+const ABBR=/^(Mr|Ms|Mrs|Dr|St)\.$/;
+function sentences(t){const out=[];let cur=[];t.split(/\s+/).forEach(w=>{cur.push(w);if(/[.!?]["']?$/.test(w)&&!ABBR.test(w)){out.push(cur);cur=[]}});if(cur.length)out.push(cur);return out}
+const clean=w=>w.toLowerCase().replace(/[^a-z']/g,'').replace(/^'+|'+$/g,'');
+const wordsHTML=t=>sentences(t).map(s=>`<span class="s">${s.map(w=>{const c=clean(w),k=c.replace(/'s$/,'');return `<span class="w${GLOSS[k]?' g':''}" data-w="${esc(c)}">${esc(w)}</span>`}).join(' ')}</span>`).join(' ');
+document.addEventListener('click',e=>{
+  const w=e.target.closest('.w');if(!w)return;e.stopPropagation();if(G.reading)stopTalk();
+  w.classList.add('say');setTimeout(()=>w.classList.remove('say'),900);
+  const word=w.dataset.w,def=GLOSS[word.replace(/'s$/,'')];
+  if(def){showDef(word.replace(/'s$/,''),def);speak(`${word}. ${def}.`,null,Math.min(P.rate,.9))}else speak(word,null,Math.min(P.rate,.85));
+},true);
+function showDef(w,d){const el=$('#def');el.innerHTML=`<b>${esc(w)}</b>${esc(d)}`;el.hidden=false;clearTimeout(G.defT);G.defT=setTimeout(()=>el.hidden=true,6000)}
+$('#def').onclick=()=>$('#def').hidden=true;
+
+/* ---------- points, levels, badges ---------- */
+const lvlOf=p=>{let i=0;LEVELS.forEach((l,k)=>{if(p>=l[0])i=k});return i};
+let AC=null;
+function chime(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume();const t=AC.currentTime;[[784,0],[988,.08],[1319,.16]].forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.14,t+d+.02);g.gain.exponentialRampToValueAtTime(.001,t+d+.4);o.connect(g);g.connect(AC.destination);o.start(t+d);o.stop(t+d+.45)})}catch(e){}}
+function bump(){const p=$('#ptsPill');p.classList.remove('bump');void p.offsetWidth;p.classList.add('bump')}
+function toast(t){const el=document.createElement('div');el.className='toast';el.textContent=t;document.body.appendChild(el);setTimeout(()=>el.remove(),2600)}
+function markDay(){const d=today();if(!P.days.includes(d)){P.days.push(d);P.days=P.days.slice(-60)}}
+function checkBadges(){const got=[];BADGES.forEach(b=>{if(!P.badges.includes(b.id)&&b.t(P)){P.badges.push(b.id);got.push(b)}});if(got.length){save();G.newB=(G.newB||[]).concat(got);got.forEach(b=>toast(`New badge: ${b.name}!`))}return got}
+function award(n,el){
+  const before=lvlOf(P.pts);P.pts+=n;G.earned=(G.earned||0)+n;markDay();save();$('#ptsN').textContent=P.pts;chime();
+  if(lvlOf(P.pts)>before){G.lvlUp=LEVELS[lvlOf(P.pts)][1];toast(`Level up: ${G.lvlUp}!`)}
+  const s=document.createElement('div');s.className='fly';s.textContent='+'+n;document.body.appendChild(s);
+  const r=(el||document.body).getBoundingClientRect(),p=$('#ptsPill').getBoundingClientRect(),x0=r.left+r.width/2,y0=r.top+Math.min(r.height/2,160),dx=p.left+p.width/2-x0,dy=p.top+p.height/2-y0;
+  s.style.left=x0+'px';s.style.top=y0+'px';
+  if(!s.animate||matchMedia('(prefers-reduced-motion: reduce)').matches){s.remove();bump();return}
+  s.animate([{transform:'translate(-50%,-50%) scale(.3)',opacity:0},{transform:'translate(-50%,-50%) scale(1.4)',opacity:1,offset:.3},{transform:'translate(-50%,-50%) scale(1.2)',opacity:1,offset:.55},{transform:`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.4)`,opacity:.8}],{duration:1100,easing:'ease-in-out'}).onfinish=()=>{s.remove();bump()};
+}
+const newRound=()=>{G.earned=0;G.newB=[];G.lvlUp=null};
+
+/* ---------- views ---------- */
+const VIEWS=['home','story','quiz','vocab','lists','spell','reward','badges'];
+function show(v,title){stopTalk();stopRec();stopPlay();$('#def').hidden=true;VIEWS.forEach(x=>$('#v-'+x).classList.toggle('on',x===v));$('#topT').textContent=title||'Reading Room';$('#homeBtn').style.visibility=v==='home'?'hidden':'visible';window.scrollTo(0,0);if(v==='home')renderHome()}
+$('#homeBtn').onclick=()=>show('home');
+function renderHome(){
+  $('#hi').textContent=`Hi, ${P.name||'reader'}!`;$('#ptsN').textContent=P.pts;
+  const i=lvlOf(P.pts),cur=LEVELS[i],nx=LEVELS[i+1];
+  $('#lvlBox').innerHTML=`<small>Level ${i+1}</small><b>${cur[1]}</b>${nx?`<div class="bar"><i style="width:${Math.round((P.pts-cur[0])/(nx[0]-cur[0])*100)}%"></i></div><small>${nx[0]-P.pts} more points to reach ${nx[1]}</small>`:'<small>Top level reached. Amazing reading!</small>'}`;
+  $('#shelf').innerHTML=TEXTS.map(t=>{const r=P.texts[t.id];return `<button class="book" data-t="${t.id}"><div class="art">${ART[t.id]()}</div><div class="bt"><span class="tag">${t.kind}</span><h3>${esc(t.title)}</h3>${r?`<span class="score">Best: ${r.best} of 5</span>`:'<span class="new">New</span>'}</div></button>`}).join('');
+  $('#bdgCount').textContent=P.badges.length;$('#bdgLine').textContent=`${P.badges.length} of ${BADGES.length} earned`;
+}
+$('#shelf').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)openText(b.dataset.t)});
+
+/* ---------- reading ---------- */
+function openText(id,page){G.fromQuiz=false;G.text=TEXTS.find(t=>t.id===id);G.page=page||0;show('story',G.text.title);$('#scene').innerHTML=ART[id]();$('#sTitle').textContent=G.text.title;renderPage()}
+function renderPage(){
+  const t=G.text,n=t.pages.length;$('#ptext').innerHTML=wordsHTML(t.pages[G.page]);
+  $('#pdots').innerHTML=t.pages.map((_,i)=>`<i class="${i===G.page?'on':''}"></i>`).join('');
+  $('#pPrev').disabled=G.page===0;$('#pNext').textContent=G.page===n-1?(G.fromQuiz?'Back to the question':'Questions'):'Next page';
+  stopRec();stopPlay();$('#recMsg').textContent='';renderRec();
+}
+$('#readBtn').onclick=()=>{
+  if(G.reading){stopTalk();return}
+  const ss=[...document.querySelectorAll('#ptext .s')];if(!ss.length)return;G.reading=true;$('#readBtn span').textContent='Stop';let i=0;
+  const nxt=()=>{ss.forEach(x=>x.classList.remove('reading'));if(!G.reading||i>=ss.length){stopTalk();return}const el=ss[i++];el.classList.add('reading');speak(el.textContent,()=>setTimeout(nxt,200))};
+  nxt();
+};
+$('#pPrev').onclick=()=>{if(G.page>0){stopTalk();G.page--;renderPage()}};
+$('#pNext').onclick=()=>{stopTalk();if(G.page<G.text.pages.length-1){G.page++;renderPage();window.scrollTo(0,0)}else if(G.fromQuiz){G.fromQuiz=false;show('quiz',G.text.title+': questions')}else startQuiz()};
+
+/* ---------- recording ---------- */
+const DB={p:null,
+  open(){return this.p||(this.p=new Promise((res,rej)=>{const r=indexedDB.open('alessi-reading-recordings',1);r.onupgradeneeded=()=>r.result.createObjectStore('rec');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
+  async run(mode,fn){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction('rec',mode),q=fn(t.objectStore('rec'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})},
+  put(k,v){return this.run('readwrite',s=>s.put(v,k))},get(k){return this.run('readonly',s=>s.get(k))},
+  all(){return this.run('readonly',s=>s.getAll())},del(k){return this.run('readwrite',s=>s.delete(k))},clear(){return this.run('readwrite',s=>s.clear())}};
+const recKey=()=>`${G.text.id}:${G.page}`;
+const MIC=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>`;
+let player=null;
+function stopPlay(){if(player){player.pause();URL.revokeObjectURL(player.src);player=null}}
+function playBlob(b){stopTalk();stopPlay();player=new Audio(URL.createObjectURL(b));player.play().catch(()=>{})}
+async function renderRec(){
+  if(!G.text)return;const key=recKey();let r=null;try{r=await DB.get(key)}catch(e){}
+  if(!G.text||key!==recKey())return;
+  const pb=$('#playBtn');pb.hidden=!r;if(r){pb.querySelector('span').textContent=`Hear me (${r.secs}s)`;pb.onclick=()=>playBlob(r.blob)}
+  if(!G.mr)$('#recBtn').innerHTML=`${MIC}<span>${r?'Record again':'Record me'}</span>`;
+}
+function stopRec(){if(G.mr&&G.mr.state!=='inactive')G.mr.stop()}
+$('#recBtn').onclick=async()=>{
+  if(G.mr){stopRec();return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){$('#recMsg').textContent='Recording does not work in this browser. Try Safari on the iPad.';return}
+  stopTalk();stopPlay();
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){$('#recMsg').textContent='The microphone is not allowed. To turn it on, tap "aA" in the Safari address bar, then Website Settings, then Microphone.';return}
+  const type=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
+  const mr=new MediaRecorder(stream,type?{mimeType:type}:undefined),chunks=[],key=recKey(),page=G.page,text=G.text,t0=Date.now(),words=text.pages[page].split(/\s+/).length;
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  mr.onstop=async()=>{
+    stream.getTracks().forEach(t=>t.stop());clearTimeout(G.recLimit);clearInterval(G.recTick);G.mr=null;$('#recBtn').classList.remove('rec');
+    const secs=Math.round((Date.now()-t0)/1000);
+    if(secs<3||!chunks.length){$('#recMsg').textContent='That was too short. Tap Record me and read the whole page.';renderRec();return}
+    const wpm=Math.round(words/(secs/60)),blob=new Blob(chunks,{type:mr.mimeType||type||'audio/mp4'});
+    try{await DB.put(key,{blob,secs,wpm,words,text:text.id,page,at:Date.now()})}catch(e){$('#recMsg').textContent='The recording could not be saved on this iPad.';renderRec();return}
+    const here=G.text&&G.text.id===text.id&&G.page===page;
+    if(here)$('#recMsg').textContent=`Saved! ${words} words in ${secs} seconds: about ${wpm} words per minute.`;
+    if(!P.rec[key]){P.rec[key]=1;newRound();award(15,here?$('#recBtn'):null);checkBadges();if(here)$('#recMsg').textContent+=' +15 points.'}
+    renderRec();
+  };
+  mr.start();G.mr=mr;
+  const btn=$('#recBtn');btn.classList.add('rec');btn.innerHTML='<i></i><span>Stop 0:00</span>';
+  G.recTick=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);btn.querySelector('span').textContent=`Stop ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`},500);
+  G.recLimit=setTimeout(stopRec,180000);
+  $('#recMsg').textContent='Recording. Read the page out loud, then tap Stop.';
+};
+
+/* ---------- questions ---------- */
+function startQuiz(){G.q=0;G.qr=[];G.fromQuiz=false;newRound();show('quiz',G.text.title+': questions');renderQ()}
+function renderQ(){
+  const qq=G.text.quiz[G.q];G.opts=shuffle(qq.slice(1,4).map((t,i)=>({t,ok:i===0})));G.tries=0;G.locked=false;
+  $('#qNum').textContent=`Question ${G.q+1} of ${G.text.quiz.length}`;
+  $('#qProg').innerHTML=G.text.quiz.map((_,i)=>`<i class="${i<G.q?(G.qr[i]===2?'ok':G.qr[i]===1?'half':'no'):i===G.q?'cur':''}"></i>`).join('');
+  $('#qText').innerHTML=wordsHTML(qq[0]);
+  $('#qOpts').innerHTML=G.opts.map((o,i)=>`<button class="opt" data-i="${i}"><b>${'ABC'[i]}</b><span>${esc(o.t)}</span></button>`).join('');
+  $('#qFb').textContent='';$('#qFb').className='fb';$('#qWhy').innerHTML='';$('#qNext').hidden=true;
+}
+$('#qHear').onclick=()=>speak(G.text.quiz[G.q][0]+' '+G.opts.map((o,i)=>'ABC'[i]+'. '+o.t+'.').join(' '));
+$('#qLook').onclick=()=>{const keep={q:G.q,qr:G.qr,opts:G.opts,tries:G.tries,locked:G.locked};G.fromQuiz=true;const t=G.text;show('story',t.title);$('#scene').innerHTML=ART[t.id]();$('#sTitle').textContent=t.title;G.page=0;Object.assign(G,keep);renderPage()};
+$('#qOpts').addEventListener('click',e=>{
+  const b=e.target.closest('.opt');if(!b||G.locked)return;const o=G.opts[+b.dataset.i],qq=G.text.quiz[G.q];
+  if(o.ok){
+    G.locked=true;b.classList.add('right');const pts=G.tries===0?10:G.tries===1?3:0;G.qr[G.q]=G.tries===0?2:G.tries===1?1:0;
+    $('#qFb').textContent=G.tries===0?'Correct! +10':G.tries===1?'Got it on the second try. +3':'That\'s the one.';$('#qFb').className='fb good';
+    if(pts){award(pts,b)}
+    $('#qProg').children[G.q].className=G.qr[G.q]===2?'ok':G.qr[G.q]===1?'half':'no';
+    $('#qWhy').innerHTML=`<div class="why"><b>Why:</b> ${esc(qq[4])}</div>`;$('#qNext').hidden=false;$('#qNext').textContent=G.q===G.text.quiz.length-1?'See my results':'Next question';
+    speak(G.tries===0?'Correct!':'Yes, that\'s it.');
+  }else{G.tries++;b.classList.add('wrong','shake');$('#qFb').textContent=G.tries===1?'Not quite. Look back at the text and try again.':'Try one more.';$('#qFb').className='fb bad'}
+});
+$('#qNext').onclick=()=>{G.q++;if(G.q<G.text.quiz.length)renderQ();else endQuiz()};
+function endQuiz(){
+  const right=G.qr.filter(x=>x===2).length,id=G.text.id,prev=P.texts[id]||{best:0,reads:0};
+  P.texts[id]={best:Math.max(prev.best,right),reads:prev.reads+1,last:right,at:Date.now()};
+  let bonus=0;if(right===5){bonus=20;award(bonus,$('#qOpts'))}
+  markDay();save();checkBadges();
+  reward(right===5?'Perfect reading!':right>=3?'Great work!':'Good effort!',`${right} out of 5 correct on the first try.${bonus?' Perfect-score bonus: +20.':''}`,[['Read it again',()=>openText(id)],['Back to the shelf',()=>show('home')]]);
+}
+
+/* ---------- reward ---------- */
+function reward(title,line,btns,extra){
+  show('reward','Results');
+  const i=lvlOf(P.pts),nx=LEVELS[i+1];
+  $('#reward').innerHTML=`<h2>${esc(title)}</h2><p style="font-size:19px">${esc(line)}</p><div class="bigpts">+${G.earned||0} points</div>${G.lvlUp?`<p style="font-weight:800;font-size:22px">Level up! You are now a ${esc(G.lvlUp)}.</p>`:''}<p style="color:var(--mute)">Total: ${P.pts} points, ${LEVELS[i][1]}${nx?`. ${nx[0]-P.pts} more to ${nx[1]}.`:'.'}</p>${(G.newB||[]).map(b=>`<div class="newb">${medal(b,true)}<b>New badge: ${esc(b.name)}</b></div>`).join('')}${extra||''}<div class="ctrl" style="justify-content:center;margin-top:18px">${btns.map((b,k)=>`<button class="btn ${k?'soft':'coral'}" data-b="${k}">${b[0]}</button>`).join('')}</div>`;
+  $('#reward').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>btns[+b.dataset.b][1]());
+  speak(`${title} You earned ${G.earned||0} points.`);
+}
+
+/* ---------- word meanings ---------- */
+$('#aVocab').onclick=()=>{const all=Object.entries(GLOSS);G.vw=shuffle(all).slice(0,8);G.vi=0;G.vr=[];newRound();show('vocab','Word meanings');renderV()};
+function renderV(){
+  const [w,d]=G.vw[G.vi],others=shuffle(Object.keys(GLOSS).filter(x=>x!==w)).slice(0,3);G.vo=shuffle([w,...others]);G.vtried=false;G.vlock=false;
+  $('#vNum').textContent=`Word ${G.vi+1} of ${G.vw.length}`;
+  $('#vProg').innerHTML=G.vw.map((_,i)=>`<i class="${i<G.vi?(G.vr[i]?'ok':'no'):i===G.vi?'cur':''}"></i>`).join('');
+  $('#vText').textContent=d.charAt(0).toUpperCase()+d.slice(1);
+  $('#vOpts').innerHTML=G.vo.map((o,i)=>`<button class="opt" data-v="${i}"><b>${'ABCD'[i]}</b><span>${esc(o)}</span></button>`).join('');
+  $('#vFb').textContent='';$('#vFb').className='fb';
+}
+$('#vOpts').addEventListener('click',e=>{
+  const b=e.target.closest('.opt');if(!b||G.vlock)return;const pick=G.vo[+b.dataset.v],[w]=G.vw[G.vi];
+  if(pick===w){G.vlock=true;G.vr[G.vi]=!G.vtried;b.classList.add('right');$('#vFb').textContent=G.vtried?'Yes!':'Correct! +10';$('#vFb').className='fb good';if(!G.vtried)award(10,b);speak(w);
+    setTimeout(()=>{G.vi++;if(G.vi<G.vw.length)renderV();else endV()},1300)}
+  else{G.vtried=true;b.classList.add('wrong','shake');$('#vFb').textContent=`"${pick}" means ${GLOSS[pick]}. Try again.`;$('#vFb').className='fb bad'}
+});
+function endV(){
+  const right=G.vr.filter(Boolean).length;P.vocab.plays++;P.vocab.best=Math.max(P.vocab.best,right);P.vocab.last=right;markDay();save();checkBadges();
+  reward(right>=7?'Word wizard!':'Nice work!',`${right} of 8 meanings matched on the first try.`,[['Play again',()=>$('#aVocab').click()],['Home',()=>show('home')]]);
+}
+
+/* ---------- spelling ---------- */
+$('#aSpell').onclick=()=>{
+  show('lists','Spelling test');
+  $('#lists').innerHTML=SPELL.map(l=>{const r=P.spell[l.id];return `<button class="list" data-l="${l.id}"><h3>${l.title}</h3><span>${esc(l.hint)}</span>${r?`<em>Best: ${r.best} of 10</em>`:''}</button>`}).join('');
+};
+function startSpell(l){G.sl=l;G.sw=shuffle(l.words);G.si=0;G.sres=[];newRound();show('spell','Spelling: '+l.title);renderSpell(true)}
+$('#lists').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)startSpell(SPELL.find(x=>x.id===b.dataset.l))});
+const ROWS=['qwertyuiop','asdfghjkl','zxcvbnm'];
+$('#kb').innerHTML=ROWS.map((r,i)=>`<div class="kr">${[...r].map(c=>`<button class="k" data-k="${c}">${c}</button>`).join('')}${i===2?`<button class="k wide" data-k="del" aria-label="Delete">⌫</button>`:''}</div>`).join('')+`<div class="kr"><button class="k wide" data-k="'" style="max-width:80px">'</button><button class="k wide go" data-k="ok" style="max-width:260px">Check</button></div>`;
+function sayWord(){const [w,s]=G.sw[G.si];speak(`${w}. ${s} ${w}.`)}
+function renderSpell(sayIt){
+  G.typed='';G.stage='first';
+  $('#spNum').textContent=`Word ${G.si+1} of ${G.sw.length}`;
+  $('#spProg').innerHTML=G.sw.map((_,i)=>`<i class="${i<G.si?(G.sres[i].ok?'ok':'no'):i===G.si?'cur':''}"></i>`).join('');
+  $('#spShow').innerHTML='';$('#spFb').textContent='Listen, then type the word.';$('#spFb').className='fb';
+  drawTyped();if(sayIt)setTimeout(sayWord,350);
+}
+function drawTyped(mark){const el=$('#typed');el.textContent=G.typed||' ';el.className=mark||''}
+$('#spHear').onclick=()=>speak(G.sw[G.si][0],null,.8);
+$('#spSent').onclick=sayWord;
+$('#kb').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)spKey(b.dataset.k)});
+document.addEventListener('keydown',e=>{if(!$('#v-spell').classList.contains('on')||$('#grown').classList.contains('on'))return;if(/^[a-z']$/i.test(e.key))spKey(e.key.toLowerCase());else if(e.key==='Backspace')spKey('del');else if(e.key==='Enter')spKey('ok')});
+function spKey(k){
+  if(G.stage==='done')return;
+  const w=G.sw[G.si][0];
+  if(k==='del'){G.typed=G.typed.slice(0,-1);drawTyped();return}
+  if(k!=='ok'){if(G.typed.length<24){G.typed+=k;drawTyped()}return}
+  if(!G.typed)return;
+  if(G.typed===w){
+    if(G.stage==='first'){G.sres[G.si]={w,typed:G.typed,ok:true};$('#spFb').textContent='Correct! +10';award(10,$('#typed'));$('#spProg').children[G.si].className='ok'}
+    else $('#spFb').textContent='Yes! Now you have it.';
+    $('#spFb').className='fb good';drawTyped('good');G.stage='done';speak(w);
+    setTimeout(()=>{G.si++;if(G.si<G.sw.length)renderSpell(true);else endSpell()},1400);
+  }else{
+    if(G.stage==='first')G.sres[G.si]={w,typed:G.typed,ok:false};
+    drawTyped('bad');G.stage='copy';
+    $('#spShow').innerHTML=`<p class="answer">It is spelled <b>${esc(w)}</b></p>`;
+    $('#spFb').textContent='Not quite. Study the spelling, then type it again.';$('#spFb').className='fb bad';
+    speak(`${w} is spelled ${[...w].map(c=>c==="'"?'apostrophe':c).join(', ')}.`);
+    setTimeout(()=>{G.typed='';drawTyped()},1600);
+  }
+}
+function endSpell(){
+  const right=G.sres.filter(r=>r.ok).length,id=G.sl.id,prev=P.spell[id]||{best:0,tries:0};
+  P.spell[id]={best:Math.max(prev.best,right),tries:prev.tries+1,last:G.sres,at:Date.now()};markDay();save();checkBadges();
+  const list=`<ul class="results">${G.sres.map(r=>`<li><span class="mk ${r.ok?'ok':'no'}">${r.ok?'✓':'✗'}</span><b>${esc(r.w)}</b>${r.ok?'':`<span style="color:var(--mute)">you typed "${esc(r.typed)}"</span>`}</li>`).join('')}</ul>`;
+  reward(right>=9?'Spelling ace!':right>=6?'Strong spelling!':'Good practice!',`${right} of 10 spelled right the first time.`,[['Try this list again',()=>startSpell(G.sl)],['Other lists',()=>$('#aSpell').click()]],list);
+}
+
+/* ---------- badges ---------- */
+$('#aBadges').onclick=()=>{
+  show('badges','Badges');const i=lvlOf(P.pts),nx=LEVELS[i+1];
+  $('#lvlLine').textContent=`Level ${i+1}: ${LEVELS[i][1]}, ${P.pts} points.${nx?` ${nx[0]-P.pts} more to ${nx[1]}.`:''}`;
+  $('#badgeGrid').innerHTML=BADGES.map(b=>{const on=P.badges.includes(b.id);return `<div class="bdg${on?'':' locked'}">${medal(b,on)}<b>${esc(b.name)}</b><span>${esc(b.desc)}</span></div>`}).join('');
+};
+
+/* ---------- grown-ups ---------- */
+$('#grownBtn').onclick=()=>{
+  $('#gName').value=P.name;$('#gRate').value=String(P.rate);
+  $('#gtRead').innerHTML=`<tr><th>Text</th><th>Times</th><th>Best</th><th>Last</th></tr>`+TEXTS.map(t=>{const r=P.texts[t.id];return `<tr><td>${esc(t.title)}</td><td class="n">${r?r.reads:0}</td><td class="n">${r?r.best+' of 5':'not yet'}</td><td class="n">${r?r.last+' of 5':''}</td></tr>`}).join('');
+  $('#gtSpell').innerHTML=`<tr><th>List</th><th>Best</th><th>Missed last time</th></tr>`+SPELL.map(l=>{const r=P.spell[l.id];const miss=r&&r.last?r.last.filter(x=>!x.ok).map(x=>`${x.w} (typed "${x.typed}")`).join(', '):'';return `<tr><td>${esc(l.title)}</td><td class="n">${r?r.best+' of 10':'not yet'}</td><td>${r?esc(miss||'none'):''}</td></tr>`}).join('');
+  $('#gtVocab').textContent=`${P.vocab.plays?`Played ${P.vocab.plays} ${P.vocab.plays===1?'time':'times'}, best ${P.vocab.best} of 8.`:'Not played yet.'} Total points: ${P.pts}. Badges: ${P.badges.length} of ${BADGES.length}. Days read: ${P.days.length}.`;
+  G.resetArm=false;$('#gReset').textContent='Reset all progress';$('#grown').classList.add('on');renderRecs();
+};
+async function renderRecs(){
+  let all=[];try{all=await DB.all()}catch(e){}
+  all.sort((a,b)=>b.at-a.at);G.recs=all;
+  $('#gtRec').innerHTML=all.length?`<tr><th>Text and page</th><th>When</th><th>Length</th><th>Words/min</th><th></th></tr>`+all.map((r,i)=>{const t=TEXTS.find(x=>x.id===r.text);return `<tr><td>${esc(t?t.title:r.text)}, page ${r.page+1}</td><td>${new Date(r.at).toLocaleString('en-CA',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</td><td class="n">${r.secs}s</td><td class="n">${r.wpm||''}</td><td class="n"><button class="btn soft sm" data-play="${i}">Play</button> <button class="btn soft sm" data-save="${i}">Save</button> <button class="btn soft sm" data-del="${i}">Delete</button></td></tr>`}).join(''):'<tr><td>No recordings yet. Tap Record me on any page of a text.</td></tr>';
+}
+async function saveRec(r){
+  const t=TEXTS.find(x=>x.id===r.text),d=new Date(r.at),day=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const type=r.blob.type||'audio/mp4',name=`${P.name||'Reading'} - ${t?t.title:r.text} - page ${r.page+1} - ${day}.${type.includes('webm')?'webm':'m4a'}`.replace(/[\\/:*?"<>|]/g,'');
+  const file=new File([r.blob],name,{type});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name})}catch(e){}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000);
+}
+$('#gtRec').addEventListener('click',async e=>{
+  const p=e.target.closest('[data-play]'),sv=e.target.closest('[data-save]'),d=e.target.closest('[data-del]');
+  if(p)playBlob(G.recs[+p.dataset.play].blob);
+  if(sv)saveRec(G.recs[+sv.dataset.save]);
+  if(d){const r=G.recs[+d.dataset.del];stopPlay();await DB.del(`${r.text}:${r.page}`);renderRecs()}
+});
+$('#gClose').onclick=()=>{stopPlay();P.name=$('#gName').value.trim()||'Alessi';P.rate=+$('#gRate').value;save();$('#grown').classList.remove('on');renderHome()};
+$('#gReset').onclick=()=>{if(!G.resetArm){G.resetArm=true;$('#gReset').textContent='Tap again to erase everything, recordings too';return}const n=P.name;P=fresh();P.name=n;save();stopPlay();DB.clear().catch(()=>{});$('#grown').classList.remove('on');renderHome()};
+
+show('home');
+}
+</script>
+</body>
+</html>

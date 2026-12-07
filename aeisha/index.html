@@ -274,7 +274,7 @@ td.n{text-align:right;white-space:nowrap}
     <h3>Stories</h3><table id="gStories"></table>
     <h3>Spelling</h3><table id="gtSpell"></table>
     <h3>Word pop</h3><p id="gtPop"></p>
-    <h3>Her reading recordings</h3><p style="margin:0 0 6px;color:var(--mute)">Saved on this iPad only. Nothing is uploaded.</p><table id="gtRec"></table>
+    <h3>Her reading recordings</h3><p style="margin:0 0 6px;color:var(--mute)">Kept on this iPad only, nothing is uploaded. They stay until you delete them, but Safari can clear website data, so tap Save to keep a copy in Files or send it to yourself. Opening the app from its Home Screen icon also helps keep them.</p><table id="gtRec"></table>
     <div class="ctrl" style="margin-top:18px"><button class="btn pink" id="gClose">Done</button><button class="btn soft" id="gReset">Reset all progress</button></div>
   </div>
 </div>
@@ -650,14 +650,23 @@ $('#grownBtn').onclick=()=>{
   G.resetArm=false;$('#gReset').textContent='Reset all progress';$('#grown').classList.add('on');
   renderRecs();
 };
+async function saveRec(r){
+  const s=STORIES.find(x=>x.id===r.story),d=new Date(r.at),day=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const type=r.blob.type||'audio/mp4',name=`${P.name||'Reading'} - ${s?s.title:r.story} - page ${r.page+1} - ${day}.${type.includes('webm')?'webm':'m4a'}`.replace(/[\\/:*?"<>|]/g,'');
+  const file=new File([r.blob],name,{type});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name})}catch(e){}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000);
+}
+navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{});
 async function renderRecs(){
   let all=[];try{all=await DB.all()}catch(e){}
   all.sort((a,b)=>b.at-a.at);G.recs=all;
-  $('#gtRec').innerHTML=all.length?`<tr><th>Book and page</th><th>When</th><th>Length</th><th></th></tr>`+all.map((r,i)=>{const s=STORIES.find(x=>x.id===r.story);return `<tr><td>${esc(s?s.title:r.story)}, page ${r.page+1}</td><td>${new Date(r.at).toLocaleString('en-CA',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</td><td class="n">${r.secs}s</td><td class="n"><button class="btn soft" style="min-height:44px;font-size:16px" data-play="${i}">Play</button> <button class="btn soft" style="min-height:44px;font-size:16px" data-del="${i}">Delete</button></td></tr>`}).join(''):'<tr><td>No recordings yet. She can tap Record me on any story page.</td></tr>';
+  $('#gtRec').innerHTML=all.length?`<tr><th>Book and page</th><th>When</th><th>Length</th><th></th></tr>`+all.map((r,i)=>{const s=STORIES.find(x=>x.id===r.story);return `<tr><td>${esc(s?s.title:r.story)}, page ${r.page+1}</td><td>${new Date(r.at).toLocaleString('en-CA',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</td><td class="n">${r.secs}s</td><td class="n"><button class="btn soft" style="min-height:44px;font-size:16px" data-play="${i}">Play</button> <button class="btn soft" style="min-height:44px;font-size:16px" data-save="${i}">Save</button> <button class="btn soft" style="min-height:44px;font-size:16px" data-del="${i}">Delete</button></td></tr>`}).join(''):'<tr><td>No recordings yet. She can tap Record me on any story page.</td></tr>';
 }
 $('#gtRec').addEventListener('click',async e=>{
-  const p=e.target.closest('[data-play]'),d=e.target.closest('[data-del]');
+  const p=e.target.closest('[data-play]'),d=e.target.closest('[data-del]'),sv=e.target.closest('[data-save]');
   if(p)playBlob(G.recs[+p.dataset.play].blob);
+  if(sv)saveRec(G.recs[+sv.dataset.save]);
   if(d){const r=G.recs[+d.dataset.del];stopPlay();await DB.del(`${r.story}:${r.page}`);renderRecs()}
 });
 $('#gClose').onclick=()=>{stopPlay();P.name=$('#gName').value.trim()||'Aeisha';P.rate=+$('#gRate').value;save();$('#grown').classList.remove('on');renderHome()};
