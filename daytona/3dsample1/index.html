@@ -19,6 +19,10 @@ body{color:var(--ink);font:16px/1.45 "Hanken Grotesk",system-ui,-apple-system,"S
 /* panes */
 #plan{display:none;position:relative;flex:1 1 50%;background:#fff;border-right:1px solid var(--line);overflow:hidden}
 .app.split #plan{display:block}
+#drag{display:none;flex:0 0 12px;background:#eceef1;border-left:1px solid var(--line);border-right:1px solid var(--line);cursor:col-resize;position:relative;z-index:6;touch-action:none}
+.app.split #drag{display:block}
+#drag::before{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:3px;height:38px;background:#a8adb5;border-radius:2px}
+#drag:hover::before{background:var(--sun)}
 #stage{position:relative;flex:1 1 50%;overflow:hidden}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
@@ -26,8 +30,8 @@ body{color:var(--ink);font:16px/1.45 "Hanken Grotesk",system-ui,-apple-system,"S
 .lb small{display:block;font-weight:400;font-size:11px;color:var(--mute)}
 .lb.st{background:#ffe600}
 /* plan pane */
-.planwrap{position:absolute;inset:0;display:grid;place-items:center;padding:8px}
-.planbox{position:relative;max-width:100%;max-height:100%;aspect-ratio:1780/1480;width:100%}
+.planwrap{position:absolute;inset:0}
+.planbox{position:absolute;inset:8px}
 .planbox img{width:100%;height:100%;object-fit:contain;display:block}
 .planbox svg{position:absolute;inset:0;width:100%;height:100%}
 .planbox polygon{fill:rgba(232,113,44,0);stroke:rgba(232,113,44,0);stroke-width:5;cursor:pointer;transition:fill .18s,stroke .18s}
@@ -73,6 +77,8 @@ button[aria-pressed=true].go{background:var(--ink);color:#fff}
  .app.split{flex-direction:column}
  .app.split #plan{flex:0 0 42%;border-right:0;border-bottom:1px solid var(--line)}
  .app.split #stage{flex:1 1 58%}
+ .app.split #drag{flex:0 0 14px;cursor:row-resize;border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+ .app.split #drag::before{width:38px;height:3px}
  h1{font-size:17px}
  .ttl{max-width:none}
 }
@@ -89,6 +95,8 @@ button[aria-pressed=true].go{background:var(--ink);color:#fff}
     </div></div>
     <div class="ptag" id="ptag">Printed plan — Main floor</div>
   </section>
+
+  <div id="drag" role="separator" aria-label="Drag to resize the plan"></div>
 
   <section id="stage">
     <canvas id="c" aria-label="3D model of the home. Drag to turn, pinch to zoom, tap a room."></canvas>
@@ -378,7 +386,20 @@ async function tour(){
 wBtn.addEventListener('click',()=>{user();wBtn.textContent==='Stop tour'?stopTour():tour()});
 
 /* compare */
-const app=$('#app'),cmp=$('#cmp');
+const app=$('#app'),cmp=$('#cmp'),planEl=$('#plan'),dragBar=$('#drag');
+{
+ let dg=false;
+ const put=e=>{const b=app.getBoundingClientRect();
+  const vert=getComputedStyle(app).flexDirection==='column';
+  const f=vert?(e.clientY-b.top)/b.height:(e.clientX-b.left)/b.width;
+  planEl.style.flex='0 0 '+(Math.max(.12,Math.min(.82,f))*100).toFixed(1)+'%';
+  resize()};
+ dragBar.addEventListener('pointerdown',e=>{dg=true;try{dragBar.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});
+ dragBar.addEventListener('pointermove',e=>{if(dg)put(e)});
+ const stop=e=>{dg=false;try{dragBar.releasePointerCapture(e.pointerId)}catch(_){}};
+ dragBar.addEventListener('pointerup',stop);dragBar.addEventListener('pointercancel',stop);
+ dragBar.addEventListener('dblclick',()=>{planEl.style.flex='';resize()});
+}
 cmp.addEventListener('click',()=>{
  const on=!app.classList.contains('split');
  app.classList.toggle('split',on);
