@@ -31,7 +31,12 @@ body{color:var(--ink);font:16px/1.45 "Hanken Grotesk",system-ui,-apple-system,"S
 .lb.st{background:#ffe600}
 /* plan pane */
 .planwrap{position:absolute;inset:0}
-.planbox{position:absolute;inset:8px}
+.planbox{position:absolute;inset:8px;transform-origin:50% 50%}
+.planwrap.zoomed{cursor:grab}
+.planwrap.zoomed:active{cursor:grabbing}
+#pzoom{position:absolute;right:8px;bottom:8px;display:flex;gap:4px;z-index:3}
+#pzoom button{width:34px;min-height:34px;padding:0;font-size:18px;line-height:1;border-radius:5px;box-shadow:0 1px 5px rgba(0,0,0,.16)}
+#pzoom button.wide{width:auto;padding:0 10px;font-size:12.5px}
 .planbox img{width:100%;height:100%;object-fit:contain;display:block}
 .planbox svg{position:absolute;inset:0;width:100%;height:100%}
 .planbox polygon{fill:rgba(232,113,44,0);stroke:rgba(232,113,44,0);stroke-width:5;cursor:pointer;transition:fill .18s,stroke .18s}
@@ -93,6 +98,11 @@ button[aria-pressed=true].go{background:var(--ink);color:#fff}
       <img id="pimg" alt="Printed floor plan for The Mustang" src="plan-main.jpg">
       <svg id="psvg" viewBox="0 0 1780 1480" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
     </div></div>
+    <div id="pzoom">
+      <button id="pOut" aria-label="Zoom out" title="Zoom out">−</button>
+      <button id="pIn" aria-label="Zoom in" title="Zoom in">+</button>
+      <button id="pFit" class="wide" title="Fit the whole plan">Fit</button>
+    </div>
     <div class="ptag" id="ptag">Printed plan — Main floor</div>
   </section>
 
@@ -133,6 +143,7 @@ button[aria-pressed=true].go{background:var(--ink);color:#fff}
         <button class="go" id="walk">Walkthrough</button>
         <button id="cmp" aria-pressed="false">Compare with plan</button>
         <button id="sunBtn" aria-pressed="false">Sun</button>
+        <button id="lbl" aria-pressed="false">Hide labels</button>
       </div>
       <div class="fine" id="fine">Sample only. Floor plan and home details by Daytona Homes; the 3D shapes are traced from the printed plan and are approximate. Furniture is for scale. Sun path is calculated for Edmonton for the date shown. Tap the date to compare today with midsummer. The front of the home is assumed to face the street; the exact angle varies by lot.<button id="fineX" aria-label="Hide this note" title="Hide this note">×</button></div>
     </div>
@@ -204,11 +215,34 @@ function drawOverlay(k){
   po.dataset.room=r.id;po.style.pointerEvents='auto';
   const t=document.createElementNS('http://www.w3.org/2000/svg','title');
   t.textContent=r.n+(r.s?' — '+r.s:'');po.appendChild(t);
-  po.addEventListener('click',()=>{user();stopTour();go(r.id)});
+  po.addEventListener('click',()=>onRoomPick(r.id));
   psvg.appendChild(po);r.poly=po;}
  pimg.src=FLOORS[k].img;
  ptag.textContent='Printed plan — '+FLOORS[k].name;
 }
+let onRoomPick=()=>{};
+/* zoom and pan on the printed plan */
+const pbox=$('#pbox'),pwrap=document.querySelector('.planwrap');
+let pz=1,ppx=0,ppy=0;
+function papply(){
+ pz=Math.max(1,Math.min(8,pz));
+ if(pz===1){ppx=0;ppy=0}
+ else{const b=pwrap.getBoundingClientRect(),mx=b.width*(pz-1)/2,my=b.height*(pz-1)/2;
+  ppx=Math.max(-mx,Math.min(mx,ppx));ppy=Math.max(-my,Math.min(my,ppy))}
+ pbox.style.transform='translate('+ppx.toFixed(1)+'px,'+ppy.toFixed(1)+'px) scale('+pz.toFixed(3)+')';
+ pwrap.classList.toggle('zoomed',pz>1);}
+$('#pIn').addEventListener('click',()=>{pz*=1.5;papply()});
+$('#pOut').addEventListener('click',()=>{pz/=1.5;papply()});
+$('#pFit').addEventListener('click',()=>{pz=1;ppx=ppy=0;papply()});
+pwrap.addEventListener('wheel',e=>{e.preventDefault();pz*=e.deltaY<0?1.14:1/1.14;papply()},{passive:false});
+{let pan=false,sx=0,sy=0,moved=0;
+ pwrap.addEventListener('pointerdown',e=>{if(pz<=1)return;pan=true;moved=0;sx=e.clientX;sy=e.clientY;try{pwrap.setPointerCapture(e.pointerId)}catch(_){}});
+ pwrap.addEventListener('pointermove',e=>{if(!pan)return;const dx=e.clientX-sx,dy=e.clientY-sy;
+  sx=e.clientX;sy=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);ppx+=dx;ppy+=dy;papply()});
+ const up=e=>{pan=false;try{pwrap.releasePointerCapture(e.pointerId)}catch(_){}};
+ pwrap.addEventListener('pointerup',up);pwrap.addEventListener('pointercancel',up);
+ // a drag to pan should not also pick a room
+ pwrap.addEventListener('click',e=>{if(moved>8){e.stopPropagation();e.preventDefault();moved=0}},true);}
 function markOverlay(id){for(const r of Object.values(ROOM))if(r.poly)r.poly.classList.toggle('on',r.id===id);}
 
 /* ---------- 3D ---------- */
@@ -317,7 +351,10 @@ const fly=(g,ms=1300)=>{const id=++flyId,a={t:orb.t.clone(),r:orb.r,th:orb.th,ph
  return anim(ms,k=>{if(id!==flyId)return;const e=ease(k);orb.t.lerpVectors(a.t,g.t,e);orb.r=a.r+(g.r-a.r)*e;orb.th=a.th+d*e;orb.ph=a.ph+(g.ph-a.ph)*e;applyCam();if(k>=1)flying=false})};
 const fade=(k,o)=>{for(const m of FL[k].mats){m.transparent=o<1||m.userData.glass;m.opacity=m.userData.base*o}};
 
-let cur='main',mode='over',busy=false;
+let cur='main',mode='over',busy=false,labelsOn=true;
+{const lb=$('#lbl');lb.addEventListener('click',()=>{labelsOn=!labelsOn;
+ lb.setAttribute('aria-pressed',String(!labelsOn));
+ lb.textContent=labelsOn?'Hide labels':'Show labels';user()});}
 const setUI=()=>{for(const b of document.querySelectorAll('[data-floor]'))b.setAttribute('aria-pressed',String(b.dataset.floor===cur))};
 const card=$('#card'),back=$('#back');
 const hideCard=()=>{card.hidden=true;back.hidden=true;markOverlay(null)};
@@ -384,6 +421,7 @@ async function tour(){
   await go(r.id,`Stop ${i+1} of ${TOUR.length}. ${r.desc||''}`);if(my!==run)return;await wait(1700)}
  if(my===run){stopTour();mode='over';hideCard();orb.minR=18;orb.maxR=180;fly(overview(cur))}}
 wBtn.addEventListener('click',()=>{user();wBtn.textContent==='Stop tour'?stopTour():tour()});
+onRoomPick=id=>{user();stopTour();go(id)};
 
 /* compare */
 const app=$('#app'),cmp=$('#cmp'),planEl=$('#plan'),dragBar=$('#drag');
@@ -503,7 +541,7 @@ function frame(){
  const w=canvas.clientWidth,h=canvas.clientHeight;
  for(const r of Object.values(ROOM)){
   if(!r.lb)continue;
-  const show=mode==='over'&&!busy&&!flying&&r.floor===cur;
+  const show=labelsOn&&mode==='over'&&!busy&&!flying&&r.floor===cur;
   if(!show){r.lb.hidden=true;continue}
   v.set(r.c[0],FLOORS[r.floor].base+(r.stairs&&r.floor==='main'?10:9.6),r.c[1]).project(camera);
   if(v.z>1){r.lb.hidden=true;continue}
