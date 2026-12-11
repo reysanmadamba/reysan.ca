@@ -56,7 +56,9 @@ button[aria-pressed=true].go{background:var(--ink);color:#fff}
 #cName{font-size:19px;font-weight:700;line-height:1.15}
 #card p{margin:2px 0 0;font-size:13.5px;color:var(--mute)}
 #hint{font-size:12.5px;color:#2d3036;background:rgba(255,255,255,.8);padding:5px 9px;border-radius:6px;align-self:flex-start;transition:opacity .6s;pointer-events:none}
-.fine{font-size:11.5px;color:#3d4046;background:rgba(255,255,255,.75);padding:3px 8px;border-radius:4px;align-self:flex-start;max-width:640px}
+.fine{position:relative;font-size:11.5px;color:#3d4046;background:rgba(255,255,255,.78);padding:5px 30px 5px 9px;border-radius:5px;align-self:flex-start;max-width:640px}
+#fineX{position:absolute;top:3px;right:3px;width:22px;height:22px;min-height:0;padding:0;border:0;border-radius:4px;background:transparent;color:#5d6168;font:700 15px/1 inherit;cursor:pointer}
+#fineX:hover{background:rgba(0,0,0,.08);color:#16181d}
 /* sun */
 #sunbar{position:relative;height:74px;max-width:560px;background:var(--glass);border-radius:8px;box-shadow:0 2px 12px rgba(0,0,0,.18);overflow:hidden}
 #sunbar svg{position:absolute;left:0;top:0;width:calc(100% - 104px);height:100%}
@@ -124,7 +126,7 @@ button[aria-pressed=true].go{background:var(--ink);color:#fff}
         <button id="cmp" aria-pressed="false">Compare with plan</button>
         <button id="sunBtn" aria-pressed="false">Sun</button>
       </div>
-      <div class="fine" id="fine">Sample only. Floor plan and home details by Daytona Homes; the 3D shapes are traced from the printed plan and are approximate. Furniture is for scale. Sun path is calculated for Edmonton for the date shown — tap the date to compare today with midsummer. The front of the home is assumed to face the street; the exact angle varies by lot.</div>
+      <div class="fine" id="fine">Sample only. Floor plan and home details by Daytona Homes; the 3D shapes are traced from the printed plan and are approximate. Furniture is for scale. Sun path is calculated for Edmonton for the date shown. Tap the date to compare today with midsummer. The front of the home is assumed to face the street; the exact angle varies by lot.<button id="fineX" aria-label="Hide this note" title="Hide this note">×</button></div>
     </div>
   </section>
 </div>
@@ -383,6 +385,8 @@ cmp.addEventListener('click',()=>{
  cmp.setAttribute('aria-pressed',String(on));
  cmp.textContent=on?'Hide the plan':'Compare with plan';
  user();requestAnimationFrame(resize);});
+
+$('#fineX').addEventListener('click',()=>{$('#fine').hidden=true});
 
 /* sun */
 const HOME={lat:53.4702015,lng:-113.676425};
