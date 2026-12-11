@@ -479,3 +479,4 @@ body.pip .box { min-height: calc(100vh - 20px); align-content: start; }
 .code-status.wrong { color: var(--red); background: var(--red-bg); }
 .code-submit { height: 32px; }
 .code-submit[hidden] { display: none; }
+.added { color: var(--muted); white-space: nowrap; }

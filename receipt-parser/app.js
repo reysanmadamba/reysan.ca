@@ -74,6 +74,20 @@ function shortDate(s) {
   const sameYear = y === new Date().getFullYear();
   return dt.toLocaleDateString('en-CA', sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
 }
+// When a receipt was dragged in, uploaded or pasted: "Dec 11, 2:05 PM" (with the year if it isn't this one).
+function addedLabel(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleString('en-CA', { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }), hour: 'numeric', minute: '2-digit' });
+}
+// The same for Excel, in the app's year-month-day style: "2026-12-11 14:05".
+function addedStamp(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  const two = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
 const titleCase = (s) => String(s || '').replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 
 // "STAPLES #2045", "Staples Inc." -> "staples"
@@ -564,7 +578,7 @@ function splitExtras(it, extras) {
     const child = addItem(it.source, it.images, it.name);
     Object.assign(child, {
       text: it.text, html: it.html, fromEmail: it.fromEmail, emailDate: it.emailDate, folder: it.folder, groupId: it.groupId,
-      extraction: x, status: 'done', ms: it.ms, model: it.model, part: { n: i + 2, of: extras.length + 1 }, splitParent: it.id,
+      extraction: x, status: 'done', ms: it.ms, model: it.model, part: { n: i + 2, of: extras.length + 1 }, splitParent: it.id, createdAt: it.createdAt,
     });
     it.splitChildren.push(child.id);
   });
@@ -1331,6 +1345,7 @@ function detailLine(it) {
   if (it.userNote) bits.push(`<i class="user-note">Note: ${esc(it.userNote)}</i>`);
   if (link) bits.push(`<b class="link-line">${esc(link)}</b>`);
   bits.push(`<span class="src">${sourceLabel(it)}</span>`);
+  if (it.createdAt) bits.push(`<span class="added" title="When it was added to the app">Added ${esc(addedLabel(it.createdAt))}</span>`);
   return bits.join(' · ');
 }
 
@@ -1474,7 +1489,7 @@ function renderBox() {
   const skipped = S.attach.flatMap((g) => g.files.map((f, i) => ({ g, f, i })).filter(({ f }) => f.skipped && !f.hidden));
   const lineOf = (id) => shown.findIndex((i) => i.id === id) + 1;
   const word = { green: 'Done', yellow: 'Review', grey: 'Not counted', red: 'Failed' };
-  const from = (it) => [it.fromEmail?.subject ? `From “${it.fromEmail.subject}”` : it.folder ? `${it.name} · in “${it.folder}”` : it.source === 'upload' ? it.name : it.source === 'paste' ? 'Pasted text' : '', partLabel(it)].filter(Boolean).join(' · ');
+  const from = (it) => [it.fromEmail?.subject ? `From “${it.fromEmail.subject}”` : it.folder ? `${it.name} · in “${it.folder}”` : it.source === 'upload' ? it.name : it.source === 'paste' ? 'Pasted text' : '', partLabel(it), it.createdAt && `Added ${addedLabel(it.createdAt)}`].filter(Boolean).join(' · ');
   const rows = shown.map((it, n) => {
     const x = it.extraction;
     const total = signedCents(it);
@@ -1635,6 +1650,7 @@ function openDetail(it, focusField) {
     x.notes && `Note: ${esc(x.notes)}`,
     it.ms && `Read in ${(it.ms / 1000).toFixed(1)}s${it.model && it.model !== 'demo' ? ` by ${esc(it.model)}` : ''}`,
     `Source: ${sourceLabel(it)}${it.manual?.length ? ` (${esc(it.manual.map(fieldName).join(', '))})` : ''}`,
+    it.createdAt && `Added: ${esc(addedLabel(it.createdAt))}`,
   ].filter(Boolean).join('<br>');
 
   $('#modalRoot').innerHTML = `<div class="overlay" data-close>
@@ -1701,6 +1717,7 @@ const EXPORT_COLUMNS = [
   ['Category', (it, x) => titleCase(x.category)], ['Payment', (it, x) => titleCase(x.payment_method)],
   ['Notes', (it) => [it.userNote && `Your note: ${it.userNote}`, linkLine(it), ...(it.issues || []).map((i) => i.text)].filter(Boolean).join('; ')],
   ['Source', (it) => sourceLabel(it)],
+  ['Added', (it) => addedStamp(it.createdAt)],
   ['Manual fields', (it) => (it.manual || []).map(fieldName).join(', ')],
   ['File', (it) => it.name || ''],
 ];
@@ -1737,6 +1754,7 @@ const COLUMN_HELP = {
   Notes: 'Your own note first, then what the checks found, like a possible duplicate, and how a row links to others.',
   Source: 'How it got in: Upload (a dropped or chosen file), Email (a dragged email) or Paste, plus manual input if someone typed a value.',
   'Manual fields': 'Which values a person typed or changed by hand.',
+  Added: 'When the receipt was dragged in, uploaded or pasted into the app, as year-month-day and 24-hour time.',
   File: 'The file name the receipt came from.',
 };
 
