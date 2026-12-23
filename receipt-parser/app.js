@@ -213,6 +213,10 @@ function assess(it) {
         issues.push({ level: 'yellow', text: `Doesn't add up: subtotal + tax + tip = ${money(sub + extra, x.currency)}, but the total says ${money(total, x.currency)}` });
       }
     }
+    const meta = fileMeta(it.name);
+    if (meta && total !== null && (x.currency || 'CAD').toUpperCase() === 'CAD' && Math.abs(Math.round(meta.amount * 100) - Math.abs(total)) > 1) {
+      issues.push({ level: 'yellow', text: `The file name says ${money(Math.round(meta.amount * 100), 'CAD')}, but the receipt says ${money(total, x.currency)}` });
+    }
     if (sub > 0) {
       for (const [field, max, name] of [['gst', 0.05, 'GST'], ['hst', 0.15, 'HST'], ['pst', 0.1, 'PST']]) {
         const t = cents(x[field]);
@@ -306,6 +310,29 @@ function clockTime(t) {
 
 const numberKey = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const isRefund = (x) => x?.document_type === 'refund';
+
+// TACADA names its receipt PDFs "2026.11.24_$14.65_GL 8620_Anthropic Claude Receipt-2575.pdf":
+// date, the amount charged, the GL code and a description. Anything else gives null.
+function fileMeta(name) {
+  const m = String(name || '').match(/^(\d{4})[.\-](\d{2})[.\-](\d{2})_\$?\s*([\d,]+(?:\.\d{1,2})?)_GL\s*([A-Za-z0-9.]+)[\s_]+(.*?)(?:\.pdf)?$/i);
+  if (!m) return null;
+  return { date: `${m[1]}-${m[2]}-${m[3]}`, amount: Number(m[4].replace(/,/g, '')), gl: m[5], description: m[6].trim() };
+}
+
+// Divisional cost codes. Accounting will send the full list; until then these two, and any code typed.
+const DIVISIONS = { '000': 'Corporate', '005': 'I.T.' };
+const glOf = (it) => it.gl ?? fileMeta(it.name)?.gl ?? '';
+
+// Only GST is recoverable, so the Credit Card Summary's GST column gets GST alone. With HST, the
+// federal 5% of it: HST is 13% (Ontario) or 15% (the Atlantic provinces). PST stays in the total.
+function gstOnlyCents(x) {
+  const gst = cents(x.gst) ?? 0;
+  const hst = cents(x.hst) ?? 0;
+  if (!hst) return gst;
+  const sub = cents(x.subtotal);
+  const rate = sub ? (hst / sub > 0.14 ? 15 : 13) : 13;
+  return gst + Math.round((hst * 5) / rate);
+}
 // Refunds are kept as positive amounts and shown and totalled as money back.
 const signedCents = (it, field = 'total') => { const c = cents(it.extraction?.[field]); return c === null ? null : isRefund(it.extraction) ? -c : c; };
 
@@ -980,6 +1007,12 @@ function applyEdits(it, values) {
   }
   if (edited.length) it.manual = [...new Set([...(it.manual || []), ...edited])];
   if ('note' in values) it.userNote = String(values.note || '').trim() || null;
+  // Codes for the Credit Card Summary. A GL code the same as the file name's isn't stored, so it follows the name.
+  for (const f of ['division', 'gl', 'major', 'minor']) {
+    if (!(f in values)) continue;
+    const v = String(values[f] || '').trim() || null;
+    it[f] = f === 'gl' && v === (fileMeta(it.name)?.gl ?? null) ? null : v;
+  }
   if ('followUp' in values) it.followUp = values.followUp || null;
   next.is_receipt = true;
   Object.assign(it, { extraction: next, reviewed: true, status: 'done', local: null });
@@ -1662,6 +1695,10 @@ function openDetail(it, focusField) {
           <div class="issues">${issues}</div>
           ${inputs}
           <label class="wide">Type<select name="type">${TYPES.map(([v, n]) => `<option value="${v}" ${typeOf(it) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+          <label>Division<input name="division" list="divisionList" value="${esc(it.division || '')}" placeholder="${esc(store.get('rp.division', '000'))}" title="Divisional cost code, like 000 Corporate or 005 I.T. Empty: the one chosen when downloading."></label>
+          <label>GL code<input name="gl" value="${esc(glOf(it))}" placeholder="8620"></label>
+          <label>Major code<input name="major" value="${esc(it.major || '')}" placeholder="Construction only"></label>
+          <label>Minor code<input name="minor" value="${esc(it.minor || '')}" placeholder="Construction only"></label>
           <label class="wide">Your note<textarea name="note" rows="2" placeholder="For example: installment 2 of 3">${esc(it.userNote || '')}</textarea></label>
           <label class="wide">Follow-up<select name="followUp"><option value="">None</option>${Object.entries(FOLLOW_UP).map(([v, n]) => `<option value="${v}" ${it.followUp === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
           <label class="wide">Category<select name="category"><option value="">Unknown</option>${CATEGORIES.map((c) => `<option value="${c}" ${x.category === c ? 'selected' : ''}>${titleCase(c)}</option>`).join('')}</select></label>
@@ -1690,7 +1727,7 @@ function openDetail(it, focusField) {
     if (m === 'fix') { closeModal(); startFix(it); }
     if (m === 'save') {
       const form = new FormData($('#editForm'));
-      const values = Object.fromEntries([...FIELDS.map(([f]) => f), 'category', 'type', 'note', 'followUp'].map((f) => [f, form.get(f)]));
+      const values = Object.fromEntries([...FIELDS.map(([f]) => f), 'category', 'type', 'note', 'followUp', 'division', 'gl', 'major', 'minor'].map((f) => [f, form.get(f)]));
       const err = applyEdits(it, values);
       if (err) return toast(err);
       closeModal();
@@ -1876,6 +1913,108 @@ function openExport() {
 }
 
 // The download: one row per receipt, coloured by its status, and a sheet explaining the colours.
+// ---------- Credit Card Summary (TACADA's template) ----------
+
+// What goes in: receipts that count (ready, or to check if they aren't possible duplicates), not
+// unpaid invoices or rows linked to another. Oldest first, like the PDFs' own names.
+const ccRows = () => active()
+  .filter((i) => i.extraction && i.extraction.is_receipt !== false && !i.unpaid && cents(i.extraction.total ?? fileMeta(i.name)?.amount) !== null
+    && (i.level === 'green' || (i.level === 'yellow' && !i.dupOf)))
+  .sort((a, b) => String(a.extraction.date || fileMeta(a.name)?.date || '').localeCompare(String(b.extraction.date || fileMeta(b.name)?.date || '')) || a.id - b.id);
+
+function ccRow(it, division) {
+  const x = it.extraction;
+  const sign = isRefund(x) ? -1 : 1;
+  const totalCents = cents(x.total) ?? Math.round(fileMeta(it.name).amount * 100);
+  return {
+    vendor: x.vendor || fileMeta(it.name)?.description || it.name || '',
+    division: it.division || division,
+    gl: glOf(it),
+    major: it.major || '',
+    minor: it.minor || '',
+    total: (sign * totalCents) / 100,
+    gst: (sign * gstOnlyCents(x)) / 100,
+    tip: (cents(x.tip) ?? 0) / 100,
+    currency: (x.currency || 'CAD').toUpperCase(),
+  };
+}
+
+function openCreditCard() {
+  const rows = ccRows();
+  const out = active().filter((i) => i.extraction && !rows.includes(i));
+  if (!rows.length) return toast('Nothing to put in the Credit Card Summary yet.');
+  const check = rows.filter((i) => i.level === 'yellow').length;
+  const foreign = rows.filter((i) => (i.extraction.currency || 'CAD').toUpperCase() !== 'CAD').length;
+  const own = new Set(rows.map((i) => i.division).filter(Boolean));
+  $('#modalRoot').innerHTML = `<div class="overlay" data-close><div class="modal export" role="dialog" aria-modal="true" aria-label="Credit Card Summary">
+    <div class="modal-head"><h3>Credit Card Summary</h3><button class="trash" data-close aria-label="Close">${ICON.x}</button></div>
+    <form class="export-body" id="ccForm">
+      <p class="muted">Fills the Credit Card Summary Report template: one row per receipt on Receipt Entries, with Sheet2's journal entry worked out by Excel when you open it.</p>
+      <div class="export-user">
+        <label>Division <i class="req">required</i><input name="division" list="divisionList" value="${esc(store.get('rp.division', '000'))}" required autocomplete="off">
+          <i>For receipts without their own division. 000 is Corporate, 005 is I.T.</i></label>
+      </div>
+      <ul class="cc-facts">
+        <li><b>${rows.length}</b> receipt${rows.length === 1 ? '' : 's'} go in${own.size ? `, ${own.size} division${own.size === 1 ? '' : 's'} set on receipts themselves` : ''}. Each division gets its own file${rows.length > ROWS_PER_FILE_CC ? `, and over ${ROWS_PER_FILE_CC} receipts a second one` : ''}.</li>
+        ${check ? `<li><b>${check}</b> still ${check === 1 ? 'needs' : 'need'} a check (yellow). ${check === 1 ? "It's" : "They're"} included: have a look first if you can.</li>` : ''}
+        ${foreign ? `<li><b>${foreign}</b> ${foreign === 1 ? "isn't" : "aren't"} in Canadian dollars: the row is pink, for accounting to match to the card statement.</li>` : ''}
+        ${out.length ? `<li><b>${out.length}</b> left out: possible duplicates, unpaid invoices, rows linked to another, and ones that couldn't be read.</li>` : ''}
+        <li>GST column: GST only (the 5% part of any HST). PST and other taxes stay in the total.</li>
+      </ul>
+      <p class="add-err" id="ccErr" hidden></p>
+      <div class="cc-foot"><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">${ICON.check}Download</button></div>
+    </form></div></div>`;
+  const root = $('#modalRoot .overlay');
+  root.addEventListener('click', (e) => { if (e.target.matches('[data-close]') || e.target.closest('button[data-close]')) closeModal(); });
+  $('#ccForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const division = String(new FormData(e.target).get('division') || '').trim();
+    if (!division) return;
+    store.set('rp.division', division);
+    const btn = e.target.querySelector('[type=submit]');
+    btn.disabled = true;
+    try {
+      await downloadCreditCard(rows, division);
+      closeModal();
+    } catch (err) {
+      $('#ccErr').hidden = false;
+      $('#ccErr').textContent = err.message || "Couldn't make the file.";
+      btn.disabled = false;
+    }
+  });
+}
+
+const ROWS_PER_FILE_CC = 70;
+
+async function downloadCreditCard(items, division) {
+  const { buildCreditCardReport, ROWS_PER_FILE } = await import('./template.js');
+  const groups = new Map();
+  for (const it of items) {
+    const row = ccRow(it, division);
+    if (!groups.has(row.division)) groups.set(row.division, []);
+    groups.get(row.division).push(row);
+  }
+  const names = [];
+  for (const [div, rows] of groups) {
+    const parts = Math.ceil(rows.length / ROWS_PER_FILE);
+    for (let p = 0; p < parts; p++) {
+      const blob = await buildCreditCardReport(rows.slice(p * ROWS_PER_FILE, (p + 1) * ROWS_PER_FILE), div, DIVISIONS[div]);
+      const name = `Credit Card Summary_${div}_${today()}${parts > 1 ? `_part ${p + 1}` : ''}.xlsx`;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      names.push(name);
+      // Browsers can drop downloads that come too close together.
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+  toast(names.length === 1 ? `Downloaded ${names[0]}` : `Downloaded ${names.length} files, one per division.`);
+}
+
 async function downloadExcel(file, headers) {
   let buildXlsx;
   try {
@@ -2027,6 +2166,7 @@ document.addEventListener('keydown', (e) => {
 $('#dropBoxBtn').addEventListener('click', () => { autoPipOff = false; openPip(); });
 $('#helpBtn').addEventListener('click', () => openTour(0));
 $('#exportBtn').addEventListener('click', confirmExport);
+$('#ccBtn')?.addEventListener('click', openCreditCard);
 $('#pickBtn').addEventListener('click', () => $('#fileInput').click());
 $('#pickFolderBtn').addEventListener('click', () => pickFiles(true));
 $('#fileInput').addEventListener('change', (e) => { handleFiles(e.target.files); e.target.value = ''; });

@@ -82,6 +82,10 @@
       </div>
       <div class="list-foot">
         <div id="totals" class="totals"></div>
+        <button class="btn" id="ccBtn" title="Fills the Credit Card Summary Report template, one file per division">
+          <svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg>
+          Credit Card Summary
+        </button>
         <button class="btn primary" id="exportBtn">
           <svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg>
           Download Excel
@@ -94,6 +98,7 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
   <div id="modalRoot"></div>
+  <datalist id="divisionList"><option value="000">Corporate</option><option value="005">I.T.</option></datalist>
   <div id="tourRoot"></div>
 
   <script src="app.js" type="module"></script>

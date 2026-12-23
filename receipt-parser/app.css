@@ -480,3 +480,7 @@ body.pip .box { min-height: calc(100vh - 20px); align-content: start; }
 .code-submit { height: 32px; }
 .code-submit[hidden] { display: none; }
 .added { color: var(--muted); white-space: nowrap; }
+.cc-facts { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+.cc-facts b { color: var(--text); }
+.cc-foot { display: flex; justify-content: flex-end; gap: 8px; }
+#ccBtn { margin-left: auto; }
