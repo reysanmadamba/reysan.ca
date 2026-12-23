@@ -484,3 +484,5 @@ body.pip .box { min-height: calc(100vh - 20px); align-content: start; }
 .cc-facts b { color: var(--text); }
 .cc-foot { display: flex; justify-content: flex-end; gap: 8px; }
 #ccBtn { margin-left: auto; }
+.cc-facts .cc-warn { color: var(--amber); }
+.cc-facts .cc-warn b { color: var(--amber); }

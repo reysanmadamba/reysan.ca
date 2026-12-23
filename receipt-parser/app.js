@@ -201,13 +201,17 @@ function assess(it) {
     // A free receipt, like after-hours parking, has no subtotal to ask for.
     // An installment payment is one part of a bill: Total is what was paid this time, and the
     // subtotal and tax (if shown) belong to the whole bill, so neither is asked for nor added up.
-    const missing = required.filter((f) => (x[f] === null || x[f] === '') && !(f === 'subtotal' && (cents(x.total) === 0 || it.installment)));
+    // Many receipts print no subtotal (gas with GST included, parking, hotel folios): with the total
+    // there, the subtotal is worked out below instead of asked for.
+    const missing = required.filter((f) => (x[f] === null || x[f] === '') && !(f === 'subtotal' && (cents(x.total) !== null || it.installment)));
     if (missing.length) issues.push({ level: 'yellow', text: `Missing ${missing.join(', ')}` });
 
-    const sub = cents(x.subtotal);
     const total = cents(x.total);
-    if (sub !== null && total !== null && !it.installment) {
-      const extra = [x.gst, x.pst, x.hst, x.other_tax, x.tip].reduce((s, v) => s + (cents(v) ?? 0), 0);
+    const added = [x.gst, x.pst, x.hst, x.other_tax, x.tip].reduce((s, v) => s + (cents(v) ?? 0), 0);
+    const shownSub = cents(x.subtotal);
+    const sub = shownSub ?? (total !== null && Math.abs(total) > added ? Math.abs(total) - added : null);
+    if (shownSub !== null && total !== null && !it.installment) {
+      const extra = added;
       const diff = total - (sub + extra);
       if (Math.abs(diff) > 1) {
         issues.push({ level: 'yellow', text: `Doesn't add up: subtotal + tax + tip = ${money(sub + extra, x.currency)}, but the total says ${money(total, x.currency)}` });
@@ -218,9 +222,12 @@ function assess(it) {
       issues.push({ level: 'yellow', text: `The file name says ${money(Math.round(meta.amount * 100), 'CAD')}, but the receipt says ${money(total, x.currency)}` });
     }
     if (sub > 0) {
+      // Car rentals and hotels charge tax on their fees too (concession recovery fee, licence fee),
+      // so a tax up to the rate on the subtotal plus those fees is fine.
+      const taxed = sub + (cents(x.other_tax) ?? 0);
       for (const [field, max, name] of [['gst', 0.05, 'GST'], ['hst', 0.15, 'HST'], ['pst', 0.1, 'PST']]) {
         const t = cents(x[field]);
-        if (t !== null && t > Math.round(sub * max) + 2) {
+        if (t !== null && t > Math.round(taxed * max) + 2) {
           issues.push({ level: 'yellow', text: `${name} is ${((t / sub) * 100).toFixed(1)}% of the subtotal, higher than any province charges` });
         }
       }
@@ -1946,6 +1953,7 @@ function openCreditCard() {
   const check = rows.filter((i) => i.level === 'yellow').length;
   const foreign = rows.filter((i) => (i.extraction.currency || 'CAD').toUpperCase() !== 'CAD').length;
   const own = new Set(rows.map((i) => i.division).filter(Boolean));
+  const noGl = rows.filter((i) => !glOf(i));
   $('#modalRoot').innerHTML = `<div class="overlay" data-close><div class="modal export" role="dialog" aria-modal="true" aria-label="Credit Card Summary">
     <div class="modal-head"><h3>Credit Card Summary</h3><button class="trash" data-close aria-label="Close">${ICON.x}</button></div>
     <form class="export-body" id="ccForm">
@@ -1957,6 +1965,7 @@ function openCreditCard() {
       <ul class="cc-facts">
         <li><b>${rows.length}</b> receipt${rows.length === 1 ? '' : 's'} go in${own.size ? `, ${own.size} division${own.size === 1 ? '' : 's'} set on receipts themselves` : ''}. Each division gets its own file${rows.length > ROWS_PER_FILE_CC ? `, and over ${ROWS_PER_FILE_CC} receipts a second one` : ''}.</li>
         ${check ? `<li><b>${check}</b> still ${check === 1 ? 'needs' : 'need'} a check (yellow). ${check === 1 ? "It's" : "They're"} included: have a look first if you can.</li>` : ''}
+        ${noGl.length ? `<li class="cc-warn"><b>${noGl.length}</b> ${noGl.length === 1 ? 'has' : 'have'} no GL code: ${esc(noGl.slice(0, 4).map(label).join(', '))}${noGl.length > 4 ? ` and ${noGl.length - 4} more` : ''}. Add it in the receipt's review window, or name the PDF with "GL 8620" in it.</li>` : ''}
         ${foreign ? `<li><b>${foreign}</b> ${foreign === 1 ? "isn't" : "aren't"} in Canadian dollars: the row is pink, for accounting to match to the card statement.</li>` : ''}
         ${out.length ? `<li><b>${out.length}</b> left out: possible duplicates, unpaid invoices, rows linked to another, and ones that couldn't be read.</li>` : ''}
         <li>GST column: GST only (the 5% part of any HST). PST and other taxes stay in the total.</li>
@@ -2012,7 +2021,7 @@ async function downloadCreditCard(items, division) {
       await new Promise((r) => setTimeout(r, 400));
     }
   }
-  toast(names.length === 1 ? `Downloaded ${names[0]}` : `Downloaded ${names.length} files, one per division.`);
+  toast(names.length === 1 ? `Downloaded ${names[0]}` : `Downloaded ${names.length} files${groups.size > 1 ? `, for ${groups.size} divisions` : ''}.`);
 }
 
 async function downloadExcel(file, headers) {
