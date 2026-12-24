@@ -51,6 +51,8 @@
     width: 100%; min-height: 3.25rem; padding: .75rem 1rem; border-radius: .9rem;
     border: 1px solid var(--line); background: var(--panel);
   }
+  .secret { -webkit-text-security: disc; }
+  #lock { display: grid; gap: 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: .9rem; }
   #code-input { text-transform: uppercase; font-family: ui-monospace, Menlo, Consolas, monospace; }
   #rooms, #saved-rooms { display: grid; gap: .75rem; }
   #saved-rooms:empty { display: none; }
@@ -102,9 +104,17 @@
 
 <main class="page" id="home-setup" hidden>
   <h1>Set up the device that stays home</h1>
-  <p>Type this code once on the phone you travel with. Anyone who has it can call this device, so keep it private.</p>
+  <p>Type this code once on the phone you travel with. It stays the same, even after a refresh. Anyone who has it can call this device, so keep it private.</p>
   <div class="code" id="home-code"></div>
   <div class="row"><button id="copy-code">Copy code</button><button id="new-code">Make a new code</button></div>
+  <form id="lock" hidden>
+    <strong id="lock-title"></strong>
+    <p id="lock-help"></p>
+    <label>Password<input id="lock-word" class="secret" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="64"></label>
+    <label id="lock-twice-row">Same password again<input id="lock-twice" class="secret" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="64"></label>
+    <p class="notice" id="lock-note" role="status"></p>
+    <div class="row"><button type="button" id="lock-cancel">Cancel</button><button id="lock-ok"></button></div>
+  </form>
   <p>Plug it in, turn the volume up, then start. Allow the camera and microphone when asked.</p>
   <video id="camera-view" autoplay playsinline muted hidden></video>
   <button id="camera-check">Check the camera</button>
@@ -149,6 +159,6 @@
   <div class="row" id="call-bar"><button id="mute" aria-pressed="false">Mute me</button><button id="hang-up">Hang up</button></div>
 </section>
 
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
