@@ -1,0 +1,506 @@
+'use strict';
+
+const CONFIG = {
+  // Your own Supabase project introduces the two devices to each other. This key is made to be public.
+  supabaseUrl: 'https://bmjwmteytlpoengbixfj.supabase.co',
+  supabaseKey: 'sb_publishable_GCOw-7Wn434_9Rp3tsTHiQ_-nZ675Pa',
+  iceServers: [
+    { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+    // Networks that block direct calls need a relay. Add it here once you have one:
+    // { urls: 'turn:relay.example.com:3478', username: '...', credential: '...' },
+  ],
+  beatEvery: 20 * 1000,
+  refreshEvery: 30 * 60 * 1000,
+  checkInEvery: 4 * 60 * 60 * 1000,
+};
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const screens = ['choose', 'home-setup', 'home-stage', 'caller-setup', 'caller-ready', 'caller-stage'];
+const show = (name) => screens.forEach((s) => { $(s).hidden = s !== name; });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Other pages on this site share the same storage, so these names carry a prefix.
+const saved = {
+  get: (name) => localStorage.getItem(`petcall-${name}`) || '',
+  set: (name, value) => localStorage.setItem(`petcall-${name}`, value),
+  clear: (name) => localStorage.removeItem(`petcall-${name}`),
+};
+
+/* ---------- The code, and the keys made from it ---------- */
+
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const toHex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+const fromHex = (s) => Uint8Array.from(String(s).match(/[0-9a-f]{2}/g) || [], (h) => parseInt(h, 16));
+const randomHex = (n) => toHex(crypto.getRandomValues(new Uint8Array(n)));
+const makeCode = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => ALPHABET[b & 31]).join('');
+const cleanCode = (s) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+const prettyCode = (c) => c.match(/.{1,4}/g).join('-');
+const validCode = (c) => c.length === 16 && [...c].every((ch) => ALPHABET.includes(ch));
+
+// One part becomes the address the phone calls. The other stays secret and proves who is calling.
+async function deriveKeys(code) {
+  const enc = new TextEncoder();
+  const base = await crypto.subtle.importKey('raw', enc.encode(code), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('pet-call-v2'), iterations: 250000 }, base, 384));
+  return {
+    room: toHex(bits.slice(0, 16)),
+    key: await crypto.subtle.importKey('raw', bits.slice(16), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']),
+  };
+}
+
+/* ---------- Signaling over Supabase Realtime: stays connected and reconnects by itself ---------- */
+
+class Signal {
+  constructor({ room, id, onMessage, onOnline }) {
+    Object.assign(this, { topic: `realtime:petcall-${room}`, id, onMessage, onOnline });
+    this.online = false; this.stopped = false; this.delay = 1000; this.refs = 0;
+    this.receiving = Promise.resolve();
+    this.wake = () => { this.delay = 1000; this.connect(); };
+    addEventListener('online', this.wake);
+    this.connect();
+  }
+  // Also refreshes a working connection.
+  connect() {
+    if (this.stopped) return;
+    clearTimeout(this.retry);
+    this.drop();
+    const query = new URLSearchParams({ apikey: CONFIG.supabaseKey, vsn: '1.0.0' });
+    const ws = this.ws = new WebSocket(`${CONFIG.supabaseUrl.replace(/^http/, 'ws')}/realtime/v1/websocket?${query}`);
+    this.opening = setTimeout(() => this.lost(ws), 12000);
+    ws.onopen = () => this.push('phx_join', { config: { broadcast: { ack: false, self: false }, presence: { enabled: false }, private: false } });
+    ws.onmessage = (e) => { if (ws === this.ws) this.receive(ws, e.data); };
+    ws.onclose = ws.onerror = () => this.lost(ws);
+  }
+  receive(ws, raw) {
+    let msg; try { msg = JSON.parse(raw); } catch { return; }
+    const { topic, event, payload, ref } = msg;
+    if (topic === 'phoenix') { clearTimeout(this.silence); return; }
+    if (topic !== this.topic) return;
+    if (event === 'phx_reply' && ref === this.joinRef) {
+      if (payload.status !== 'ok') { console.warn('Could not join:', payload.response?.reason); this.lost(ws); return; }
+      clearTimeout(this.opening); this.delay = 1000;
+      this.beat = setInterval(() => this.heartbeat(ws), CONFIG.beatEvery);
+      this.setOnline(true);
+    } else if (event === 'phx_close' || event === 'phx_error') {
+      this.lost(ws);
+    } else if (event === 'broadcast' && payload.payload?.to === this.id) {
+      const { type, body, from } = payload.payload;
+      this.receiving = this.receiving
+        .then(() => this.onMessage(type, body, from))
+        .catch((err) => console.warn('Message ignored:', err.message));
+    }
+  }
+  // An unanswered heartbeat means the link is dead, even if it still looks open.
+  heartbeat(ws) {
+    this.push('heartbeat', {}, 'phoenix');
+    clearTimeout(this.silence); this.silence = setTimeout(() => this.lost(ws), CONFIG.beatEvery / 2);
+  }
+  push(event, payload, topic = this.topic) {
+    const ref = String(++this.refs);
+    if (event === 'phx_join') this.joinRef = ref;
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ topic, event, payload, ref, join_ref: topic === this.topic ? this.joinRef : null }));
+  }
+  send(type, to, body) { if (this.online) this.push('broadcast', { type: 'broadcast', event: 'call', payload: { type, to, from: this.id, body } }); }
+  setOnline(value) { if (this.online !== value) { this.online = value; this.onOnline?.(value); } }
+  drop() {
+    clearTimeout(this.opening); clearTimeout(this.silence); clearInterval(this.beat);
+    const ws = this.ws; this.ws = null;
+    if (ws) { ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null; ws.close(); }
+  }
+  lost(ws) {
+    if (ws !== this.ws) return;
+    this.drop(); this.setOnline(false);
+    if (this.stopped) return;
+    this.retry = setTimeout(() => this.connect(), this.delay);
+    this.delay = Math.min(this.delay * 2, 60000);
+  }
+  stop() { this.stopped = true; clearTimeout(this.retry); removeEventListener('online', this.wake); this.drop(); this.setOnline(false); }
+}
+
+/* ---------- One video link, checked with the code before any picture or sound is sent ---------- */
+
+const OTHER = { home: 'caller', caller: 'home' };
+
+// Every certificate fingerprint in a description. Both sides sign them, so a swapped certificate is caught.
+const prints = (d) => [...new Set((d.sdp.match(/^a=fingerprint:.*$/gm) || []).map((s) => s.trim().toLowerCase()))].sort().join();
+
+class Link {
+  constructor({ role, callId, key, sendIce, onReady, onBye, onState }) {
+    Object.assign(this, { role, callId, key, sendIce, onReady, onBye, onState });
+    this.early = []; this.held = []; this.announced = false; this.ready = false; this.closed = false;
+    this.nonce = randomHex(16); this.remote = new MediaStream();
+    // Messages can arrive a moment before the browser reports the descriptions they are checked against, so they wait.
+    this.hearing = new Promise((go) => { this.described = go; });
+    const pc = this.pc = new RTCPeerConnection({
+      iceServers: CONFIG.iceServers, iceTransportPolicy: params.has('relay') ? 'relay' : 'all',
+    });
+    // No tracks yet. attach() adds them after the code check.
+    if (role === 'caller') for (const kind of ['audio', 'video']) pc.addTransceiver(kind, { direction: 'sendrecv' });
+    const ctl = this.ctl = pc.createDataChannel('ctl', { negotiated: true, id: 0 });
+    ctl.onopen = () => this.say({ t: 'hello', nonce: this.nonce });
+    ctl.onclose = () => { if (!this.closed) this.onState('failed'); };
+    ctl.onmessage = (e) => {
+      this.hearing = this.hearing.then(() => this.hear(JSON.parse(e.data))).catch((err) => console.warn('Check failed:', err.message));
+    };
+    pc.onicecandidate = ({ candidate: c }) => {
+      if (!c?.candidate) return;
+      if (this.announced) this.sendIce(c.toJSON()); else this.held.push(c.toJSON());
+    };
+    pc.ontrack = (e) => this.remote.addTrack(e.track);
+    pc.onconnectionstatechange = () => this.onState(pc.connectionState);
+  }
+  settle() { if (this.pc.localDescription && this.pc.remoteDescription) this.described(); }
+  // The offer or answer has to go out before the network routes that belong to it.
+  announce(send) { send(); this.announced = true; this.held.splice(0).forEach((c) => this.sendIce(c)); this.settle(); }
+  async setRemote(description) {
+    await this.pc.setRemoteDescription(description);
+    this.settle();
+    for (const c of this.early.splice(0)) await this.pc.addIceCandidate(c);
+  }
+  async addIce(candidate) {
+    if (this.pc.remoteDescription) await this.pc.addIceCandidate(candidate);
+    else this.early.push(candidate);
+  }
+  attach(stream) {
+    return Promise.all(this.pc.getTransceivers().map((t) =>
+      t.sender.replaceTrack(stream.getTracks().find((x) => x.kind === t.receiver.track.kind) || null)));
+  }
+  say(msg) { if (this.ctl.readyState === 'open') this.ctl.send(JSON.stringify(msg)); }
+  transcript(role) {
+    const mine = [this.nonce, prints(this.pc.localDescription)];
+    const theirs = [this.theirNonce, prints(this.pc.remoteDescription)];
+    const sides = this.role === 'caller' ? [mine, theirs] : [theirs, mine];
+    return new TextEncoder().encode(JSON.stringify(['pet-call-v2', role, this.callId, ...sides]));
+  }
+  async hear(msg) {
+    if (this.closed) return;
+    if (msg.t === 'hello' && !this.theirNonce) {
+      this.theirNonce = String(msg.nonce);
+      const mac = await crypto.subtle.sign('HMAC', this.key, this.transcript(this.role));
+      this.say({ t: 'proof', mac: toHex(new Uint8Array(mac)) });
+    } else if (msg.t === 'proof' && this.theirNonce && !this.ready) {
+      const good = await crypto.subtle.verify('HMAC', this.key, fromHex(msg.mac), this.transcript(OTHER[this.role]));
+      if (this.closed) return;
+      if (!good) { this.onState('refused'); return; }
+      this.ready = true; this.onReady();
+    } else if (msg.t === 'bye') {
+      this.onBye();
+    }
+  }
+  close(bye) {
+    if (this.closed) return;
+    if (bye) this.say({ t: 'bye' });
+    this.closed = true;
+    const { pc, ctl } = this;
+    pc.onconnectionstatechange = pc.onicecandidate = pc.ontrack = ctl.onopen = ctl.onclose = ctl.onmessage = null;
+    if (bye) setTimeout(() => pc.close(), 250); else pc.close(); // Leaves the goodbye time to go out.
+  }
+}
+
+/* ---------- Shared helpers ---------- */
+
+async function playVideo(el, stream) {
+  if (el.srcObject !== stream) el.srcObject = stream;
+  try { await el.play(); }
+  catch (err) { if (err.name === 'NotAllowedError') { el.muted = true; await el.play().catch(() => {}); } }
+}
+
+function mediaProblem(err) {
+  if (err.name === 'NotAllowedError') return 'The camera or microphone is blocked. Allow both for this site in Settings, then try again.';
+  if (err.name === 'NotFoundError') return 'No camera or microphone was found on this device.';
+  if (err.name === 'NotReadableError') return 'Another app is using the camera. Close it, then try again.';
+  return `The camera could not start (${err.name}).`;
+}
+
+let wakeLock = null; let wantAwake = false;
+async function keepAwake(on) {
+  wantAwake = on;
+  if (!on) { wakeLock?.release().catch(() => {}); wakeLock = null; return; }
+  if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); } catch (err) { console.warn('Wake lock refused:', err.name); }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (wantAwake) keepAwake(true);
+  if (home.running && !home.link && !home.next) home.signal?.connect();
+});
+
+/* ---------- The device that stays home ---------- */
+
+// "next" is a call still being checked. It becomes "link" only once the phone proves it has the code.
+const home = { stream: null, signal: null, key: null, link: null, next: null, seen: new Set(), refresh: 0, checkInTimer: 0, running: false, recovering: false };
+
+const homeMedia = () => navigator.mediaDevices.getUserMedia({
+  video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24 } },
+  audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true }, // Noise suppression would hide purring and whining.
+});
+// Supabase pauses free projects whose database looks unused, so home makes a tiny request a few times a day.
+const checkIn = () => fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/check_in`, {
+  method: 'POST', headers: { apikey: CONFIG.supabaseKey, 'content-type': 'application/json' }, body: '{}',
+}).catch(() => {});
+const homeLive = (on) => home.stream?.getTracks().forEach((t) => { t.enabled = on; });
+
+// The camera stays reserved between calls, because nobody is there to tap Allow again.
+async function openHomeCamera() {
+  home.stream = await homeMedia();
+  homeLive(false);
+  home.stream.getTracks().forEach((t) => { t.onended = recoverHomeCamera; });
+}
+async function recoverHomeCamera() {
+  if (!home.running || home.recovering) return;
+  home.recovering = true;
+  while (home.running) {
+    try {
+      home.stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
+      await openHomeCamera();
+      if (home.link) { homeLive(true); await home.link.attach(home.stream); }
+      break;
+    } catch (err) { console.warn('Camera retry:', err.name); await wait(5000); }
+  }
+  home.recovering = false;
+}
+
+function homeState() {
+  $('home-state').textContent = home.next ? 'Connecting your call' : home.signal?.online ? 'Waiting for calls' : 'Offline, reconnecting';
+}
+
+function dropHomeLink(link, bye) {
+  clearTimeout(link.timer); link.close(bye);
+  if (home.next === link) home.next = null;
+  if (home.link === link) {
+    home.link = null; homeLive(false);
+    $('home-remote').srcObject = null; $('home-idle').hidden = false;
+  }
+  homeState();
+}
+
+async function onHomeMessage(type, payload, from) {
+  const callId = payload.connectionId;
+  if (type === 'CANDIDATE') {
+    const link = [home.next, home.link].find((l) => l?.callId === callId);
+    if (link?.from === from) await link.addIce(payload.candidate);
+    return;
+  }
+  if (type !== 'OFFER' || !callId || home.seen.has(callId)) return;
+  home.seen.add(callId);
+  if (home.next) dropHomeLink(home.next);
+  const link = home.next = new Link({
+    role: 'home', callId, key: home.key,
+    sendIce: (candidate) => home.signal?.send('CANDIDATE', from, { candidate, connectionId: callId }),
+    onReady: () => { // The only place the camera turns on.
+      clearTimeout(link.timer);
+      if (home.link) dropHomeLink(home.link);
+      home.next = null; home.link = link;
+      homeLive(true); link.attach(home.stream);
+      playVideo($('home-remote'), link.remote);
+      $('home-idle').hidden = true;
+    },
+    onBye: () => dropHomeLink(link),
+    onState: (state) => {
+      clearTimeout(link.timer);
+      if (['failed', 'closed', 'refused'].includes(state)) dropHomeLink(link);
+      else if (state !== 'connected' || !link.ready) link.timer = setTimeout(() => dropHomeLink(link), state === 'disconnected' ? 12000 : 20000);
+    },
+  });
+  link.from = from;
+  link.timer = setTimeout(() => dropHomeLink(link), 20000);
+  homeState();
+  await link.setRemote(payload.sdp);
+  link.pc.getTransceivers().forEach((t) => { t.direction = 'sendrecv'; });
+  await link.pc.setLocalDescription(await link.pc.createAnswer());
+  if (link.closed) return;
+  link.announce(() => home.signal?.send('ANSWER', from, { sdp: link.pc.localDescription.toJSON(), connectionId: callId }));
+}
+
+async function startHome() {
+  $('home-start').disabled = true; $('home-note').textContent = 'Starting';
+  home.running = true;
+  try { await openHomeCamera(); }
+  catch (err) { home.running = false; $('home-start').disabled = false; $('home-note').textContent = mediaProblem(err); return; }
+  const { room, key } = await deriveKeys(saved.get('code'));
+  home.key = key;
+  home.signal = new Signal({ room, id: 'home', onMessage: onHomeMessage, onOnline: homeState });
+  // Nobody is home to notice a stuck connection, so renew it regularly while idle.
+  home.refresh = setInterval(() => { if (!home.link && !home.next) home.signal.connect(); }, CONFIG.refreshEvery);
+  checkIn(); home.checkInTimer = setInterval(checkIn, CONFIG.checkInEvery);
+  $('home-start').disabled = false; $('home-note').textContent = '';
+  show('home-stage'); homeState(); keepAwake(true);
+}
+
+function stopHome() {
+  home.running = false; clearInterval(home.refresh); clearInterval(home.checkInTimer);
+  for (const link of [home.next, home.link]) if (link) dropHomeLink(link, true);
+  home.signal?.stop(); home.signal = null;
+  home.stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); }); home.stream = null;
+  keepAwake(false); $('home-exit').hidden = true; openHomeSetup();
+}
+
+// Paws tap screens, so stopping takes a long hold and then a second tap.
+let holdTimer = 0; let exitTimer = 0;
+$('home-stage').addEventListener('pointerdown', (e) => {
+  if (e.target.closest('#home-exit')) return;
+  clearTimeout(holdTimer);
+  holdTimer = setTimeout(() => {
+    $('home-exit').hidden = false;
+    clearTimeout(exitTimer); exitTimer = setTimeout(() => { $('home-exit').hidden = true; }, 8000);
+  }, 3000);
+});
+for (const type of ['pointerup', 'pointercancel', 'pointerleave']) $('home-stage').addEventListener(type, () => clearTimeout(holdTimer));
+$('home-stage').addEventListener('contextmenu', (e) => e.preventDefault());
+
+function openHomeSetup() {
+  if (!validCode(saved.get('code'))) saved.set('code', makeCode());
+  $('home-code').textContent = prettyCode(saved.get('code'));
+  $('home-note').textContent = 'wakeLock' in navigator ? '' : 'This device cannot keep itself awake. Set Auto-Lock to Never in Settings.';
+  show('home-setup');
+}
+
+/* ---------- The phone you travel with ---------- */
+
+const caller = {
+  stream: null, signal: null, key: null, link: null, serial: 0,
+  active: false, tries: 0, answered: false, wasLive: false, redial: 0, onlineLimit: 0,
+};
+const callStatus = (text) => { $('call-status').textContent = text; };
+
+function dropCallerLink(bye) {
+  const link = caller.link; caller.link = null;
+  if (link) { clearTimeout(link.timer); link.close(bye); }
+}
+
+function endCall(note = '') {
+  caller.active = false;
+  clearTimeout(caller.redial); clearTimeout(caller.onlineLimit);
+  dropCallerLink(true);
+  caller.signal?.stop(); caller.signal = null;
+  caller.stream?.getTracks().forEach((t) => t.stop()); caller.stream = null;
+  $('caller-remote').srcObject = null; $('self').srcObject = null;
+  $('call').disabled = false; $('call-note').textContent = note;
+  keepAwake(false); show('caller-ready');
+}
+
+function retryCall() {
+  if (!caller.active) return;
+  dropCallerLink();
+  if (caller.tries >= (caller.wasLive ? 8 : 2)) {
+    endCall(caller.wasLive ? 'The call dropped and would not come back. Try again in a minute.'
+      : caller.answered ? 'Home answered, but this network blocked the video. Switch between Wi-Fi and mobile data, then call again.'
+      : 'Home is not answering. Check that the device is on, online and showing "Waiting for calls", and that the code matches.');
+    return;
+  }
+  callStatus(caller.wasLive ? 'Reconnecting' : 'Still trying');
+  clearTimeout(caller.redial); caller.redial = setTimeout(dial, 1500);
+}
+
+async function dial() {
+  if (!caller.active) return;
+  dropCallerLink();
+  caller.tries += 1;
+  const callId = `mc_${randomHex(8)}`;
+  const link = caller.link = new Link({
+    role: 'caller', callId, key: caller.key,
+    sendIce: (candidate) => caller.signal?.send('CANDIDATE', 'home', { candidate, connectionId: callId }),
+    onReady: () => {
+      clearTimeout(link.timer);
+      caller.tries = 0; caller.wasLive = true;
+      link.attach(caller.stream);
+      playVideo($('caller-remote'), link.remote);
+      callStatus('Connected');
+    },
+    onBye: () => endCall('Home stopped taking calls.'),
+    onState: (state) => {
+      if (state === 'failed' || state === 'closed') retryCall();
+      else if (state === 'refused') endCall('The device that answered does not have your code, so the call was stopped.');
+      else if (state === 'disconnected') { callStatus('Weak connection'); clearTimeout(link.timer); link.timer = setTimeout(retryCall, 6000); }
+      else if (state === 'connected' && link.ready) { clearTimeout(link.timer); callStatus('Connected'); }
+    },
+  });
+  link.timer = setTimeout(retryCall, 8000); // Nobody answered.
+  await link.pc.setLocalDescription(await link.pc.createOffer());
+  if (link.closed) return;
+  link.announce(() => caller.signal?.send('OFFER', 'home', { sdp: link.pc.localDescription.toJSON(), connectionId: callId }));
+}
+
+async function onCallerMessage(type, payload) {
+  const link = caller.link;
+  if (!link || payload.connectionId !== link.callId) return;
+  if (type === 'ANSWER' && !link.pc.remoteDescription) {
+    caller.answered = true;
+    clearTimeout(link.timer); link.timer = setTimeout(retryCall, 15000); // Answered, so now the video has to get through.
+    await link.setRemote(payload.sdp);
+  } else if (type === 'CANDIDATE') {
+    await link.addIce(payload.candidate);
+  }
+}
+
+async function startCall() {
+  const serial = ++caller.serial;
+  $('call').disabled = true; $('call-note').textContent = 'Starting your camera';
+  try {
+    caller.stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
+  } catch (err) { $('call').disabled = false; $('call-note').textContent = mediaProblem(err); return; }
+  Object.assign(caller, { active: true, tries: 0, answered: false, wasLive: false });
+  $('mute').setAttribute('aria-pressed', 'false'); $('mute').textContent = 'Mute me';
+  callStatus('Calling'); show('caller-stage'); keepAwake(true);
+  playVideo($('self'), caller.stream);
+  const { room, key } = await deriveKeys(saved.get('code'));
+  if (!caller.active || serial !== caller.serial) return;
+  caller.key = key;
+  let dialed = false;
+  caller.signal = new Signal({
+    room, id: `phone-${randomHex(8)}`, onMessage: onCallerMessage,
+    onOnline: (on) => { if (on && !dialed) { dialed = true; clearTimeout(caller.onlineLimit); dial(); } },
+  });
+  caller.onlineLimit = setTimeout(() => endCall('This phone could not get online. Check your connection, then call again.'), 20000);
+}
+
+addEventListener('pagehide', () => caller.link?.close(true));
+
+/* ---------- Buttons and start-up ---------- */
+
+$('pick-home').onclick = () => { saved.set('role', 'home'); openHomeSetup(); };
+$('pick-caller').onclick = () => { saved.set('role', 'caller'); show('caller-setup'); };
+$('home-start').onclick = startHome;
+$('exit-yes').onclick = stopHome;
+$('exit-no').onclick = () => { $('home-exit').hidden = true; };
+$('new-code').onclick = () => {
+  saved.set('code', makeCode());
+  openHomeSetup(); $('home-note').textContent = 'New code made. The old one no longer works.';
+};
+$('copy-code').onclick = async () => {
+  try { await navigator.clipboard.writeText($('home-code').textContent); $('home-note').textContent = 'Code copied.'; }
+  catch { $('home-note').textContent = 'Copying is blocked. Press and hold the code to copy it.'; }
+};
+$('save-code').onclick = () => {
+  const code = cleanCode($('code-input').value);
+  if (!validCode(code)) { $('code-note').textContent = 'That code is not right. It has 16 letters and numbers, and never uses I, O, 0 or 1.'; return; }
+  saved.set('code', code); $('code-note').textContent = ''; $('call-note').textContent = ''; show('caller-ready');
+};
+$('call').onclick = startCall;
+$('hang-up').onclick = () => endCall();
+$('mute').onclick = () => {
+  const muted = $('mute').getAttribute('aria-pressed') !== 'true';
+  caller.stream?.getAudioTracks().forEach((t) => { t.enabled = !muted; });
+  $('mute').setAttribute('aria-pressed', String(muted)); $('mute').textContent = muted ? 'Unmute me' : 'Mute me';
+};
+document.querySelectorAll('[data-reset]').forEach((b) => {
+  b.onclick = () => { saved.clear('role'); $('choose-note').textContent = ''; show('choose'); };
+});
+
+(function init() {
+  if (!window.isSecureContext || !navigator.mediaDevices || !window.RTCPeerConnection) {
+    $('choose-note').textContent = 'Video calls need a secure (https) address and an up-to-date browser.';
+    $('pick-home').disabled = $('pick-caller').disabled = true;
+    show('choose');
+    return;
+  }
+  const role = saved.get('role');
+  if (role === 'home') openHomeSetup();
+  else if (role === 'caller') show(validCode(saved.get('code')) ? 'caller-ready' : 'caller-setup');
+  else show('choose');
+})();
