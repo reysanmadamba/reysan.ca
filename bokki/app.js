@@ -128,8 +128,8 @@ const OTHER = { home: 'caller', caller: 'home' };
 const prints = (d) => [...new Set((d.sdp.match(/^a=fingerprint:.*$/gm) || []).map((s) => s.trim().toLowerCase()))].sort().join();
 
 class Link {
-  constructor({ role, callId, key, sendIce, onReady, onBye, onState }) {
-    Object.assign(this, { role, callId, key, sendIce, onReady, onBye, onState });
+  constructor({ role, callId, key, sendIce, onReady, onBye, onState, onView }) {
+    Object.assign(this, { role, callId, key, sendIce, onReady, onBye, onState, onView });
     this.early = []; this.held = []; this.announced = false; this.ready = false; this.closed = false;
     this.nonce = randomHex(16); this.remote = new MediaStream();
     // Messages can arrive a moment before the browser reports the descriptions they are checked against, so they wait.
@@ -186,6 +186,8 @@ class Link {
       if (this.closed) return;
       if (!good) { this.onState('refused'); return; }
       this.ready = true; this.onReady();
+    } else if (msg.t === 'view' && this.ready) {
+      this.onView?.(Number(msg.shape));
     } else if (msg.t === 'bye') {
       this.onBye();
     }
@@ -267,6 +269,24 @@ function homeState() {
   $('home-state').textContent = home.next ? 'Connecting your call' : home.signal?.online ? 'Waiting for calls' : 'Offline, reconnecting';
 }
 
+// He should see a face as big as the screen allows. Filling a wide screen from an upright phone would cut off
+// the forehead and chin, so at least this much of the picture's height stays visible.
+const KEEP_HEIGHT = 0.45;
+function fitFace() {
+  const video = $('home-remote'); const { clientWidth, clientHeight } = $('home-stage');
+  if (!video.videoWidth || !clientHeight) return;
+  const width = Math.min(clientWidth, clientHeight * video.videoWidth / video.videoHeight / KEEP_HEIGHT);
+  video.style.width = `${width}px`;
+  home.link?.say({ t: 'view', shape: width / clientHeight }); // The phone's small preview then shows what he sees.
+}
+for (const type of ['loadedmetadata', 'resize']) $('home-remote').addEventListener(type, fitFace);
+addEventListener('resize', fitFace);
+// On a Mac this hides the browser's bars, so the picture gets the whole screen. Touch screens skip it.
+const fillScreen = () => {
+  if (matchMedia('(pointer: fine)').matches && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+};
+const leaveFullScreen = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
+
 function dropHomeLink(link, bye) {
   clearTimeout(link.timer); link.close(bye);
   if (home.next === link) home.next = null;
@@ -317,9 +337,10 @@ async function onHomeMessage(type, payload, from) {
 
 async function startHome() {
   $('home-start').disabled = true; $('home-note').textContent = 'Starting';
+  fillScreen();
   home.running = true;
   try { await openHomeCamera(); }
-  catch (err) { home.running = false; $('home-start').disabled = false; $('home-note').textContent = mediaProblem(err); return; }
+  catch (err) { leaveFullScreen(); home.running = false; $('home-start').disabled = false; $('home-note').textContent = mediaProblem(err); return; }
   const { room, key } = await deriveKeys(saved.get('code'));
   home.key = key;
   home.signal = new Signal({ room, id: 'home', onMessage: onHomeMessage, onOnline: homeState });
@@ -338,7 +359,7 @@ function stopHome() {
   for (const link of [home.next, home.link]) if (link) dropHomeLink(link, true);
   home.signal?.stop(); home.signal = null;
   home.stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); }); home.stream = null;
-  keepAwake(false); $('home-exit').hidden = true; openHomeSetup();
+  leaveFullScreen(); keepAwake(false); $('home-exit').hidden = true; openHomeSetup();
 }
 
 // Paws tap screens, so stopping takes a long hold and then a second tap.
@@ -353,6 +374,8 @@ $('home-stage').addEventListener('pointerdown', (e) => {
 });
 for (const type of ['pointerup', 'pointercancel', 'pointerleave']) $('home-stage').addEventListener(type, () => clearTimeout(holdTimer));
 $('home-stage').addEventListener('contextmenu', (e) => e.preventDefault());
+// A camera question or the Esc key can bring the bars back. One click hides them again.
+$('home-stage').addEventListener('click', () => { if (home.running && $('home-exit').hidden) fillScreen(); });
 
 function openHomeSetup() {
   if (!validCode(saved.get('code'))) saved.set('code', makeCode());
@@ -374,6 +397,11 @@ const caller = {
 };
 const callStatus = (text) => { $('call-status').textContent = text; };
 const lockRooms = (on) => document.querySelectorAll('#rooms button').forEach((b) => { b.disabled = on; });
+
+function previewAs(shape) {
+  if (!(shape > 0.2 && shape < 5)) return;
+  $('self').style.aspectRatio = shape; $('self').classList.toggle('wide', shape > 1);
+}
 
 function openCaller(note = '') {
   const list = rooms();
@@ -444,6 +472,7 @@ async function dial() {
       callStatus('Connected');
     },
     onBye: () => endCall(`${caller.room} stopped taking calls.`),
+    onView: previewAs,
     onState: (state) => {
       if (state === 'failed' || state === 'closed') retryCall();
       else if (state === 'refused') endCall('The device that answered does not have your code, so the call was stopped.');
@@ -480,7 +509,7 @@ async function startCall({ name, code }) {
   } catch (err) { lockRooms(false); $('call-note').textContent = mediaProblem(err); return; }
   Object.assign(caller, { room: name, active: true, tries: 0, answered: false, wasLive: false });
   $('mute').setAttribute('aria-pressed', 'false'); $('mute').textContent = 'Mute me';
-  callStatus(`Calling ${name}`); show('caller-stage'); keepAwake(true);
+  previewAs(0.75); callStatus(`Calling ${name}`); show('caller-stage'); keepAwake(true);
   playVideo($('self'), caller.stream);
   const { room, key } = await deriveKeys(code);
   if (!caller.active || serial !== caller.serial) return;
