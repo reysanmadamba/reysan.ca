@@ -12,6 +12,7 @@ const CONFIG = {
   beatEvery: 20 * 1000,
   refreshEvery: 30 * 60 * 1000,
   checkInEvery: 4 * 60 * 60 * 1000,
+  driftEvery: 60 * 1000,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -230,7 +231,7 @@ document.addEventListener('visibilitychange', () => {
 /* ---------- The device that stays home ---------- */
 
 // "next" is a call still being checked. It becomes "link" only once the phone proves it has the code.
-const home = { stream: null, signal: null, key: null, link: null, next: null, seen: new Set(), refresh: 0, checkInTimer: 0, running: false, recovering: false };
+const home = { stream: null, signal: null, key: null, link: null, next: null, seen: new Set(), refresh: 0, checkInTimer: 0, drift: 0, running: false, recovering: false };
 
 const homeMedia = () => navigator.mediaDevices.getUserMedia({
   video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24 } },
@@ -325,12 +326,15 @@ async function startHome() {
   // Nobody is home to notice a stuck connection, so renew it regularly while idle.
   home.refresh = setInterval(() => { if (!home.link && !home.next) home.signal.connect(); }, CONFIG.refreshEvery);
   checkIn(); home.checkInTimer = setInterval(checkIn, CONFIG.checkInEvery);
+  // The waiting text wanders, so it cannot leave a mark on a screen that stays on for days.
+  const wander = (range, unit) => `${((Math.random() - 0.5) * range).toFixed(1)}${unit}`;
+  home.drift = setInterval(() => { $('home-idle').style.transform = `translate(${wander(20, 'vw')}, ${wander(60, 'vh')})`; }, CONFIG.driftEvery);
   $('home-start').disabled = false; $('home-note').textContent = '';
   show('home-stage'); homeState(); keepAwake(true);
 }
 
 function stopHome() {
-  home.running = false; clearInterval(home.refresh); clearInterval(home.checkInTimer);
+  home.running = false; clearInterval(home.refresh); clearInterval(home.checkInTimer); clearInterval(home.drift);
   for (const link of [home.next, home.link]) if (link) dropHomeLink(link, true);
   home.signal?.stop(); home.signal = null;
   home.stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); }); home.stream = null;
@@ -359,11 +363,42 @@ function openHomeSetup() {
 
 /* ---------- The phone you travel with ---------- */
 
+// Every device at home has its own code, so the phone keeps one entry per room.
+const rooms = () => { try { return JSON.parse(saved.get('rooms')); } catch { return []; } };
+const saveRooms = (list) => saved.set('rooms', JSON.stringify(list));
+const sameRoom = (a, b) => a.toLowerCase() === b.toLowerCase();
+
 const caller = {
-  stream: null, signal: null, key: null, link: null, serial: 0,
+  room: '', stream: null, signal: null, key: null, link: null, serial: 0,
   active: false, tries: 0, answered: false, wasLive: false, redial: 0, onlineLimit: 0,
 };
 const callStatus = (text) => { $('call-status').textContent = text; };
+const lockRooms = (on) => document.querySelectorAll('#rooms button').forEach((b) => { b.disabled = on; });
+
+function openCaller(note = '') {
+  const list = rooms();
+  if (!list.length) { openRooms(); return; }
+  $('rooms').replaceChildren(...list.map((room) => {
+    const button = document.createElement('button');
+    button.className = 'primary'; button.textContent = `Call ${room.name}`; button.onclick = () => startCall(room);
+    return button;
+  }));
+  $('call-note').textContent = note; show('caller-ready');
+}
+
+function openRooms(note = '') {
+  const list = rooms();
+  $('room-input').value = ['Living room', 'Bedroom'].find((name) => !list.some((r) => sameRoom(r.name, name))) || '';
+  $('code-input').value = ''; $('code-note').textContent = note;
+  $('saved-rooms').replaceChildren(...list.map((room) => {
+    const row = document.createElement('div'); const name = document.createElement('span'); const remove = document.createElement('button');
+    row.className = 'row saved'; name.textContent = room.name;
+    remove.textContent = 'Remove'; remove.setAttribute('aria-label', `Remove ${room.name}`);
+    remove.onclick = () => { saveRooms(rooms().filter((r) => !sameRoom(r.name, room.name))); openRooms(`${room.name} removed.`); };
+    row.append(name, remove); return row;
+  }));
+  $('rooms-done').hidden = !list.length; show('caller-setup');
+}
 
 function dropCallerLink(bye) {
   const link = caller.link; caller.link = null;
@@ -377,8 +412,7 @@ function endCall(note = '') {
   caller.signal?.stop(); caller.signal = null;
   caller.stream?.getTracks().forEach((t) => t.stop()); caller.stream = null;
   $('caller-remote').srcObject = null; $('self').srcObject = null;
-  $('call').disabled = false; $('call-note').textContent = note;
-  keepAwake(false); show('caller-ready');
+  keepAwake(false); openCaller(note);
 }
 
 function retryCall() {
@@ -386,8 +420,8 @@ function retryCall() {
   dropCallerLink();
   if (caller.tries >= (caller.wasLive ? 8 : 2)) {
     endCall(caller.wasLive ? 'The call dropped and would not come back. Try again in a minute.'
-      : caller.answered ? 'Home answered, but this network blocked the video. Switch between Wi-Fi and mobile data, then call again.'
-      : 'Home is not answering. Check that the device is on, online and showing "Waiting for calls", and that the code matches.');
+      : caller.answered ? `${caller.room} answered, but this network blocked the video. Switch between Wi-Fi and mobile data, then call again.`
+      : `${caller.room} is not answering. Check that the device is on, online and showing "Waiting for calls", and that the code matches.`);
     return;
   }
   callStatus(caller.wasLive ? 'Reconnecting' : 'Still trying');
@@ -409,7 +443,7 @@ async function dial() {
       playVideo($('caller-remote'), link.remote);
       callStatus('Connected');
     },
-    onBye: () => endCall('Home stopped taking calls.'),
+    onBye: () => endCall(`${caller.room} stopped taking calls.`),
     onState: (state) => {
       if (state === 'failed' || state === 'closed') retryCall();
       else if (state === 'refused') endCall('The device that answered does not have your code, so the call was stopped.');
@@ -435,20 +469,20 @@ async function onCallerMessage(type, payload) {
   }
 }
 
-async function startCall() {
+async function startCall({ name, code }) {
   const serial = ++caller.serial;
-  $('call').disabled = true; $('call-note').textContent = 'Starting your camera';
+  lockRooms(true); $('call-note').textContent = 'Starting your camera';
   try {
     caller.stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
-  } catch (err) { $('call').disabled = false; $('call-note').textContent = mediaProblem(err); return; }
-  Object.assign(caller, { active: true, tries: 0, answered: false, wasLive: false });
+  } catch (err) { lockRooms(false); $('call-note').textContent = mediaProblem(err); return; }
+  Object.assign(caller, { room: name, active: true, tries: 0, answered: false, wasLive: false });
   $('mute').setAttribute('aria-pressed', 'false'); $('mute').textContent = 'Mute me';
-  callStatus('Calling'); show('caller-stage'); keepAwake(true);
+  callStatus(`Calling ${name}`); show('caller-stage'); keepAwake(true);
   playVideo($('self'), caller.stream);
-  const { room, key } = await deriveKeys(saved.get('code'));
+  const { room, key } = await deriveKeys(code);
   if (!caller.active || serial !== caller.serial) return;
   caller.key = key;
   let dialed = false;
@@ -464,7 +498,7 @@ addEventListener('pagehide', () => caller.link?.close(true));
 /* ---------- Buttons and start-up ---------- */
 
 $('pick-home').onclick = () => { saved.set('role', 'home'); openHomeSetup(); };
-$('pick-caller').onclick = () => { saved.set('role', 'caller'); show('caller-setup'); };
+$('pick-caller').onclick = () => { saved.set('role', 'caller'); openCaller(); };
 $('home-start').onclick = startHome;
 $('exit-yes').onclick = stopHome;
 $('exit-no').onclick = () => { $('home-exit').hidden = true; };
@@ -477,11 +511,21 @@ $('copy-code').onclick = async () => {
   catch { $('home-note').textContent = 'Copying is blocked. Press and hold the code to copy it.'; }
 };
 $('save-code').onclick = () => {
+  const name = $('room-input').value.trim().replace(/\s+/g, ' ');
   const code = cleanCode($('code-input').value);
-  if (!validCode(code)) { $('code-note').textContent = 'That code is not right. It has 16 letters and numbers, and never uses I, O, 0 or 1.'; return; }
-  saved.set('code', code); $('code-note').textContent = ''; $('call-note').textContent = ''; show('caller-ready');
+  const list = rooms();
+  const twin = list.find((r) => r.code === code && !sameRoom(r.name, name));
+  const problem = !name ? 'Give the room a name, such as Living room.'
+    : !validCode(code) ? 'That code is not right. It has 16 letters and numbers, and never uses I, O, 0 or 1.'
+    : twin ? `That is the code for ${twin.name}. Each device at home shows its own code.` : '';
+  $('code-note').textContent = problem;
+  if (problem) return;
+  const at = list.findIndex((r) => sameRoom(r.name, name)); // Saving a room again replaces its code.
+  list.splice(at < 0 ? list.length : at, 1, { name, code });
+  saveRooms(list); openCaller(`${name} saved.`);
 };
-$('call').onclick = startCall;
+$('edit-rooms').onclick = () => openRooms();
+$('rooms-done').onclick = () => openCaller();
 $('hang-up').onclick = () => endCall();
 $('mute').onclick = () => {
   const muted = $('mute').getAttribute('aria-pressed') !== 'true';
@@ -501,6 +545,6 @@ document.querySelectorAll('[data-reset]').forEach((b) => {
   }
   const role = saved.get('role');
   if (role === 'home') openHomeSetup();
-  else if (role === 'caller') show(validCode(saved.get('code')) ? 'caller-ready' : 'caller-setup');
+  else if (role === 'caller') openCaller();
   else show('choose');
 })();

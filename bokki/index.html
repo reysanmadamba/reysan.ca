@@ -49,9 +49,13 @@
   }
   input {
     width: 100%; min-height: 3.25rem; padding: .75rem 1rem; border-radius: .9rem;
-    border: 1px solid var(--line); background: var(--panel); text-transform: uppercase;
-    font-family: ui-monospace, Menlo, Consolas, monospace;
+    border: 1px solid var(--line); background: var(--panel);
   }
+  #code-input { text-transform: uppercase; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  #rooms, #saved-rooms { display: grid; gap: .75rem; }
+  #saved-rooms:empty { display: none; }
+  .saved { align-items: center; }
+  .saved button { flex: none; }
   label { display: grid; gap: .4rem; }
   .row { display: flex; gap: .75rem; }
   .row > * { flex: 1; }
@@ -105,7 +109,7 @@
 
 <section class="stage" id="home-stage" hidden>
   <video class="remote" id="home-remote" autoplay playsinline></video>
-  <div id="home-idle"><p id="home-state">Connecting</p><p>Hold the screen for 3 seconds to stop</p></div>
+  <div id="home-idle"><p id="home-state">Connecting</p><p>Press and hold for 3 seconds to stop</p></div>
   <div id="home-exit" hidden>
     <strong>Stop answering calls?</strong>
     <div class="row"><button id="exit-no">Keep going</button><button id="exit-yes">Stop</button></div>
@@ -113,19 +117,23 @@
 </section>
 
 <main class="page" id="caller-setup" hidden>
-  <h1>Enter the code from home</h1>
-  <p>It is on the screen of the device that stays with your pet. You only do this once.</p>
+  <h1>Add a room to call</h1>
+  <p>Each device at home shows its own code. You enter it here once.</p>
+  <label>Room<input id="room-input" autocomplete="off" maxlength="24"></label>
   <label>Code<input id="code-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"></label>
-  <button class="primary" id="save-code">Save code</button>
+  <button class="primary" id="save-code">Save room</button>
   <p class="notice" id="code-note" role="status"></p>
+  <div id="saved-rooms"></div>
+  <button id="rooms-done" hidden>Done</button>
   <button class="plain" data-reset>Use this device for something else</button>
 </main>
 
 <main class="page" id="caller-ready" hidden>
   <h1>Ready when you miss him</h1>
-  <button class="primary" id="call">Call my pet</button>
+  <div id="rooms"></div>
   <p class="notice" id="call-note" role="status"></p>
-  <button class="plain" data-reset>Change code or device</button>
+  <button class="plain" id="edit-rooms">Add or change a room</button>
+  <button class="plain" data-reset>Use this device for something else</button>
 </main>
 
 <section class="stage" id="caller-stage" hidden>
@@ -135,6 +143,6 @@
   <div class="row" id="call-bar"><button id="mute" aria-pressed="false">Mute me</button><button id="hang-up">Hang up</button></div>
 </section>
 
-<script src="app.js"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
