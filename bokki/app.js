@@ -13,12 +13,14 @@ const CONFIG = {
   refreshEvery: 30 * 60 * 1000,
   checkInEvery: 4 * 60 * 60 * 1000,
   driftEvery: 60 * 1000,
+  cameraSlow: 15 * 1000,
 };
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+const onTV = /SMART-?TV|Tizen/i.test(navigator.userAgent);
 const screens = ['choose', 'home-setup', 'home-stage', 'caller-setup', 'caller-ready', 'caller-stage'];
-const show = (name) => screens.forEach((s) => { $(s).hidden = s !== name; });
+const show = (name) => { if (name !== 'home-setup') closePreview(); screens.forEach((s) => { $(s).hidden = s !== name; }); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Other pages on this site share the same storage, so these names carry a prefix.
@@ -235,10 +237,27 @@ document.addEventListener('visibilitychange', () => {
 // "next" is a call still being checked. It becomes "link" only once the phone proves it has the code.
 const home = { stream: null, signal: null, key: null, link: null, next: null, seen: new Set(), refresh: 0, checkInTimer: 0, drift: 0, running: false, recovering: false };
 
-const homeMedia = () => navigator.mediaDevices.getUserMedia({
-  video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24 } },
-  audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true }, // Noise suppression would hide purring and whining.
-});
+const PICTURE = { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24 } };
+const SOUND = { echoCancellation: true, noiseSuppression: false, autoGainControl: true }; // Noise suppression would hide purring and whining.
+const isSilent = (stream) => !stream.getAudioTracks().length;
+// Browsers refuse both when one is missing, so a camera without a microphone gets a try of its own.
+async function homeMedia(needSound = false) {
+  try { return await navigator.mediaDevices.getUserMedia({ video: PICTURE, audio: SOUND }); }
+  catch (err) {
+    if (needSound || (!onTV && err.name !== 'NotFoundError')) throw err;
+    try { return await navigator.mediaDevices.getUserMedia({ video: PICTURE }); }
+    catch { return navigator.mediaDevices.getUserMedia({ video: true }); }
+  }
+}
+// Says what the browser can see, so a missing webcam and a browser that hides it are easy to tell apart.
+async function homeProblem(err) {
+  if (!onTV && err.name !== 'NotFoundError') return mediaProblem(err);
+  const kinds = await navigator.mediaDevices.enumerateDevices().then((list) => list.map((d) => d.kind), () => []);
+  const sees = `${onTV ? 'The TV browser' : 'This browser'} sees ${kinds.includes('videoinput') ? 'a camera' : 'no camera'} and ${kinds.includes('audioinput') ? 'a microphone' : 'no microphone'}.`;
+  if (err.name === 'NotFoundError') return `${sees} ${onTV ? 'Plug the webcam straight into the TV, restart the TV and try again. If this stays the same, the TV does not let its browser use a camera.' : 'Plug one in, then try again.'}`;
+  if (err.name === 'NotAllowedError') return `${sees} The TV blocked the camera. If it never asked you to allow it, its browser cannot use one.`;
+  return `${sees} ${mediaProblem(err)}`;
+}
 // Supabase pauses free projects whose database looks unused, so home makes a tiny request a few times a day.
 const checkIn = () => fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/check_in`, {
   method: 'POST', headers: { apikey: CONFIG.supabaseKey, 'content-type': 'application/json' }, body: '{}',
@@ -246,27 +265,65 @@ const checkIn = () => fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/check_in`, {
 const homeLive = (on) => home.stream?.getTracks().forEach((t) => { t.enabled = on; });
 
 // The camera stays reserved between calls, because nobody is there to tap Allow again.
-async function openHomeCamera() {
-  home.stream = await homeMedia();
+async function openHomeCamera(needSound) {
+  home.stream = takePreview() || await homeMedia(needSound);
   homeLive(false);
   home.stream.getTracks().forEach((t) => { t.onended = recoverHomeCamera; });
 }
 async function recoverHomeCamera() {
   if (!home.running || home.recovering) return;
   home.recovering = true;
-  while (home.running) {
+  const hadSound = home.stream && !isSilent(home.stream);
+  for (let tries = 0; home.running; tries++) {
     try {
       home.stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
-      await openHomeCamera();
+      await openHomeCamera(hadSound && tries < 6); // Gives a microphone that was there half a minute to come back.
       if (home.link) { homeLive(true); await home.link.attach(home.stream); }
       break;
     } catch (err) { console.warn('Camera retry:', err.name); await wait(5000); }
   }
-  home.recovering = false;
+  home.recovering = false; homeState();
+}
+// A microphone that shows up later joins in by itself.
+let plugged = 0;
+navigator.mediaDevices?.addEventListener?.('devicechange', () => {
+  clearTimeout(plugged);
+  plugged = setTimeout(async () => {
+    if (!home.running || home.recovering || !home.stream || !isSilent(home.stream)) return;
+    if ((await navigator.mediaDevices.enumerateDevices()).some((d) => d.kind === 'audioinput')) recoverHomeCamera();
+  }, 1500);
+});
+
+// Some browsers never answer when they cannot use a camera, so say something while waiting.
+async function askCamera(open) {
+  const slow = setTimeout(() => { $('home-note').textContent = 'Still waiting for the camera. If nothing on the screen asks you to allow it, this browser cannot use a camera.'; }, CONFIG.cameraSlow);
+  try { return await open(); } finally { clearTimeout(slow); }
+}
+
+// The setup screen can show what the camera sees, which helps to aim it. Starting then takes over the same camera.
+let preview = null;
+function takePreview() {
+  const stream = preview; preview = null;
+  if (stream?.getTracks().every((t) => t.readyState === 'live')) return stream;
+  stream?.getTracks().forEach((t) => t.stop());
+  return null;
+}
+function closePreview() {
+  preview?.getTracks().forEach((t) => t.stop()); preview = null;
+  $('camera-view').srcObject = null; $('camera-view').hidden = true; $('camera-check').hidden = false;
+}
+async function openPreview() {
+  $('camera-check').disabled = $('home-start').disabled = true; $('home-note').textContent = 'Starting the camera';
+  try {
+    preview = await askCamera(() => homeMedia());
+    if ($('home-setup').hidden) closePreview();
+    else { $('camera-view').srcObject = preview; $('camera-view').hidden = false; $('camera-check').hidden = true; $('home-note').textContent = isSilent(preview) ? 'The camera works, but there is no microphone. You will see him and he will hear you, but you will not hear him.' : setupNote(); }
+  } catch (err) { $('home-note').textContent = await homeProblem(err); }
+  $('camera-check').disabled = $('home-start').disabled = false;
 }
 
 function homeState() {
-  $('home-state').textContent = home.next ? 'Connecting your call' : home.signal?.online ? 'Waiting for calls' : 'Offline, reconnecting';
+  $('home-state').textContent = home.next ? 'Connecting your call' : home.signal?.online ? `Waiting for calls${home.stream && isSilent(home.stream) ? ' (no microphone)' : ''}` : 'Offline, reconnecting';
 }
 
 // He should see a face as big as the screen allows. Filling a wide screen from an upright phone would cut off
@@ -281,11 +338,13 @@ function fitFace() {
 }
 for (const type of ['loadedmetadata', 'resize']) $('home-remote').addEventListener(type, fitFace);
 addEventListener('resize', fitFace);
-// On a Mac this hides the browser's bars, so the picture gets the whole screen. Touch screens skip it.
+// On a Mac or TV this hides the browser's bars, so the picture gets the whole screen. Touch screens skip it.
+let filling = null;
 const fillScreen = () => {
-  if (matchMedia('(pointer: fine)').matches && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+  if ((onTV || matchMedia('(pointer: fine)').matches) && !document.fullscreenElement) filling = document.documentElement.requestFullscreen?.().catch(() => {});
 };
-const leaveFullScreen = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
+// A camera can fail before the screen has finished filling, so this waits for that first.
+const leaveFullScreen = async () => { await filling; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
 
 function dropHomeLink(link, bye) {
   clearTimeout(link.timer); link.close(bye);
@@ -339,8 +398,8 @@ async function startHome() {
   $('home-start').disabled = true; $('home-note').textContent = 'Starting';
   fillScreen();
   home.running = true;
-  try { await openHomeCamera(); }
-  catch (err) { leaveFullScreen(); home.running = false; $('home-start').disabled = false; $('home-note').textContent = mediaProblem(err); return; }
+  try { await askCamera(() => openHomeCamera()); }
+  catch (err) { leaveFullScreen(); home.running = false; $('home-note').textContent = await homeProblem(err); $('home-start').disabled = false; return; }
   const { room, key } = await deriveKeys(saved.get('code'));
   home.key = key;
   home.signal = new Signal({ room, id: 'home', onMessage: onHomeMessage, onOnline: homeState });
@@ -377,10 +436,12 @@ $('home-stage').addEventListener('contextmenu', (e) => e.preventDefault());
 // A camera question or the Esc key can bring the bars back. One click hides them again.
 $('home-stage').addEventListener('click', () => { if (home.running && $('home-exit').hidden) fillScreen(); });
 
+const setupNote = () => (onTV ? 'Set Auto Power Off to Off in the TV settings, or the TV will switch itself off.'
+  : 'wakeLock' in navigator ? '' : 'This device cannot keep itself awake. Set Auto-Lock to Never in Settings.');
 function openHomeSetup() {
   if (!validCode(saved.get('code'))) saved.set('code', makeCode());
   $('home-code').textContent = prettyCode(saved.get('code'));
-  $('home-note').textContent = 'wakeLock' in navigator ? '' : 'This device cannot keep itself awake. Set Auto-Lock to Never in Settings.';
+  $('home-note').textContent = setupNote();
   show('home-setup');
 }
 
@@ -535,6 +596,7 @@ $('new-code').onclick = () => {
   saved.set('code', makeCode());
   openHomeSetup(); $('home-note').textContent = 'New code made. The old one no longer works.';
 };
+$('camera-check').onclick = openPreview;
 $('copy-code').onclick = async () => {
   try { await navigator.clipboard.writeText($('home-code').textContent); $('home-note').textContent = 'Code copied.'; }
   catch { $('home-note').textContent = 'Copying is blocked. Press and hold the code to copy it.'; }
@@ -566,8 +628,11 @@ document.querySelectorAll('[data-reset]').forEach((b) => {
 });
 
 (function init() {
-  if (!window.isSecureContext || !navigator.mediaDevices || !window.RTCPeerConnection) {
-    $('choose-note').textContent = 'Video calls need a secure (https) address and an up-to-date browser.';
+  const problem = !window.isSecureContext ? 'Video calls need a secure (https) address.'
+    : !navigator.mediaDevices?.getUserMedia ? 'This browser does not let websites use a camera. Use a phone, tablet or computer instead.'
+    : !window.RTCPeerConnection ? 'This browser cannot make video calls. Use a phone, tablet or computer instead.' : '';
+  if (problem) {
+    $('choose-note').textContent = problem;
     $('pick-home').disabled = $('pick-caller').disabled = true;
     show('choose');
     return;

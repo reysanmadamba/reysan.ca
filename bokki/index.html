@@ -55,6 +55,7 @@
   #rooms, #saved-rooms { display: grid; gap: .75rem; }
   #saved-rooms:empty { display: none; }
   .saved { align-items: center; }
+  #camera-view { width: 100%; aspect-ratio: 16 / 9; border-radius: .9rem; background: #000; }
   .saved button { flex: none; }
   label { display: grid; gap: .4rem; }
   .row { display: flex; gap: .75rem; }
@@ -105,6 +106,8 @@
   <div class="code" id="home-code"></div>
   <div class="row"><button id="copy-code">Copy code</button><button id="new-code">Make a new code</button></div>
   <p>Plug it in, turn the volume up, then start. Allow the camera and microphone when asked.</p>
+  <video id="camera-view" autoplay playsinline muted hidden></video>
+  <button id="camera-check">Check the camera</button>
   <button class="primary" id="home-start">Start waiting for calls</button>
   <p class="notice" id="home-note" role="status"></p>
   <button class="plain" data-reset>Use this device for something else</button>
@@ -146,6 +149,6 @@
   <div class="row" id="call-bar"><button id="mute" aria-pressed="false">Mute me</button><button id="hang-up">Hang up</button></div>
 </section>
 
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
