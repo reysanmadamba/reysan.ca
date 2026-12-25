@@ -436,6 +436,7 @@ async function startHome() {
   const wander = (range, unit) => `${((Math.random() - 0.5) * range).toFixed(1)}${unit}`;
   home.drift = setInterval(() => { $('home-idle').style.transform = `translate(${wander(20, 'vw')}, ${wander(60, 'vh')})`; }, CONFIG.driftEvery);
   $('home-start').disabled = false; $('home-note').textContent = '';
+  $('home-stop').textContent = hasKeyboard() ? 'Type quit to stop' : 'Press and hold for 3 seconds to stop';
   show('home-stage'); homeState(); keepAwake(true);
   return '';
 }
@@ -459,10 +460,21 @@ function stopHome() {
   leaveFullScreen(); keepAwake(false); $('home-exit').hidden = true; openHomeSetup();
 }
 
-// Paws tap screens, so stopping takes a long hold and then a second tap.
+// Paws press trackpads, so a computer stops only when someone types the word.
+const hasKeyboard = () => !onTV && matchMedia('(pointer: fine)').matches;
+let typed = ''; let typedAt = 0;
+addEventListener('keydown', (e) => {
+  if ($('home-stage').hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.key?.length !== 1) return;
+  typed = ((e.timeStamp - typedAt > 3000 ? '' : typed) + e.key.toLowerCase()).slice(-4); typedAt = e.timeStamp;
+  if (typed === 'quit') { typed = ''; stopHome(); }
+});
+// Swiping on a trackpad can go back a page, and pinching zooms. Neither may happen here.
+$('home-stage').addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
+
+// Phones, tablets and TVs have no keys, so there it takes a long hold and then a second tap.
 let holdTimer = 0; let exitTimer = 0;
 $('home-stage').addEventListener('pointerdown', (e) => {
-  if (e.target.closest('#home-exit')) return;
+  if (hasKeyboard() || e.target.closest('#home-exit')) return;
   clearTimeout(holdTimer);
   holdTimer = setTimeout(() => {
     $('home-exit').hidden = false;
