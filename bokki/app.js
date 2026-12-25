@@ -532,7 +532,13 @@ const caller = {
   room: '', stream: null, signal: null, key: null, link: null, serial: 0,
   active: false, tries: 0, answered: false, wasLive: false, redial: 0, onlineLimit: 0,
 };
-const callStatus = (text) => { $('call-status').textContent = text; };
+const callStatus = (text) => { $('call-status').textContent = text; $('call-status').classList.toggle('fine', text === 'Connected'); };
+// Hiding covers only what you see on the phone. Your picture is still sent.
+const clearView = (on) => $('caller-stage').classList.toggle('clear', on);
+function hideMe(on) {
+  $('caller-stage').classList.toggle('no-self', on);
+  $('hide-me').textContent = on ? 'Show me' : 'Hide me';
+}
 const lockRooms = (on) => document.querySelectorAll('#rooms button').forEach((b) => { b.disabled = on; });
 
 function previewAs(shape) {
@@ -648,6 +654,7 @@ async function startCall({ name, code }) {
   } catch (err) { lockRooms(false); $('call-note').textContent = mediaProblem(err); return; }
   Object.assign(caller, { room: name, active: true, tries: 0, answered: false, wasLive: false });
   $('mute').setAttribute('aria-pressed', 'false'); $('mute').textContent = 'Mute me';
+  clearView(false); hideMe(!!saved.get('hide-me'));
   previewAs(0.75); callStatus(`Calling ${name}`); show('caller-stage'); keepAwake(true);
   playVideo($('self'), caller.stream);
   const { room, key } = await deriveKeys(code);
@@ -695,6 +702,12 @@ $('save-code').onclick = () => {
 $('edit-rooms').onclick = () => openRooms();
 $('rooms-done').onclick = () => openCaller();
 $('hang-up').onclick = () => endCall();
+$('hide-me').onclick = () => {
+  if (saved.get('hide-me')) saved.clear('hide-me'); else saved.set('hide-me', 'yes');
+  hideMe(!!saved.get('hide-me'));
+};
+// A tap on the picture clears everything off it, and another tap brings it back.
+$('caller-stage').addEventListener('click', (e) => { if (!e.target.closest('#call-bar')) clearView(!$('caller-stage').classList.contains('clear')); });
 $('mute').onclick = () => {
   const muted = $('mute').getAttribute('aria-pressed') !== 'true';
   caller.stream?.getAudioTracks().forEach((t) => { t.enabled = !muted; });

@@ -90,6 +90,11 @@
   #call-bar {
     position: absolute; inset: auto 1rem max(1.25rem, env(safe-area-inset-bottom)); margin: 0 auto; max-width: 24rem;
   }
+  #call-bar button { padding: .75rem .25rem; white-space: nowrap; }
+  #caller-stage { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .clear #self, .no-self #self { opacity: 0; pointer-events: none; }
+  .clear #call-bar, .clear #call-status.fine { visibility: hidden; }
+  @media (max-width: 359px) { #call-bar button { font-size: .9rem; } }
   #hang-up { background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 650; }
 </style>
 </head>
@@ -156,9 +161,9 @@
   <video class="remote" id="caller-remote" autoplay playsinline></video>
   <video id="self" autoplay playsinline muted></video>
   <div id="call-status" role="status">Calling</div>
-  <div class="row" id="call-bar"><button id="mute" aria-pressed="false">Mute me</button><button id="hang-up">Hang up</button></div>
+  <div class="row" id="call-bar"><button id="mute" aria-pressed="false">Mute me</button><button id="hide-me">Hide me</button><button id="hang-up">Hang up</button></div>
 </section>
 
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
