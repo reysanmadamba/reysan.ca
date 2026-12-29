@@ -1,27 +1,4 @@
 (function () {
-    // highlight the current section in the nav
-    var sections = ['services', 'about', 'contact'].map(function (id) {
-        return document.getElementById(id);
-    }).filter(Boolean);
-    var navLinks = document.querySelectorAll('.navlinks a');
-    function updateNav() {
-        var page = document.documentElement;
-        var pos = window.scrollY + 120;
-        var current = null;
-        sections.forEach(function (sec) {
-            if (sec.offsetTop <= pos) current = sec.id;
-        });
-        // the last section is too short to reach the top of the window
-        if (window.scrollY > 0 && window.scrollY + window.innerHeight >= page.scrollHeight - 4) {
-            current = sections[sections.length - 1].id;
-        }
-        navLinks.forEach(function (a) {
-            a.classList.toggle('active', a.getAttribute('href') === '#' + current);
-        });
-    }
-    document.addEventListener('scroll', updateNav, { passive: true });
-    updateNav();
-
     // chat widget
     var chatToggle = document.getElementById('chatToggle');
     var chatPanel = document.getElementById('chatPanel');

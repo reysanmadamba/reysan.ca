@@ -16,14 +16,12 @@
 }
 
 html {
-    scroll-behavior: smooth;
-    scroll-padding-top: 72px;
     -webkit-text-size-adjust: 100%;
 }
 
 body {
     margin: 0;
-    background: #fff;
+    background: var(--green);
     color: var(--text);
     font-family: var(--font);
     font-size: 17px;
@@ -31,32 +29,13 @@ body {
 }
 
 h1,
-h2,
-h3,
-p,
-ul {
+p {
     margin: 0;
-}
-
-h1,
-h2,
-h3 {
-    color: var(--ink);
-    font-weight: 700;
-    letter-spacing: -0.015em;
-    line-height: 1.2;
-    text-wrap: balance;
 }
 
 a {
     color: var(--green);
     text-underline-offset: 3px;
-    text-decoration-thickness: 1px;
-}
-
-a:hover {
-    color: var(--green-dark);
-    text-decoration-thickness: 2px;
 }
 
 :focus-visible {
@@ -64,88 +43,53 @@ a:hover {
     outline-offset: 3px;
 }
 
-::selection {
+/* Banner */
+.banner {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: 48px 8vw 96px;
     background: var(--green);
     color: #fff;
 }
 
-.wrap {
-    max-width: 1168px;
-    margin: 0 auto;
-    padding: 0 24px;
-}
-
-/* Header */
-.site-header {
-    position: sticky;
-    top: 0;
-    z-index: 10;
-    background: #fff;
-    border-bottom: 1px solid var(--line);
-}
-
-.site-header .wrap {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-    min-height: 72px;
-}
-
-.logo {
-    color: var(--ink);
-    font-size: 22px;
+.banner h1 {
+    margin-left: -0.04em;
+    font-size: clamp(60px, 15.5vw, 232px);
     font-weight: 800;
-    letter-spacing: -0.03em;
-    text-decoration: none;
+    letter-spacing: -0.055em;
+    line-height: 1;
 }
 
-.logo:hover {
-    color: var(--green);
+.banner p {
+    max-width: 32em;
+    margin-top: clamp(20px, 2.4vw, 36px);
+    font-size: clamp(19px, 2vw, 28px);
+    line-height: 1.4;
+    text-wrap: balance;
 }
 
-.navlinks {
-    display: flex;
-    gap: 32px;
-}
-
-.navlinks a {
-    padding: 10px 0;
-    color: var(--ink);
-    font-size: 16px;
-    font-weight: 500;
-    text-decoration: none;
-}
-
-.navlinks a:hover,
-.navlinks a.active {
-    color: var(--green);
-    text-decoration: underline;
+.banner .email {
+    margin-top: clamp(28px, 3.2vw, 48px);
+    color: #fff;
+    font-size: clamp(21px, 2.4vw, 34px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
     text-decoration-thickness: 2px;
     text-underline-offset: 6px;
 }
 
-/* Intro */
-.hero {
-    padding: 104px 0 112px;
+.banner .email:hover {
+    text-decoration-thickness: 4px;
 }
 
-.hero h1 {
-    max-width: 17em;
-    font-size: clamp(36px, 5.3vw, 62px);
-    letter-spacing: -0.03em;
-    line-height: 1.08;
-}
-
-.hero p {
-    max-width: 36em;
-    margin-top: 28px;
-    font-size: 20px;
-    line-height: 1.55;
-}
-
-.actions {
-    margin-top: 36px;
+.banner .email:focus-visible,
+.chat-fab:focus-visible {
+    outline-color: #fff;
 }
 
 .btn {
@@ -159,133 +103,17 @@ a:hover {
     background: var(--green);
     color: #fff;
     font: 600 16px/1.2 var(--font);
-    text-decoration: none;
     white-space: nowrap;
     cursor: pointer;
 }
 
 .btn:hover {
     background: var(--green-dark);
-    color: #fff;
 }
 
 .btn:disabled {
     opacity: 0.55;
     cursor: not-allowed;
-}
-
-/* Sections: heading on the left, content on the right */
-.section {
-    padding: 96px 0;
-}
-
-.section h2 {
-    font-size: clamp(28px, 3.2vw, 38px);
-    letter-spacing: -0.025em;
-}
-
-.split {
-    display: grid;
-    grid-template-columns: 1fr 2fr;
-    gap: 40px 64px;
-}
-
-/* line the right column up with the larger heading beside it */
-.split > div {
-    padding-top: 8px;
-}
-
-.tinted {
-    background: var(--tint);
-}
-
-/* Services */
-.services {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 48px 56px;
-}
-
-.services h3 {
-    font-size: 23px;
-}
-
-.services p {
-    margin-top: 10px;
-}
-
-/* About */
-.about-text {
-    max-width: 40em;
-}
-
-.about-text p + p {
-    margin-top: 18px;
-}
-
-/* Contact */
-.contact {
-    background: var(--green);
-    color: #fff;
-}
-
-.contact h2 {
-    color: #fff;
-}
-
-.contact a {
-    color: #fff;
-}
-
-.contact :focus-visible {
-    outline-color: #fff;
-}
-
-.contact .email {
-    display: inline-block;
-    margin-top: 24px;
-    font-size: clamp(24px, 3.6vw, 40px);
-    font-weight: 700;
-    letter-spacing: -0.025em;
-    line-height: 1.2;
-    text-decoration-thickness: 2px;
-    text-underline-offset: 6px;
-}
-
-.contact .email:hover {
-    text-decoration-thickness: 4px;
-}
-
-.contact ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 28px;
-    margin-top: 28px;
-    padding: 0;
-    list-style: none;
-}
-
-.contact li a {
-    display: inline-block;
-    padding: 6px 0;
-    font-weight: 500;
-}
-
-/* Footer */
-.site-footer {
-    padding: 32px 0;
-    color: var(--muted);
-    font-size: 15px;
-}
-
-.site-footer .wrap {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 28px;
-}
-
-.site-footer a {
-    color: var(--muted);
 }
 
 /* Chat */
@@ -455,73 +283,7 @@ a:hover {
     color: var(--muted);
 }
 
-/* Smaller screens */
-@media (max-width: 860px) {
-    .hero {
-        padding: 72px 0 80px;
-    }
-
-    .section {
-        padding: 72px 0;
-    }
-
-    .split {
-        grid-template-columns: 1fr;
-        gap: 28px;
-    }
-
-    .split > div {
-        padding-top: 0;
-    }
-}
-
 @media (max-width: 640px) {
-    html {
-        scroll-padding-top: 60px;
-    }
-
-    .wrap {
-        padding: 0 20px;
-    }
-
-    .site-header .wrap {
-        min-height: 60px;
-    }
-
-    .logo {
-        font-size: 20px;
-    }
-
-    .navlinks {
-        gap: 18px;
-    }
-
-    .navlinks a {
-        font-size: 15px;
-    }
-
-    .hero {
-        padding: 56px 0 64px;
-    }
-
-    .hero p {
-        margin-top: 22px;
-        font-size: 18px;
-    }
-
-    .section {
-        padding: 60px 0;
-    }
-
-    .services {
-        grid-template-columns: 1fr;
-        gap: 32px;
-    }
-
-    .site-footer {
-        padding-bottom: 96px;
-    }
-
     .chat-fab {
         right: 16px;
         bottom: 16px;
@@ -536,11 +298,5 @@ a:hover {
         max-height: 88vh;
         border-width: 1px 0 0;
         border-radius: 12px 12px 0 0;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    html {
-        scroll-behavior: auto;
     }
 }
