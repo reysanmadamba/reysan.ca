@@ -1,0 +1,546 @@
+/* Homepage styles. style.css is still used by /daytona and /planetcom. */
+
+:root {
+    --ink: #15191b;
+    --text: #3c4347;
+    --muted: #5d666b;
+    --line: #dde2e4;
+    --tint: #f3f6f5;
+    --green: #0f5d50;
+    --green-dark: #0a463c;
+    --font: 'Libre Franklin', 'Franklin Gothic Medium', Arial, sans-serif;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 72px;
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    margin: 0;
+    background: #fff;
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 17px;
+    line-height: 1.6;
+}
+
+h1,
+h2,
+h3,
+p,
+ul {
+    margin: 0;
+}
+
+h1,
+h2,
+h3 {
+    color: var(--ink);
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+    text-wrap: balance;
+}
+
+a {
+    color: var(--green);
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+}
+
+a:hover {
+    color: var(--green-dark);
+    text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+    outline: 3px solid var(--green);
+    outline-offset: 3px;
+}
+
+::selection {
+    background: var(--green);
+    color: #fff;
+}
+
+.wrap {
+    max-width: 1168px;
+    margin: 0 auto;
+    padding: 0 24px;
+}
+
+/* Header */
+.site-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+}
+
+.site-header .wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    min-height: 72px;
+}
+
+.logo {
+    color: var(--ink);
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    text-decoration: none;
+}
+
+.logo:hover {
+    color: var(--green);
+}
+
+.navlinks {
+    display: flex;
+    gap: 32px;
+}
+
+.navlinks a {
+    padding: 10px 0;
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.navlinks a:hover,
+.navlinks a.active {
+    color: var(--green);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 6px;
+}
+
+/* Intro */
+.hero {
+    padding: 104px 0 112px;
+}
+
+.hero h1 {
+    max-width: 17em;
+    font-size: clamp(36px, 5.3vw, 62px);
+    letter-spacing: -0.03em;
+    line-height: 1.08;
+}
+
+.hero p {
+    max-width: 36em;
+    margin-top: 28px;
+    font-size: 20px;
+    line-height: 1.55;
+}
+
+.actions {
+    margin-top: 36px;
+}
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0 24px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--green);
+    color: #fff;
+    font: 600 16px/1.2 var(--font);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.btn:hover {
+    background: var(--green-dark);
+    color: #fff;
+}
+
+.btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* Sections: heading on the left, content on the right */
+.section {
+    padding: 96px 0;
+}
+
+.section h2 {
+    font-size: clamp(28px, 3.2vw, 38px);
+    letter-spacing: -0.025em;
+}
+
+.split {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 40px 64px;
+}
+
+/* line the right column up with the larger heading beside it */
+.split > div {
+    padding-top: 8px;
+}
+
+.tinted {
+    background: var(--tint);
+}
+
+/* Services */
+.services {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 48px 56px;
+}
+
+.services h3 {
+    font-size: 23px;
+}
+
+.services p {
+    margin-top: 10px;
+}
+
+/* About */
+.about-text {
+    max-width: 40em;
+}
+
+.about-text p + p {
+    margin-top: 18px;
+}
+
+/* Contact */
+.contact {
+    background: var(--green);
+    color: #fff;
+}
+
+.contact h2 {
+    color: #fff;
+}
+
+.contact a {
+    color: #fff;
+}
+
+.contact :focus-visible {
+    outline-color: #fff;
+}
+
+.contact .email {
+    display: inline-block;
+    margin-top: 24px;
+    font-size: clamp(24px, 3.6vw, 40px);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 6px;
+}
+
+.contact .email:hover {
+    text-decoration-thickness: 4px;
+}
+
+.contact ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 28px;
+    margin-top: 28px;
+    padding: 0;
+    list-style: none;
+}
+
+.contact li a {
+    display: inline-block;
+    padding: 6px 0;
+    font-weight: 500;
+}
+
+/* Footer */
+.site-footer {
+    padding: 32px 0;
+    color: var(--muted);
+    font-size: 15px;
+}
+
+.site-footer .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 28px;
+}
+
+.site-footer a {
+    color: var(--muted);
+}
+
+/* Chat */
+.chat-fab {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 48px;
+    padding: 0 20px 0 16px;
+    border: 1px solid #fff;
+    border-radius: 24px;
+    background: var(--ink);
+    color: #fff;
+    font: 600 15px/1 var(--font);
+    cursor: pointer;
+}
+
+.chat-fab:hover {
+    background: #2b3236;
+}
+
+.chat-panel {
+    position: fixed;
+    right: 24px;
+    bottom: 88px;
+    z-index: 30;
+    display: none;
+    flex-direction: column;
+    width: min(360px, calc(100vw - 48px));
+    min-height: 320px;
+    max-height: min(600px, calc(100vh - 120px));
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 12px 40px rgba(21, 25, 27, 0.18);
+}
+
+.chat-panel.open {
+    display: flex;
+}
+
+.chat-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 8px 8px 20px;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+    font-weight: 700;
+}
+
+.chat-panel-header button {
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--ink);
+    font: 400 26px/1 var(--font);
+    cursor: pointer;
+}
+
+.chat-panel-header button:hover {
+    background: var(--tint);
+}
+
+.chat-intake {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px;
+    overflow-y: auto;
+}
+
+.chat-intake-label {
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.chat-intake-notice {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.chat-panel input {
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid #8a9499;
+    border-radius: 4px;
+    background: #fff;
+    color: var(--ink);
+    font: 400 16px/1.2 var(--font);
+}
+
+.chat-panel input::placeholder {
+    color: var(--muted);
+}
+
+.chat-panel input:focus-visible {
+    outline-offset: 0;
+}
+
+.chat-log {
+    flex: 1;
+    min-height: 0;
+    padding: 20px 20px 0;
+    overflow-y: auto;
+    font-size: 15px;
+    line-height: 1.5;
+}
+
+.chat-log .msg {
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    border-radius: 6px;
+    background: var(--tint);
+    overflow-wrap: anywhere;
+}
+
+.chat-log .msg.user {
+    margin-left: 32px;
+    background: var(--green);
+    color: #fff;
+}
+
+.chat-log .msg .who {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.chat-log .msg .who::first-letter {
+    text-transform: uppercase;
+}
+
+.chat-input-row {
+    display: flex;
+    gap: 8px;
+    padding: 12px 20px;
+}
+
+.chat-input-row input {
+    flex: 1;
+}
+
+.chat-input-row .btn {
+    min-height: 44px;
+    padding: 0 18px;
+}
+
+.chat-disclaimer {
+    padding: 0 20px 16px;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+.chat-disclaimer a {
+    color: var(--muted);
+}
+
+/* Smaller screens */
+@media (max-width: 860px) {
+    .hero {
+        padding: 72px 0 80px;
+    }
+
+    .section {
+        padding: 72px 0;
+    }
+
+    .split {
+        grid-template-columns: 1fr;
+        gap: 28px;
+    }
+
+    .split > div {
+        padding-top: 0;
+    }
+}
+
+@media (max-width: 640px) {
+    html {
+        scroll-padding-top: 60px;
+    }
+
+    .wrap {
+        padding: 0 20px;
+    }
+
+    .site-header .wrap {
+        min-height: 60px;
+    }
+
+    .logo {
+        font-size: 20px;
+    }
+
+    .navlinks {
+        gap: 18px;
+    }
+
+    .navlinks a {
+        font-size: 15px;
+    }
+
+    .hero {
+        padding: 56px 0 64px;
+    }
+
+    .hero p {
+        margin-top: 22px;
+        font-size: 18px;
+    }
+
+    .section {
+        padding: 60px 0;
+    }
+
+    .services {
+        grid-template-columns: 1fr;
+        gap: 32px;
+    }
+
+    .site-footer {
+        padding-bottom: 96px;
+    }
+
+    .chat-fab {
+        right: 16px;
+        bottom: 16px;
+    }
+
+    .chat-panel {
+        right: 0;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        min-height: 55vh;
+        max-height: 88vh;
+        border-width: 1px 0 0;
+        border-radius: 12px 12px 0 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+}

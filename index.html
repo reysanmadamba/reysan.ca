@@ -4,259 +4,115 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Rey San Madamba — Full-stack developer</title>
+    <title>Rey San Madamba | Web design, software, marketing and video in Edmonton</title>
+    <meta name="description"
+        content="Rey San Madamba offers web design, software development, marketing and video production in Edmonton, Alberta.">
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
-        rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400..800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="home.css">
 </head>
 
-<body>
+<body id="top">
 
-    <div class="progress" id="progress"></div>
-
-    <nav>
+    <header class="site-header">
         <div class="wrap">
-            <a class="logo" href="#top">reysan<span>.</span>ca</a>
-            <div class="navlinks">
-                <a href="#projects">projects</a>
-                <a href="#skills">skills</a>
-                <a href="#contact">contact</a>
-                <a href="/privacy" target="_blank" rel="noopener">privacy</a>
-            </div>
-        </div>
-    </nav>
-
-    <header class="hero" id="top">
-        <div class="wrap">
-            <p class="prompt"><span id="typePrompt">~/reysan</span><span class="cursor"></span></p>
-            <h1 id="typeHeading">Rey San Madamba — full-stack developer, building things that <em>ship</em>.</h1>
-            <p class="lede">Northern Alberta Institute of Technology (NAIT) Computer Software Development grad. I build
-                practical, working software — from a 10-person capstone system to a live business I run end to end.</p>
-            <div class="founder-line">
-                <span class="badge">Founder</span>
-                <span>ReputationExpert.ca — <a href="https://reputationexpert.ca" target="_blank" rel="noopener">visit
-                        site →</a></span>
-            </div>
+            <a class="logo" href="#top">reysan.ca</a>
+            <nav class="navlinks" aria-label="Main">
+                <a href="#services">Services</a>
+                <a href="#about">About</a>
+                <a href="#contact">Contact</a>
+            </nav>
         </div>
     </header>
 
-    <section id="about">
-        <div class="wrap reveal">
-            <p class="eyebrow">01 — about</p>
-            <h2>Marketing background, developer now.</h2>
-            <div class="about-text">
-                <p>Before code, I spent years in digital marketing and social media management — running campaigns,
-                    growing audiences, and managing online reputation for clients and organizations. That background
-                    shapes how I build: I care less about clever code and more about whether it actually solves a
-                    problem for the person using it.</p>
-                <p>Today I build full-stack web applications — C#, Blazor, React, Node.js — and run ReputationExpert.ca
-                    as a live proof-of-concept that I can ship real, working products end to end, not just school
-                    projects.</p>
+    <main>
+
+        <section class="hero">
+            <div class="wrap">
+                <h1>Web design, software development, marketing and video production.</h1>
+                <p>I'm Rey San Madamba, based in Edmonton, Alberta. I design and build websites and software, and help
+                    businesses reach the right people with marketing and video.</p>
+                <div class="actions">
+                    <a class="btn" href="mailto:contact@reysan.ca">Email me</a>
+                </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <section id="projects">
-        <div class="wrap reveal">
-            <p class="eyebrow">02 — projects</p>
-            <h2>Seven builds, in and out of school.</h2>
-
-            <div class="projects">
-
-                <div class="card reveal" style="--d:0.00s">
-                    <div class="card-top">
-                        <p class="card-title">OOKs Substitution Solution</p>
-                        <span class="tag">NAIT capstone — team of 10</span>
+        <section class="section tinted" id="services">
+            <div class="wrap split">
+                <h2>What I do</h2>
+                <div class="services">
+                    <div>
+                        <h3>Web design</h3>
+                        <p>Business websites and landing pages, designed and built to suit the business behind them.</p>
                     </div>
-                    <div class="stack"><span>C#</span><span>Blazor Server</span><span>MudBlazor</span><span>EF
-                            Core</span><span>SQL Server</span><span>Azure</span></div>
-                    <p class="desc">Replaced NAIT's manual, paper-based instructor substitution process with a full
-                        system. Owned the Super Admin and Chair Override modules.</p>
-                    <details>
-                        <summary>Technical details</summary>
-                        <ul>
-                            <li>Built workload calculation logic to prevent over-assigning instructors</li>
-                            <li>Implemented time-overlap validation to catch scheduling conflicts automatically</li>
-                            <li>Used soft-delete instead of hard-delete, preserving full audit history</li>
-                            <li>Contributed to Azure deployment and resolved Git conflicts across a 10-person team</li>
-                        </ul>
-                    </details>
-                </div>
-
-                <div class="card featured reveal" style="--d:0.08s">
-                    <div class="card-top">
-                        <p class="card-title">ReputationExpert.ca</p>
-                        <span class="tag founder">Founder</span>
+                    <div>
+                        <h3>Software development</h3>
+                        <p>Web and mobile applications built with C#, Blazor, React, Node.js and Flutter.</p>
                     </div>
-                    <div class="stack"><span>Digital reputation</span><span>Access resolution</span></div>
-                    <p class="desc">Most people hit a wall when something goes wrong online — a banned account, a
-                        damaging review, content that won't come down. I built ReputationExpert.ca to be the resource
-                        that actually does something about it.</p>
-                    <p class="card-link"><a href="https://reputationexpert.ca" target="_blank" rel="noopener">View live
-                            site →</a></p>
-                    <details>
-                        <summary>How it works</summary>
-                        <p>I operate as the connector between clients and the right solutions — account recovery, review
-                            disputes, search visibility, press-related concerns. Direct relationships and methods built
-                            from years managing large-scale accounts professionally, for cases where standard support
-                            channels already failed.</p>
-                    </details>
-                </div>
-
-                <div class="card reveal" style="--d:0.16s">
-                    <div class="card-top">
-                        <p class="card-title">Tax Write-Off Tracker</p>
-                        <span class="tag">Personal project — mobile app</span>
+                    <div>
+                        <h3>Marketing</h3>
+                        <p>Digital marketing, social media management and online reputation, backed by years of running
+                            campaigns for clients and organizations.</p>
                     </div>
-                    <div class="stack"><span>Flutter</span><span>Dart</span></div>
-                    <p class="desc">A mobile app to help users calculate and track tax write-off eligibility across
-                        expense categories, with a simple UI for logging deductible expenses and estimating savings.</p>
-                </div>
-
-                <div class="card reveal" style="--d:0.24s">
-                    <div class="card-top">
-                        <p class="card-title">Cerkal Group Lending Inc.</p>
-                        <span class="tag">Client project — web development</span>
-                    </div>
-                    <div class="stack"><span>JavaScript</span><span>HTML/CSS</span></div>
-                    <p class="desc">Landing page for a Philippine lending business, built around a live interactive loan
-                        calculator instead of just a features list.</p>
-                    <p class="card-link"><a href="https://reysanmadamba.com/cerkal/index.html" target="_blank"
-                            rel="noopener">View live site →</a></p>
-                    <details>
-                        <summary>Technical details</summary>
-                        <ul>
-                            <li>Calculator logic handles principal, term, and rate with live-updating results</li>
-                            <li>Handles invalid and boundary inputs for non-technical users</li>
-                        </ul>
-                    </details>
-                </div>
-
-                <div class="card reveal" style="--d:0.32s">
-                    <div class="card-top">
-                        <p class="card-title">Yours Handyworks</p>
-                        <span class="tag">Client project — web development</span>
-                    </div>
-                    <div class="stack"><span>HTML/CSS</span><span>JavaScript</span><span>Formspree</span></div>
-                    <p class="desc">Business site for a renovation and construction outfit, with a project showcase and
-                        working contact form.</p>
-                    <p class="card-link"><a href="https://reysanmadamba.com/yourshandyworks/index.html" target="_blank"
-                            rel="noopener">View live site →</a></p>
-                    <details>
-                        <summary>Technical details</summary>
-                        <ul>
-                            <li>Built a split-drag before/after slider for renovation comparisons</li>
-                            <li>Integrated Formspree for a working contact form without a backend</li>
-                        </ul>
-                    </details>
-                </div>
-
-                <div class="card reveal" style="--d:0.40s">
-                    <div class="card-top">
-                        <p class="card-title">RhoCreates</p>
-                        <span class="tag">Client project — web development</span>
-                    </div>
-                    <div class="stack"><span>HTML/CSS</span><span>JavaScript</span></div>
-                    <p class="desc">Landing page for a handmade crochet brand, designed to match its personal, handmade
-                        feel.</p>
-                    <p class="card-link"><a href="https://reysanmadamba.com/rhocreates/index.html" target="_blank"
-                            rel="noopener">View live site →</a></p>
-                </div>
-
-                <div class="card reveal" style="--d:0.48s">
-                    <div class="card-top">
-                        <p class="card-title">Highlevel Diner</p>
-                        <span class="tag">Client project — web development</span>
-                    </div>
-                    <div class="stack"><span>HTML/CSS</span><span>JavaScript</span></div>
-                    <p class="desc">Retro Americana-themed restaurant site, built around menu presentation and brand
-                        feel.</p>
-                    <p class="card-link"><a href="https://reysanmadamba.com/highlevel/highlevel-home.html"
-                            target="_blank" rel="noopener">View live site →</a></p>
-                </div>
-
-                <div class="card reveal" style="--d:0.56s">
-                    <div class="card-top">
-                        <p class="card-title">Fleet &amp; Dispatch Management System</p>
-                        <span class="tag">Client project — UI/UX prototype</span>
-                    </div>
-                    <div class="stack"><span>HTML/CSS</span><span>UI/UX design</span></div>
-                    <p class="desc">Clickable admin + driver dashboard prototype for a trucking company, built from
-                        hand-drawn wireframes — dispatch scheduling, cry sheet requests, timesheets, and
-                        certifications.</p>
-                    <p class="card-link"><a href="/truck-ui/index.html" target="_blank" rel="noopener">View live
-                            demo →</a></p>
-                </div>
-
-            </div>
-        </div>
-    </section>
-
-    <section id="skills">
-        <div class="wrap reveal">
-            <p class="eyebrow">03 — skills</p>
-            <h2>What I build with.</h2>
-            <div class="skill-groups">
-                <div class="skill-group">
-                    <h3>Languages</h3>
-                    <div class="chips">
-                        <span class="chip">C#</span><span class="chip">JavaScript</span><span class="chip">HTML</span>
-                        <span class="chip">CSS</span><span class="chip">Java</span><span class="chip">SQL</span><span
-                            class="chip">Dart</span>
-                    </div>
-                </div>
-                <div class="skill-group">
-                    <h3>Frameworks</h3>
-                    <div class="chips">
-                        <span class="chip">Blazor Server</span><span class="chip">MudBlazor</span><span
-                            class="chip">React</span>
-                        <span class="chip">Node.js</span><span class="chip">Flutter</span><span class="chip">Jakarta
-                            EE</span><span class="chip">EF Core</span>
-                    </div>
-                </div>
-                <div class="skill-group">
-                    <h3>Cloud & tools</h3>
-                    <div class="chips">
-                        <span class="chip">Azure</span><span class="chip">Firebase</span><span
-                            class="chip">Git</span><span class="chip">GitHub</span>
-                        <span class="chip">SQL Server</span><span class="chip">PostgreSQL</span><span
-                            class="chip">MongoDB</span>
+                    <div>
+                        <h3>Video production</h3>
+                        <p>Video for websites, social media and ads, planned to fit the rest of your marketing.</p>
                     </div>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <section id="contact" class="contact">
-        <div class="wrap reveal">
-            <p class="eyebrow">04 — contact</p>
-            <h2>Let's talk.</h2>
-            <p class="about-text">Open to full-stack developer roles in Edmonton and remote.</p>
-            <div class="contact-row">
-                <a class="btn primary" href="mailto:contact@reysan.ca">Email</a>
-                <a class="btn" href="https://linkedin.com/in/reysanmadamba" target="_blank" rel="noopener">LinkedIn</a>
-                <a class="btn" href="https://github.com/reysanmadamba" target="_blank" rel="noopener">GitHub</a>
+        <section class="section" id="about">
+            <div class="wrap split">
+                <h2>About</h2>
+                <div class="about-text">
+                    <p>I spent years in digital marketing and social media management, running campaigns, growing
+                        audiences and managing online reputation for clients and organizations. That background shapes
+                        how I build. I care most about whether something solves a problem for the person using it.</p>
+                    <p>I'm a graduate of the Computer Software Development program at the Northern Alberta Institute of
+                        Technology (NAIT), and I run <a href="https://reputationexpert.ca" target="_blank"
+                            rel="noopener">ReputationExpert.ca</a>.</p>
+                </div>
             </div>
+        </section>
+
+        <section class="section contact" id="contact">
+            <div class="wrap split">
+                <h2>Let's talk.</h2>
+                <div>
+                    <p>Tell me about your project. I'm also open to full-stack developer roles in Edmonton and remote.</p>
+                    <a class="email" href="mailto:contact@reysan.ca">contact@reysan.ca</a>
+                    <ul>
+                        <li><a href="https://linkedin.com/in/reysanmadamba" target="_blank" rel="noopener">LinkedIn</a></li>
+                        <li><a href="https://github.com/reysanmadamba" target="_blank" rel="noopener">GitHub</a></li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <span>reysan.ca, Edmonton, AB</span>
+            <a href="/privacy" target="_blank" rel="noopener">Privacy</a>
         </div>
-    </section>
+    </footer>
 
-    <footer>reysan.ca — Edmonton, AB</footer>
-
-<button id="chatToggle" class="chat-fab" aria-label="Open chat">
-    <svg width="20" height="20" viewBox="0 0 200 200" aria-hidden="true">
-        <path d="M100 20 C50 20 20 50 20 90 C20 120 38 145 65 158 L60 185 L95 160 C97 160 98.5 160 100 160 C150 160 180 130 180 90 C180 50 150 20 100 20 Z" fill="#F8F7F3"/>
-        <circle cx="70" cy="90" r="10" fill="#0F5D50"/>
-        <circle cx="100" cy="90" r="10" fill="#0F5D50"/>
-        <circle cx="130" cy="90" r="10" fill="#0F5D50"/>
-    </svg>
-    <span>Chat with AI</span>
-</button>
+    <button id="chatToggle" class="chat-fab" aria-label="Open chat">
+        <svg width="20" height="20" viewBox="0 0 200 200" aria-hidden="true">
+            <path d="M100 20 C50 20 20 50 20 90 C20 120 38 145 65 158 L60 185 L95 160 C97 160 98.5 160 100 160 C150 160 180 130 180 90 C180 50 150 20 100 20 Z" fill="#fff"/>
+            <circle cx="70" cy="90" r="10" fill="#15191b"/>
+            <circle cx="100" cy="90" r="10" fill="#15191b"/>
+            <circle cx="130" cy="90" r="10" fill="#15191b"/>
+        </svg>
+        <span>Chat with AI</span>
+    </button>
 
     <div id="chatPanel" class="chat-panel">
         <div class="chat-panel-header">
@@ -270,16 +126,16 @@
                 directly. Please ask only about topics related to my work.</p>
             <p class="chat-intake-notice">By starting this chat, you agree to our <a href="/privacy" target="_blank"
                     rel="noopener">Privacy Policy</a>.</p>
-            <input id="visitorName" type="text" placeholder="Your name" />
-            <input id="visitorEmail" type="email" placeholder="Your email" />
+            <input id="visitorName" type="text" aria-label="Your name" autocomplete="name" placeholder="Your name" />
+            <input id="visitorEmail" type="email" aria-label="Your email" autocomplete="email" placeholder="Your email" />
             <p id="captchaQuestion" class="chat-intake-label">Loading verification...</p>
-            <input id="captchaAnswer" type="number" placeholder="Answer" />
+            <input id="captchaAnswer" type="number" aria-labelledby="captchaQuestion" placeholder="Answer" />
             <button id="startChat" class="btn primary">Start chat</button>
         </div>
 
         <div id="chatLog" class="chat-log" style="display:none;"></div>
         <div class="chat-input-row" id="chatInputRow" style="display:none;">
-            <input id="chatInput" type="text" placeholder="Ask about skills, projects, availability..." />
+            <input id="chatInput" type="text" aria-label="Your message" placeholder="Ask about skills, projects, availability..." />
             <button id="chatSend" class="btn primary">Send</button>
         </div>
         <p class="chat-disclaimer">
@@ -287,7 +143,6 @@
                 purposes.</a>
         </p>
     </div>
-
 
     <script src="index.js"></script>
 </body>
