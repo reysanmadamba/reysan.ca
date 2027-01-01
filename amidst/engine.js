@@ -17,6 +17,7 @@ const FACES = ['camera', 'left', 'right', 'back'];
 const HAIR = ['short', 'long', 'buns', 'tall', 'cap', 'none'];
 const BEARDS = ['none', 'short', 'long'];
 const OUTFITS = ['shirt', 'overalls', 'dress', 'robe', 'armor', 'bare'];
+const JOINTS = ['body', 'head', 'eye', 'mouth', 'tail', 'leg1', 'leg2', 'leg3', 'leg4'];
 const END_HOLD = 2.2;
 const FOV = 46;
 
@@ -29,6 +30,20 @@ const pick = (v, list, d) => (list.includes(v) ? v : d);
 const text = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const color = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
 const rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+/* When the words in a shot are said, in seconds from the start of the shot.
+   Captions, mouths and the voice script all read this, so they always agree. */
+export function speech(b) {
+  const out = [];
+  let t = 0.25;
+  for (const [who, words] of [['', b.narration], [b.speaker || 'voice', b.line]]) {
+    if (!words) continue;
+    const len = Math.max(0.7, words.split(' ').length * 0.4 + 0.15);
+    out.push({ who, words, start: t, end: t + len });
+    t += len + 0.35;
+  }
+  return out;
+}
 
 /* Make any story safe to play: known values only, sensible sizes. */
 export function clean(raw) {
@@ -61,6 +76,9 @@ export function clean(raw) {
         w: num(p?.w, 1, 0.03, 8),
         h: num(p?.h, 1, 0.03, 8),
         d: num(p?.d, 1, 0.03, 8),
+        tiltX: num(p?.tiltX, 0, -180, 180),
+        tiltZ: num(p?.tiltZ, 0, -180, 180),
+        joint: pick(p?.joint, JOINTS, 'body'),
         color: color(p?.color, '#ffffff')
       }))
     };
@@ -68,16 +86,21 @@ export function clean(raw) {
   let total = 0;
   const beats = [];
   for (const b of (Array.isArray(s.beats) ? s.beats : []).slice(0, 34)) {
-    const seconds = num(b?.seconds, 3, 1.2, 7);
-    if (total + seconds > 90) break;
+    const narration = text(b?.narration, 110);
+    const line = text(b?.line, 100);
+    // A shot is never shorter than the words said in it.
+    const said = speech({ narration, line }).pop();
+    const seconds = Math.round(Math.max(num(b?.seconds, 3, 1.2, 12), said ? said.end + 0.25 : 0) * 10) / 10;
+    if (total + seconds > 180) break;
     total += seconds;
     beats.push({
       seconds,
       shot: pick(b?.shot, SHOTS, 'wide'),
       focus: ids.has(b?.focus) ? b.focus : 'all',
-      narration: text(b?.narration, 110),
+      note: text(b?.note, 120),
+      narration,
       speaker: ids.has(b?.speaker) ? b.speaker : '',
-      line: text(b?.line, 100),
+      line,
       effect: pick(b?.effect, EFFECTS, 'none'),
       actions: (Array.isArray(b?.actions) ? b.actions : []).filter((a) => ids.has(a?.who)).slice(0, 12).map((a) => ({
         who: a.who,
@@ -132,7 +155,7 @@ export function timeline(story) {
       s.x = to.x; s.z = to.z;
       if (move === 'vanish') s.visible = false;
     }
-    const item = { ...b, t0: t, t1: t + b.seconds, who };
+    const item = { ...b, said: speech(b), t0: t, t1: t + b.seconds, who };
     t += b.seconds;
     return item;
   });
@@ -603,7 +626,7 @@ export function createPlayer(canvas, THREE) {
       box(1.04, 0.34, 0.3, c.hair, 0, -0.46, 0.44, head, 0.15);
       [-0.22, 0.22].forEach((x, i) => { add(capsule(0.08, 0.28), mat(c.hair), x, -0.19, 0.6, head).rotation.z = i ? -1.15 : 1.15; });
     }
-    parts(c, body);
+    parts(c, body, { head, headY: 3.16 });
 
     function expression(mood, talking, blink) {
       const wow = mood === 'wow';
@@ -623,18 +646,24 @@ export function createPlayer(canvas, THREE) {
   }
 
   /* Pieces described one by one: creatures, objects, and extras on people. */
-  function parts(c, parent) {
+  function parts(c, parent, rig = {}) {
     for (const p of c.parts) {
       const m = mat(p.color);
+      let mesh;
+      const at = rig.joints?.[p.joint] || (rig.head && p.joint === 'head' ? { group: rig.head, x: 0, y: rig.headY, z: 0 } : { group: parent, x: 0, y: 0, z: 0 });
+      const put = (g) => add(g, m, p.x - at.x, p.y - at.y, p.z - at.z, at.group);
       if (p.shape === 'box') {
-        add(rounded(p.w, p.h, p.d, Math.min(p.w, p.h, p.d) * 0.22), m, p.x, p.y, p.z, parent);
+        mesh = put(rounded(p.w, p.h, p.d, Math.min(p.w, p.h, p.d) * 0.22));
       } else if (p.shape === 'capsule') {
         const r = Math.min(p.w, p.d) / 2;
-        add(capsule(r, Math.max(0, p.h - 2 * r)), m, p.x, p.y, p.z, parent).scale.set(p.w / (2 * r), 1, p.d / (2 * r));
+        mesh = put(capsule(r, Math.max(0, p.h - 2 * r)));
+        mesh.scale.set(p.w / (2 * r), 1, p.d / (2 * r));
       } else {
-        const g = p.shape === 'ball' ? sphere(0.5) : p.shape === 'cylinder' ? cylinder(0.5, 0.5, 1) : cone(0.5, 1);
-        add(g, m, p.x, p.y, p.z, parent).scale.set(p.w, p.h, p.d);
+        mesh = put(p.shape === 'ball' ? sphere(0.5) : p.shape === 'cylinder' ? cylinder(0.5, 0.5, 1) : cone(0.5, 1));
+        mesh.scale.set(p.w, p.h, p.d);
       }
+      mesh.rotation.set((p.tiltX || 0) * Math.PI / 180, 0, (p.tiltZ || 0) * Math.PI / 180);
+      if (rig.pieces && (p.joint === 'eye' || p.joint === 'mouth')) rig.pieces[p.joint].push({ mesh, h: mesh.scale.y });
     }
   }
 
@@ -642,11 +671,46 @@ export function createPlayer(canvas, THREE) {
     const root = new THREE.Group();
     const body = new THREE.Group();
     root.add(body);
-    const list = c.parts.length ? c.parts : [{ shape: 'ball', x: 0, y: 0.8, z: 0, w: 1.4, h: 1.4, d: 1.3, color: c.color1 }];
-    parts({ parts: list }, body);
+    const list = c.parts.length ? c.parts : [{ shape: 'ball', joint: 'body', x: 0, y: 0.8, z: 0, w: 1.4, h: 1.4, d: 1.3, color: c.color1 }];
+    // Each moving piece turns around the point where it meets the body.
+    const joints = {};
+    const pieces = { eye: [], mouth: [] };
+    const inHead = (p) => p.joint === 'head' || p.joint === 'eye' || p.joint === 'mouth';
+    const span = (ps) => {
+      const low = (k, s) => Math.min(...ps.map((p) => p[k] - p[s] / 2));
+      const high = (k, s) => Math.max(...ps.map((p) => p[k] + p[s] / 2));
+      return { x: (low('x', 'w') + high('x', 'w')) / 2, z: (low('z', 'd') + high('z', 'd')) / 2, bottom: low('y', 'h'), top: high('y', 'h'), w: high('x', 'w') - low('x', 'w') };
+    };
+    const joint = (name, x, y, z) => {
+      const group = new THREE.Group();
+      group.position.set(x, y, z);
+      body.add(group);
+      joints[name] = { group, x, y, z };
+    };
+    let face = null;
+    const headParts = list.filter(inHead);
+    if (headParts.some((p) => p.joint === 'head')) {
+      const s = span(headParts);
+      joint('head', s.x, s.bottom, s.z);
+      joints.eye = joints.mouth = joints.head;
+      face = { y: (s.bottom + s.top) / 2, h: s.top - s.bottom, w: s.w };
+    }
+    for (const name of ['leg1', 'leg2', 'leg3', 'leg4']) {
+      const ps = list.filter((p) => p.joint === name);
+      if (ps.length) { const s = span(ps); joint(name, s.x, s.top, s.z); }
+    }
+    const tail = list.filter((p) => p.joint === 'tail').sort((a, b) => Math.hypot(a.z, a.x) - Math.hypot(b.z, b.x))[0];
+    if (tail) joint('tail', tail.x, tail.y, tail.z);
+    parts({ parts: list }, body, { joints, pieces });
     const height = Math.max(0.6, ...list.map((p) => p.y + p.h / 2));
     const width = Math.max(0.8, ...list.map((p) => Math.abs(p.x) * 2 + p.w));
-    return { root, body, height, width, expression: () => {} };
+    function expression(mood, talking, blink) {
+      const open = blink ? 0.12 : mood === 'wow' ? 1.18 : mood === 'happy' ? 0.85 : 1;
+      pieces.eye.forEach((e) => { e.mesh.scale.y = e.h * open; });
+      pieces.mouth.forEach((e) => { e.mesh.scale.y = e.h * (talking ? 2.2 : mood === 'wow' ? 1.8 : 1); });
+    }
+    const paws = ['leg1', 'leg2', 'leg3', 'leg4'].map((n) => joints[n]?.group);
+    return { root, body, height, width, face, head: joints.head?.group, tail: joints.tail?.group, paws, expression };
   }
 
   /* ---------- load a story ---------- */
@@ -693,8 +757,10 @@ export function createPlayer(canvas, THREE) {
     a.body.rotation.set(0, 0, 0);
     if (a.legs) a.legs.forEach((l) => l.rotation.set(0, 0, 0));
     if (a.arms) { a.arms[0].rotation.set(0, 0, -0.1); a.arms[1].rotation.set(0, 0, 0.1); }
+    if (a.tail) a.tail.rotation.set(0, Math.sin(t * (s.mood === 'happy' ? 9 : 3) + index) * 0.3, 0);
+    if (a.paws) a.paws.forEach((l) => l?.rotation.set(0, 0, 0));
     if (a.head) a.head.rotation.set(0, Math.sin(t * 0.9 + index * 2) * 0.08, 0);
-    const talking = b.speaker === a.c.id && b.line && local < Math.min(len, 0.4 + b.line.length * 0.07) && Math.sin(local * 22) > -0.2;
+    const talking = b.speaker === a.c.id && b.said.some((x) => x.who === a.c.id && local >= x.start && local < x.end) && Math.sin(local * 22) > -0.2;
     a.expression(s.mood, talking, (t + index * 1.37) % 3.4 < 0.12);
 
     // Giants move slowly so they feel heavy.
@@ -704,7 +770,9 @@ export function createPlayer(canvas, THREE) {
       a.root.rotation.y = Math.atan2(s.to.x - s.from.x, s.to.z - s.from.z);
       const swing = Math.sin(phase) * (s.move === 'run' ? 0.95 : 0.6);
       if (a.legs) { a.legs[0].rotation.x = swing; a.legs[1].rotation.x = -swing; a.arms[0].rotation.x = -swing; a.arms[1].rotation.x = swing; }
-      a.body.position.y = Math.abs(Math.cos(phase)) * (a.legs ? 0.12 : 0.3);
+      // Opposite corners step together, like a real four-legged walk.
+      if (a.paws) a.paws.forEach((l, i) => { if (l) l.rotation.x = i === 0 || i === 3 ? swing : -swing; });
+      a.body.position.y = Math.abs(Math.cos(phase)) * (a.legs || a.paws?.some(Boolean) ? 0.12 : 0.3);
     } else if (!s.fallen) {
       a.body.position.y = Math.sin(t * 2.2 + index * 1.7) * 0.03;
     }
@@ -742,13 +810,15 @@ export function createPlayer(canvas, THREE) {
         if (a.arms) { a.arms[0].rotation.z = -1.5 - Math.sin(t * 8); a.arms[1].rotation.z = 1.5 - Math.sin(t * 8); }
         break;
       case 'think':
-        if (a.head) { a.head.rotation.z = 0.2; a.arms[1].rotation.x = -2.1; } else a.body.rotation.z = 0.14;
+        if (a.head) { a.head.rotation.z = 0.2; if (a.arms) a.arms[1].rotation.x = -2.1; } else a.body.rotation.z = 0.14;
         break;
     }
+    a.down = s.fallen;
     if (s.fallen) {
       const f = s.gesture === 'fall' ? ease(seg(local, 0, 0.5)) : 1;
       a.body.rotation.z = -Math.PI / 2 * f;
-      a.body.position.y = 0.4 * f;
+      // Creatures rest on their side, not half in the floor.
+      a.body.position.y = (a.legs ? 0.4 : Math.max(0.4, a.width * 0.42)) * f;
     }
   }
 
@@ -760,7 +830,7 @@ export function createPlayer(canvas, THREE) {
     const one = b.focus === 'all' ? null : shown.find((a) => a.c.id === b.focus);
     const group = one ? [one] : shown.length ? shown : actors.slice(0, 1);
     const xs = group.map((a) => a.root.position.x);
-    const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+    let cx = (Math.min(...xs) + Math.max(...xs)) / 2;
     const tall = Math.max(...group.map(tallness));
     const tanV = Math.tan((FOV / 2) * Math.PI / 180);
     const tanH = tanV * W / H;
@@ -771,15 +841,19 @@ export function createPlayer(canvas, THREE) {
     let pad = 1.25;
     let tight = false;
     let angle = 0;
-    if (b.shot === 'close') { lookY = tall * 0.76; camY = lookY + 0.2; tight = Boolean(one); pad = 1; }
+    if (b.shot === 'close') { lookY = tall * 0.76; camY = lookY + 0.2; tight = Boolean(one); pad = 1; if (one?.face) { lookY = one.face.y * one.c.scale; camY = lookY + 0.2; } }
     else if (b.shot === 'medium' || b.shot === 'orbit') { lookY = tall * 0.6; camY = lookY + 0.9; pad = 1.15; if (b.shot === 'orbit') angle = mix(-0.4, 0.4, p); }
     else if (b.shot === 'low') { lookY = tall * 0.66; camY = 0.6; pad = 1.15; }
+
+    // Someone who has fallen over is lying down, so frame the whole of them low.
+    const down = Boolean(one?.down) && b.shot !== 'wide' && b.shot !== 'high';
+    if (down) { cx += Math.cos(one.root.rotation.y) * tall * 0.5; lookY = one.width * one.c.scale * 0.5; camY = lookY + 1.4; tight = false; pad = 1.1; }
 
     // How far back the camera must be (as a z position) to fit each character.
     let camZ = -Infinity;
     for (const a of group) {
-      const halfW = tight ? 1.05 * a.c.scale : (a.width * a.c.scale) / 2;
-      const halfH = tight ? tallness(a) * 0.36 : Math.max(tallness(a) - lookY + 0.6, lookY + 0.4);
+      const halfW = tight && a.face ? a.face.w * 0.62 * a.c.scale : tight ? 1.05 * a.c.scale : down ? tall * 0.2 : (a.width * a.c.scale) / 2;
+      const halfH = tight && a.face ? a.face.h * 0.95 * a.c.scale : tight ? tallness(a) * 0.36 : down ? lookY + 0.6 : Math.max(tallness(a) - lookY + 0.6, lookY + 0.4);
       const need = Math.max((Math.abs(a.root.position.x - cx) + halfW) / tanH, halfH / tanV) * pad;
       camZ = Math.max(camZ, a.root.position.z + need);
     }
@@ -881,17 +955,17 @@ export function createPlayer(canvas, THREE) {
 
   /* One or two big words at a time, like a reel. */
   function bigWords(b, local) {
-    const said = [...chunks(b.narration).map((w) => ({ w })), ...chunks(b.line).map((w) => ({ w, speaker: b.speaker }))];
-    if (!said.length) return;
-    const total = said.reduce((n, x) => n + x.w.length + 3, 0);
-    const span = Math.min(b.seconds * 0.94, total * 0.11 + 0.4);
-    let at = 0;
-    for (const x of said) {
-      const len = ((x.w.length + 3) / total) * span;
-      if (local < at + len || x === said[said.length - 1]) {
-        const pop = 1 + 0.22 * (1 - seg(local, at, at + 0.12));
-        caption(x.w, H * 0.68, 150, pop, x.speaker ? '#ffe45c' : '#ffffff');
-        const speaker = x.speaker && story.cast.find((c) => c.id === x.speaker);
+    // The last words stay up briefly after they are said.
+    const x = b.said.find((s, i) => local >= s.start && local < (b.said[i + 1]?.start ?? s.end + 0.3));
+    if (!x) return;
+    const pieces = chunks(x.words);
+    const total = pieces.reduce((n, w) => n + w.length + 3, 0);
+    let at = x.start;
+    for (const [i, w] of pieces.entries()) {
+      const len = ((w.length + 3) / total) * (x.end - x.start);
+      if (local < at + len || i === pieces.length - 1) {
+        caption(w, H * 0.68, 150, 1 + 0.22 * (1 - seg(local, at, at + 0.12)), x.who ? '#ffe45c' : '#ffffff');
+        const speaker = x.who && story.cast.find((c) => c.id === x.who);
         if (speaker) caption(speaker.name.toUpperCase(), H * 0.68 - 128, 46, 1);
         return;
       }
@@ -940,7 +1014,7 @@ export function createPlayer(canvas, THREE) {
     if (b.effect === 'flash') { ctx.fillStyle = `rgba(255,247,209,${(1 - seg(local, 0, 0.8)) * 0.92})`; ctx.fillRect(0, 0, W, H); }
     const ending = story.endCard && t >= last.t1;
     if (!ending) {
-      (captionStyle === 'lines' ? fullLines : bigWords)(b, local);
+      if (captionStyle !== 'none') (captionStyle === 'lines' ? fullLines : bigWords)(b, local);
     } else {
       const k = ease(seg(t, last.t1, last.t1 + 0.5));
       ctx.fillStyle = `rgba(13,16,32,${0.72 * k})`;
@@ -957,6 +1031,7 @@ export function createPlayer(canvas, THREE) {
     draw,
     set captions(style) { captionStyle = style; },
     get duration() { return duration; },
+    get beats() { return beats; },
     get story() { return story; }
   };
 }

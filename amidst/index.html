@@ -14,7 +14,7 @@
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; -webkit-text-size-adjust:100%; }
-  main { max-width:32rem; margin:0 auto; padding:max(1rem,env(safe-area-inset-top)) 1rem max(2rem,env(safe-area-inset-bottom)); display:grid; gap:.9rem; }
+  main { max-width:44rem; margin:0 auto; padding:max(1rem,env(safe-area-inset-top)) 1rem max(2rem,env(safe-area-inset-bottom)); display:grid; gap:.9rem; }
   h1 { font:700 1.9rem/1.1 Fredoka,ui-rounded,system-ui,sans-serif; margin:.25rem 0 0; }
   p { margin:0; }
   .muted { color:var(--muted); font-size:.92rem; }
@@ -30,20 +30,51 @@
   .chips { display:flex; flex-wrap:wrap; gap:.5rem; }
   .chips button { min-height:2.5rem; text-align:left; font-size:.92rem; }
   .row { display:grid; grid-template-columns:1fr 1fr; gap:.6rem; }
-  #login, #maker, #change-form { display:grid; gap:.9rem; min-width:0; }
-  .who { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+  canvas#screen { width:100%; max-width:min(100%,39vh); aspect-ratio:9/16; justify-self:center; border-radius:1rem; background:#000; display:block; }
+  canvas#screen[hidden] { display:none; }
+  #login, #home, #story, .step, .stack, #change-form { display:grid; gap:.9rem; min-width:0; align-content:start; }
   .status { min-height:1.4rem; color:var(--muted); }
   .status.bad { color:var(--bad); }
-  canvas#screen { width:100%; max-width:min(100%,39vh); aspect-ratio:9/16; justify-self:center; border-radius:1rem; background:#000; display:block; }
-  details { border:1px solid var(--line); border-radius:.8rem; padding:.7rem .9rem; }
-  summary { cursor:pointer; font-weight:600; }
-  #change-form { margin-top:.9rem; }
-  #script p { margin-top:.5rem; color:var(--muted); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+  header button { min-height:2.5rem; }
+  h2 { font-size:1.15rem; margin:.4rem 0 0; }
+  #toast { position:sticky; bottom:0; z-index:2; margin:0 -1rem; padding:.8rem 1rem max(.8rem,env(safe-area-inset-bottom)); background:var(--bg); border-top:1px solid var(--line); }
+  #toast:empty { display:none; }
+  .busy { opacity:.6; }
+  .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:.5rem; }
+  .steps button { padding:.5rem .25rem; }
+  .steps [aria-current=step] { border-color:var(--sun); color:var(--sun); font-weight:700; }
+  .actions { display:flex; flex-wrap:wrap; gap:.6rem; }
+  .actions button { flex:1 1 9rem; }
+  .card { border:1px solid var(--line); background:var(--panel); border-radius:.8rem; padding:.7rem; display:flex; align-items:center; gap:.8rem; min-width:0; }
+  .card > :nth-child(2) { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .card img { width:3.6rem; height:4.8rem; object-fit:cover; border-radius:.5rem; background:#000; flex:none; }
+  .card .open { border:0; text-align:left; padding:.2rem; }
+  .small { min-height:2.5rem; padding:.4rem .7rem; font-size:.92rem; }
+  #photo-row img { width:5rem; height:5rem; object-fit:cover; border-radius:.6rem; }
+  .shot { border:1px solid var(--line); border-radius:.8rem; padding:.7rem; display:grid; grid-template-columns:5.6rem minmax(0,1fr); gap:.8rem; }
+  .shot canvas { width:100%; border-radius:.5rem; display:block; background:#000; }
+  .shot .stack { gap:.55rem; }
+  .shot label { font-size:.88rem; gap:.2rem; }
+  .shot textarea { min-height:0; field-sizing:content; resize:none; }
+  .shot .row { grid-template-columns:1fr 4.6rem; }
+  .shot input, .shot textarea, .shot select { padding:.5rem .6rem; }
+  .cue { border-left:3px solid var(--line); padding:.35rem .8rem; }
+  .cue.now { border-color:var(--sun); background:var(--panel); }
+  .cue b { color:var(--sun); }
+  dialog { width:min(26rem,calc(100vw - 2rem)); border:1px solid var(--line); border-radius:1rem; background:var(--bg); color:var(--text); padding:1.1rem; }
+  dialog::backdrop { background:rgb(0 0 0 / .6); }
+  #change-form { margin:1rem 0; }
+  .wide { width:100%; }
+  .clip { overflow:hidden; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Amidst story maker</h1>
+  <header>
+    <h1>Amidst story maker</h1>
+    <button id="settings-open" type="button" hidden>Settings</button>
+  </header>
 
   <form id="login" hidden>
     <label>Email
@@ -57,61 +88,133 @@
   </form>
 
   <div id="maker" hidden>
-  <p class="who muted"><span id="who"></span> <button id="logout" class="link" type="button">Log out</button></p>
+    <section id="home">
+      <form id="new-story" class="stack">
+        <label>Story title
+          <input id="new-title" maxlength="60" placeholder="The cat who ran a coffee shop" required>
+        </label>
+        <button class="primary" type="submit">Create story</button>
+      </form>
+      <h2>Your stories</h2>
+      <div class="stack" id="stories"></div>
+      <button id="sample" type="button">Open the sample story</button>
+      <p class="muted">Stories are saved in this browser only.</p>
+    </section>
 
-  <label>What should happen?
-    <textarea id="prompt" maxlength="1500" placeholder="A village wakes up to find a friendly giant asleep across the only bridge"></textarea>
-  </label>
-
-  <div class="chips" id="chips"></div>
-  <button id="ideas" type="button">Suggest new script ideas</button>
-
-  <div class="row">
-    <label>Length
-      <select id="seconds"><option value="20">20 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select>
-    </label>
-    <label>Captions
-      <select id="captions"><option value="words" selected>Big words</option><option value="lines">Full lines</option></select>
-    </label>
-  </div>
-  <label>Writer
-    <select id="model"><option value="cheapest" selected>Cheapest (Haiku)</option><option value="cheaper">Better (Sonnet)</option><option value="best">Best (Opus)</option></select>
-  </label>
-
-  <button id="generate" class="primary" type="button">Generate</button>
-  <p class="status" id="status" role="status"></p>
-
-  <canvas id="screen" aria-label="Your animation"></canvas>
-  <div class="row">
-    <button id="play" type="button">Play</button>
-    <button id="save" class="primary" type="button">Save video</button>
-  </div>
-  <p class="muted" id="info">This is a free sample. The videos are silent with captions, so add sound when you post.</p>
-
-  <details>
-    <summary>Script</summary>
-    <div id="script"></div>
-  </details>
-  <details id="change">
-    <summary>Change password</summary>
-    <form id="change-form">
-      <label>Current password
-        <input id="old-password" type="password" autocomplete="current-password" required>
+    <section id="story" hidden>
+      <button id="back" class="link" type="button">All stories</button>
+      <label>Story title
+        <input id="title" maxlength="60">
       </label>
-      <label>New password
-        <input id="new-password" type="password" autocomplete="new-password" minlength="8" placeholder="8 characters or more" required>
-      </label>
-      <label>New password again
-        <input id="new-password-2" type="password" autocomplete="new-password" required>
-      </label>
-      <button id="change-go" type="submit">Change password</button>
-      <p class="status" id="change-status" role="status"></p>
-    </form>
-  </details>
+      <nav class="steps" aria-label="Steps">
+        <button type="button" data-step="characters">1. Characters</button>
+        <button type="button" data-step="script">2. Script</button>
+        <button type="button" data-step="review">3. Review</button>
+      </nav>
+
+      <div class="step" id="step-characters">
+        <div class="stack" id="characters"></div>
+        <div id="saved-box" class="stack">
+          <p class="muted">Use one from your other stories:</p>
+          <div class="chips" id="saved"></div>
+        </div>
+        <h2>New character</h2>
+        <form id="character-form" class="stack">
+          <label>Name
+            <input id="c-name" maxlength="28" placeholder="Mochi" required>
+          </label>
+          <label>What do they look like?
+            <textarea id="c-prompt" maxlength="1500" placeholder="A chubby orange cat with a white chest and a blue scarf"></textarea>
+          </label>
+          <label>Or add a photo to copy the look
+            <input id="photo" type="file" accept="image/*">
+          </label>
+          <div class="card" id="photo-row" hidden><img id="photo-img" alt="Your photo"><span class="muted" id="photo-info"></span><button id="photo-remove" class="small" type="button">Remove</button></div>
+          <label>Quality
+            <select class="model"><option value="cheapest">Cheapest (Haiku)</option><option value="cheaper">Better (Sonnet)</option><option value="best">Best (Opus)</option></select>
+          </label>
+          <button id="c-make" class="primary" type="submit">Make character</button>
+        </form>
+        <div id="result" class="stack" hidden>
+          <div class="slot stack" id="slot-character"></div>
+          <p class="muted" id="c-info"></p>
+          <div class="actions">
+            <button id="c-again" type="button">Regenerate</button>
+            <button id="c-add" class="primary" type="button">Add as character</button>
+          </div>
+        </div>
+        <button id="to-script" type="button">Next: the script</button>
+      </div>
+
+      <div class="step" id="step-script">
+        <p class="muted" id="cast-line"></p>
+        <label>How does the story go?
+          <textarea id="prompt" maxlength="1500" placeholder="Mochi gets hired at the coffee shop, takes it far too seriously, and falls asleep on the till"></textarea>
+        </label>
+        <div class="chips" id="chips"></div>
+        <button id="ideas" type="button">Suggest story ideas</button>
+        <div class="row">
+          <label>Length
+            <select id="seconds"><option value="20">20 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select>
+          </label>
+          <label>Quality
+            <select class="model"><option value="cheapest">Cheapest (Haiku)</option><option value="cheaper">Better (Sonnet)</option><option value="best">Best (Opus)</option></select>
+          </label>
+        </div>
+        <button id="generate" class="primary" type="button">Write the script</button>
+        <div id="board-box" class="stack" hidden>
+          <h2>Shots</h2>
+          <p class="muted">Change any words, camera or length here for free. A shot gets longer if its words need the time.</p>
+          <div class="stack" id="board"></div>
+          <button id="to-review" class="primary" type="button">Next: review</button>
+        </div>
+      </div>
+
+      <div class="step" id="step-review">
+        <div class="slot stack" id="slot-review"></div>
+        <div class="actions">
+          <button id="play" type="button">Play</button>
+          <button id="save" class="primary" type="button">Download video</button>
+        </div>
+        <label>Captions
+          <select id="captions"><option value="words" selected>Big words</option><option value="lines">Full lines</option></select>
+        </label>
+        <p class="muted" id="info"></p>
+        <h2>Voice script</h2>
+        <p class="muted" id="voice-info"></p>
+        <div class="stack" id="voice"></div>
+        <div class="actions">
+          <button id="copy" type="button">Copy script</button>
+          <button id="script-save" type="button">Download script</button>
+        </div>
+      </div>
+    </section>
   </div>
+  <p class="status" id="toast" role="status"></p>
 </main>
+
+<canvas id="screen" aria-label="Your animation" hidden></canvas>
+
+<dialog id="settings" aria-labelledby="settings-title">
+  <header><h2 id="settings-title">Settings</h2><button id="settings-close" class="small" type="button">Close</button></header>
+  <p class="muted" id="who"></p>
+  <form id="change-form">
+    <label>Current password
+      <input id="old-password" type="password" autocomplete="current-password" required>
+    </label>
+    <label>New password
+      <input id="new-password" type="password" autocomplete="new-password" minlength="8" placeholder="8 characters or more" required>
+    </label>
+    <label>New password again
+      <input id="new-password-2" type="password" autocomplete="new-password" required>
+    </label>
+    <button id="change-go" type="submit">Change password</button>
+    <p class="status" id="change-status" role="status"></p>
+  </form>
+  <button id="logout" type="button" class="wide">Log out</button>
+</dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

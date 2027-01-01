@@ -1,11 +1,11 @@
-// reysan.ca/amidst: type an idea, Claude writes the story (through the backend,
-// which holds the API key and checks each person's login), this page plays it and
-// records it as a video.
-import { createPlayer } from './engine.js?v=2';
+// reysan.ca/amidst: make a story in three steps. Design characters (from words or
+// a photo), have Claude write the script, then review it, record it as a video and
+// get a timed script for the voice. The backend holds the API key and checks each
+// person's login.
+import { createPlayer } from './engine.js?v=3';
 import { SAMPLE } from './sample.js?v=1';
 
 const API = 'https://reysan-ca-backend-77ah.vercel.app/api/me?action=amidst';
-const SAVED_KEY = 'amidst:last';
 const SUPABASE_URL = 'https://kuxukkknasjlfpahcled.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_-fVzlBpMI2AoynUYjOyvwA_0FkivXts'; // meant to be public
 const NAME_KEY = 'amidst:name';
@@ -20,11 +20,15 @@ const IDEAS = [
 const $ = (id) => document.getElementById(id);
 let player = null;
 let raf = 0;
-let busy = false;
+let userId = '';
+let projects = [];
+let project = null; // the open story
+let draft = null; // a character that has been made but not added
+let photo = ''; // base64 JPEG, kept only until the page closes
 let recorder = null;
 let video = null; // the recorded file, once there is one
 
-function say(message, bad = false, where = 'status') {
+function say(message, bad = false, where = 'toast') {
   $(where).textContent = message;
   $(where).classList.toggle('bad', bad);
 }
@@ -32,7 +36,7 @@ function say(message, bad = false, where = 'status') {
 // Private browsing can block storage; the page still works without it.
 const store = {
   get(key) { try { return localStorage.getItem(key); } catch { return null; } },
-  set(key, value) { try { localStorage.setItem(key, value); } catch { /* ignore */ } },
+  set(key, value) { try { localStorage.setItem(key, value); return true; } catch { return false; } },
   remove(key) { try { localStorage.removeItem(key); } catch { /* ignore */ } }
 };
 
@@ -41,17 +45,24 @@ function chips(list) {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = idea;
-    b.onclick = () => { $('prompt').value = idea; };
+    b.onclick = () => { $('prompt').value = idea; project.prompt = idea; keep(); };
     return b;
   }));
 }
+
+const el = (tag, props = {}, ...kids) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...kids);
+  return node;
+};
 
 /* ---------- player ---------- */
 function stop() {
   cancelAnimationFrame(raf);
   raf = 0;
+  document.querySelectorAll('.cue.now').forEach((c) => c.classList.remove('now'));
 }
-function run(done) {
+function run({ done, each, loop } = {}) {
   stop();
   let start = null;
   let drawn = -1;
@@ -59,30 +70,325 @@ function run(done) {
     if (start === null) start = now;
     const t = Math.min((now - start) / 1000, player.duration);
     // 30 frames a second is what gets recorded, and it is easier on a phone.
-    if (t - drawn >= 1 / 31 || t >= player.duration) { player.draw(t); drawn = t; }
+    if (t - drawn >= 1 / 31 || t >= player.duration) { player.draw(t); drawn = t; each?.(t); }
     if (t < player.duration) raf = requestAnimationFrame(tick);
+    else if (loop) { start = now; drawn = -1; raf = requestAnimationFrame(tick); }
     else { raf = 0; done?.(); }
   };
   raf = requestAnimationFrame(tick);
 }
 
-function resetSave() {
-  video = null;
-  $('save').textContent = 'Save video';
+// There is one 3D screen; it moves to the step that needs it.
+function screenIn(id) {
+  $(id).append($('screen'));
+  $('screen').hidden = false;
 }
 
-function show(story) {
+function snapshot(time, width) {
+  player.draw(time);
+  const c = el('canvas', { width, height: Math.round(width * 16 / 9) });
+  c.getContext('2d').drawImage($('screen'), 0, 0, c.width, c.height);
+  return c;
+}
+
+/* ---------- stories ---------- */
+const key = () => 'amidst:stories:' + userId;
+function keep() {
+  project.updated = Date.now();
+  if (!store.set(key(), JSON.stringify(projects))) say('This browser is out of space, so changes are not being saved. Delete an old story.', true);
+}
+
+const clock = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+
+function home() {
   stop();
-  player.captions = $('captions').value;
-  const s = player.load(story);
-  resetSave();
-  const names = Object.fromEntries(s.cast.map((c) => [c.id, c.name]));
-  const lines = s.beats.flatMap((b) => [b.narration, b.line && `${names[b.speaker] || 'Voice'}: ${b.line}`]).filter(Boolean);
-  $('script').replaceChildren(...[s.title, ...lines, s.endCard].filter(Boolean).map((l) => {
-    const p = document.createElement('p');
-    p.textContent = l;
-    return p;
+  project = null;
+  say('');
+  $('story').hidden = true;
+  $('home').hidden = false;
+  projects.sort((a, b) => b.updated - a.updated);
+  $('stories').replaceChildren(...projects.map((p) => {
+    const open = el('button', { type: 'button', className: 'open' }, el('b', { textContent: p.title }), el('br'),
+      el('span', { className: 'muted', textContent: `${p.script ? 'Script written' : 'No script yet'}, ${(p.script || p).cast?.length ?? p.characters.length} characters` }));
+    open.onclick = () => openStory(p);
+    const remove = el('button', { type: 'button', className: 'small', textContent: 'Delete' });
+    remove.onclick = () => {
+      if (!confirm(`Delete “${p.title}”? This cannot be undone.`)) return;
+      projects = projects.filter((x) => x !== p);
+      store.set(key(), JSON.stringify(projects));
+      home();
+    };
+    return el('div', { className: 'card' }, el('span'), open, remove);
   }));
+  if (!projects.length) $('stories').append(el('p', { className: 'muted', textContent: 'Nothing here yet. Give your first story a title above.' }));
+}
+
+function newStory(title, more = {}) {
+  const p = { title, characters: [], prompt: '', seconds: 30, script: null, info: '', updated: Date.now(), ...more };
+  projects.push(p);
+  return p;
+}
+
+function openStory(p) {
+  project = p;
+  $('home').hidden = true;
+  $('story').hidden = false;
+  $('title').value = p.title;
+  $('prompt').value = p.prompt;
+  $('seconds').value = p.seconds;
+  $('character-form').reset();
+  clearPhoto();
+  dropDraft();
+  chips(IDEAS);
+  step(p.script ? 'review' : 'characters');
+}
+
+function step(name) {
+  if (name === 'review' && !project.script) { say('Write the script first.', true); name = 'script'; } else say('');
+  stop();
+  for (const s of ['characters', 'script', 'review']) $('step-' + s).hidden = s !== name;
+  document.querySelectorAll('.steps button').forEach((b) => {
+    if (b.dataset.step === name) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+  });
+  if (name === 'characters') { showCharacters(); if (draft) preview(); }
+  if (name === 'script') showBoard();
+  if (name === 'review') showReview();
+  scrollTo(0, 0);
+}
+
+/* ---------- characters ---------- */
+const PERSON = { kind: 'person', scale: 1, parts: [] };
+const tall = (look) => (look.kind === 'person' ? 3.9 : Math.max(0.6, ...look.parts.map((p) => p.y + p.h / 2))) * (look.scale || 1);
+
+function showCharacters() {
+  $('characters').replaceChildren(...project.characters.map((c) => {
+    const remove = el('button', { type: 'button', className: 'small', textContent: 'Remove' });
+    remove.onclick = () => { project.characters = project.characters.filter((x) => x !== c); keep(); showCharacters(); };
+    return el('div', { className: 'card' }, el('img', { src: c.thumb, alt: '' }), el('span', {}, el('b', { textContent: c.name }), el('br'), el('span', { className: 'muted', textContent: c.looks })), remove);
+  }));
+  const have = new Set(project.characters.map((c) => JSON.stringify(c.look)));
+  const others = [];
+  for (const c of projects.flatMap((p) => p.characters)) {
+    const k = JSON.stringify(c.look);
+    if (!have.has(k)) { have.add(k); others.push(c); }
+  }
+  $('saved-box').hidden = !others.length;
+  $('saved').replaceChildren(...others.map((c) => {
+    const b = el('button', { type: 'button', textContent: 'Add ' + c.name });
+    b.onclick = () => addCharacter(c);
+    return b;
+  }));
+}
+
+function addCharacter({ name, looks, look, thumb }) {
+  if (project.characters.length >= 8) { say('A story can have up to 8 characters.', true); return false; }
+  let n = 1;
+  while (project.characters.some((c) => c.id === 'c' + n)) n++;
+  project.characters.push({ id: 'c' + n, name, looks, look, thumb });
+  keep();
+  showCharacters();
+  return true;
+}
+
+function dropDraft() {
+  draft = null;
+  $('result').hidden = true;
+  stop();
+}
+
+// A few seconds of the new character from different sides.
+function preview() {
+  const act = (o) => [{ who: 'c', move: 'stay', x: 0, z: 0, gesture: 'none', mood: 'calm', face: 'camera', ...o }];
+  const beat = (o, a) => ({ seconds: 2.4, shot: 'medium', focus: 'c', effect: 'none', actions: act(a), ...o });
+  player.load({
+    title: draft.name, setting: 'park', time: 'day',
+    cast: [{ ...PERSON, ...draft.look, id: 'c', name: draft.name, x: 0, z: 0 }],
+    beats: [beat({ shot: 'orbit' }, { mood: 'happy' }), beat({ shot: 'close' }, { mood: 'happy' }), beat({}, { face: 'left' }), beat({}, { move: 'walk', x: 3 }), beat({}, { gesture: 'wave', mood: 'happy' })]
+  });
+  screenIn('slot-character');
+  run({ loop: true });
+}
+
+async function makeCharacter() {
+  const name = $('c-name').value.trim();
+  const prompt = $('c-prompt').value.trim();
+  if (!name) { $('c-name').focus(); return say('Give the character a name first.', true); }
+  if (!prompt && !photo) { $('c-prompt').focus(); return say('Describe the character or add a photo first.', true); }
+  const out = await work('Claude is designing ' + name, { mode: 'character', name, prompt, image: photo, model: model() });
+  if (!out) return;
+  const { looks, ...look } = out.character;
+  draft = { name, looks, look };
+  $('result').hidden = false;
+  $('c-info').textContent = `Cost ${money(out.costUsd)}. Not right? Change the description and tap Regenerate.`;
+  preview();
+  say('Here is ' + name + '.');
+  $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function addDraft() {
+  stop();
+  const thumb = snapshot(1.2, 108).toDataURL('image/jpeg', 0.7);
+  const name = $('c-name').value.trim() || draft.name;
+  if (!addCharacter({ ...draft, name, thumb })) return preview();
+  dropDraft();
+  $('character-form').reset();
+  clearPhoto();
+  say(`${name} is in the story. Make another, or go to the script.`);
+  scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ---------- photo ---------- */
+function clearPhoto() {
+  photo = '';
+  $('photo').value = '';
+  $('photo-row').hidden = true;
+}
+
+// Shrinks the photo here, so only a small copy is sent. This also drops hidden
+// details in the file, such as where it was taken.
+async function pickPhoto() {
+  const file = $('photo').files[0];
+  if (!file) return clearPhoto();
+  try {
+    const picture = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const k = Math.min(1, 768 / Math.max(picture.width, picture.height));
+    const c = el('canvas', { width: Math.max(1, Math.round(picture.width * k)), height: Math.max(1, Math.round(picture.height * k)) });
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(picture, 0, 0, c.width, c.height);
+    picture.close();
+    const url = c.toDataURL('image/jpeg', 0.85);
+    photo = url.split(',')[1];
+    $('photo-img').src = url;
+    $('photo-info').textContent = `Shrunk to ${Math.round(photo.length * 0.75 / 1024)} KB`;
+    $('photo-row').hidden = false;
+    say('');
+  } catch {
+    clearPhoto();
+    say('This browser could not open that photo. Try a JPG or PNG.', true);
+  }
+}
+
+/* ---------- script ---------- */
+const SHOT_NAMES = { wide: 'Wide shot', medium: 'Medium shot', close: 'Close-up', low: 'Low angle', high: 'High angle', orbit: 'Moving around' };
+
+// Puts the characters, which Claude only knows by description, into the script.
+function assemble(story) {
+  const places = Object.fromEntries(story.places.map((p) => [p.id, p]));
+  const cast = [
+    ...project.characters.map((c) => ({ ...c.look, id: c.id, name: c.name })),
+    ...story.extras.filter((e) => !project.characters.some((c) => c.id === e.id))
+  ].map((c) => ({ ...c, ...places[c.id] }));
+  return { ...story, title: project.title, cast };
+}
+
+async function generate() {
+  const prompt = $('prompt').value.trim();
+  if (!prompt) { $('prompt').focus(); return say('Type how the story goes first, or tap an idea.', true); }
+  if (project.script && !confirm('Write a new script? It replaces the one you have.')) return;
+  const out = await work('Claude is writing your script', {
+    mode: 'story', title: project.title, prompt, seconds: Number($('seconds').value), model: model(),
+    characters: project.characters.map((c) => ({ id: c.id, name: c.name, looks: c.looks, height: tall(c.look) }))
+  });
+  if (!out) return;
+  try {
+    project.script = player.load(assemble(out.story));
+  } catch (e) {
+    return say(e.message, true);
+  }
+  project.info = `This script cost ${money(out.costUsd)}.`;
+  keep();
+  showBoard();
+  say('Your script is ready. Check each shot below.');
+  $('board-box').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function showBoard() {
+  const names = project.characters.map((c) => c.name);
+  $('cast-line').textContent = names.length ? 'In this story: ' + names.join(', ') + '.' : 'No characters added, so Claude will make them up.';
+  $('generate').textContent = project.script ? 'Write it again' : 'Write the script';
+  $('board-box').hidden = !project.script;
+  if (!project.script) return;
+  player.captions = 'none';
+  project.script = player.load(project.script);
+  const field = (label, input) => el('label', { textContent: label }, input);
+  const options = (input, pairs, value) => { input.append(...pairs.map(([v, t]) => new Option(t, v, false, v === value))); return input; };
+  $('board').replaceChildren(...player.beats.map((b, i) => {
+    const narration = el('textarea', { value: b.narration, maxLength: 110, rows: 2 });
+    const line = el('textarea', { value: b.line, maxLength: 100, rows: 2 });
+    const speaker = options(el('select'), [['', 'Nobody'], ...project.script.cast.map((c) => [c.id, c.name])], b.speaker);
+    const shot = options(el('select'), Object.entries(SHOT_NAMES), b.shot);
+    const seconds = el('input', { type: 'number', min: 1.2, max: 12, step: 0.1, value: b.seconds });
+    const change = () => {
+      // Words need a speaker; fall back to whoever the shot is about.
+      const who = speaker.value || (line.value.trim() ? (b.focus !== 'all' ? b.focus : project.script.cast[0].id) : '');
+      Object.assign(project.script.beats[i], { narration: narration.value, line: line.value, speaker: who, shot: shot.value, seconds: Number(seconds.value) || b.seconds });
+      keep();
+      const at = document.activeElement?.closest('.shot') ? [...document.activeElement.closest('.shot').querySelectorAll('input,textarea,select')].indexOf(document.activeElement) : -1;
+      const row = at >= 0 ? [...$('board').children].indexOf(document.activeElement.closest('.shot')) : -1;
+      showBoard();
+      if (row >= 0) $('board').children[row].querySelectorAll('input,textarea,select')[at].focus();
+    };
+    [narration, line, speaker, shot, seconds].forEach((input) => { input.onchange = change; });
+    return el('div', { className: 'shot' },
+      el('div', { className: 'stack' }, snapshot(b.t0 + b.seconds * 0.6, 216), el('span', { className: 'muted', textContent: `${clock(b.t0)} to ${clock(b.t1)}` })),
+      el('div', { className: 'stack' }, el('b', { textContent: `Shot ${i + 1}` }), el('p', { className: 'muted', textContent: b.note }),
+        field('Narrator says', narration), field('Character says', line), field('Who says it', speaker),
+        el('div', { className: 'row' }, field('Camera', shot), field('Seconds', seconds))));
+  }));
+}
+
+/* ---------- review ---------- */
+// Every line with when it starts, how long to talk and how long to wait after it.
+function cues() {
+  const names = Object.fromEntries(project.script.cast.map((c) => [c.id, c.name]));
+  const list = player.beats.flatMap((b, i) => b.said.map((s) => ({ shot: i + 1, who: s.who ? names[s.who] || 'Voice' : 'Narrator', words: s.words, start: b.t0 + s.start, end: b.t0 + s.end })));
+  list.forEach((c, i) => { c.pause = (list[i + 1]?.start ?? player.duration) - c.end; });
+  return list;
+}
+
+function showReview() {
+  player.captions = $('captions').value;
+  project.script = player.load(project.script);
+  screenIn('slot-review');
+  resetSave();
+  $('info').textContent = [project.info, 'The video has no sound, so you can add the voice to it.'].filter(Boolean).join(' ');
+  const list = cues();
+  $('voice-info').textContent = list.length ? `The video is ${player.duration.toFixed(1)} seconds. Wait ${list[0].start.toFixed(1)} seconds, then start. Tap Play to practise: the line to say lights up.` : 'Nobody speaks in this story.';
+  $('voice').replaceChildren(...list.map((c) => el('div', { className: 'cue' },
+    el('p', {}, el('b', { textContent: c.who }), `: ${c.words}`),
+    el('p', { className: 'muted', textContent: `Start at ${clock(c.start)}, talk for ${(c.end - c.start).toFixed(1)}s, then pause ${c.pause.toFixed(1)}s` }))));
+}
+
+function play() {
+  const list = cues();
+  const rows = [...$('voice').children];
+  $('screen').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  run({
+    each: (t) => list.forEach((c, i) => rows[i].classList.toggle('now', t >= c.start && t < c.end)),
+    done: () => rows.forEach((r) => r.classList.remove('now'))
+  });
+}
+
+function scriptText() {
+  const list = cues();
+  const out = [project.script.title, `Length: ${player.duration.toFixed(1)} seconds`, ''];
+  player.beats.forEach((b, i) => {
+    out.push(`SHOT ${i + 1}  ${clock(b.t0)} to ${clock(b.t1)}  ${SHOT_NAMES[b.shot]}`);
+    if (b.note) out.push(`  We see: ${b.note}`);
+    for (const c of list.filter((x) => x.shot === i + 1)) {
+      out.push(`  ${clock(c.start)}  ${c.who.toUpperCase()}: ${c.words}`, `          talk ${(c.end - c.start).toFixed(1)}s, then pause ${c.pause.toFixed(1)}s`);
+    }
+    out.push('');
+  });
+  if (project.script.endCard) out.push(`END CARD: ${project.script.endCard}`);
+  return out.join('\n');
+}
+
+function resetSave() {
+  video = null;
+  $('save').textContent = 'Download video';
 }
 
 /* ---------- saving ---------- */
@@ -116,12 +422,12 @@ function record() {
     stream.getTracks().forEach((t) => t.stop());
     recorder = null;
     lock(false);
-    if (cancelled || !chunks.length) { resetSave(); return say('Recording stopped. Keep this screen open and try Save again.', true); }
+    if (cancelled || !chunks.length) { resetSave(); return say('Recording stopped. Keep this screen open and try Download again.', true); }
     const ext = type.startsWith('video/mp4') ? 'mp4' : 'webm';
-    const name = (player.story.title.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'story') + '.' + ext;
-    video = new File(chunks, name, { type: type.split(';')[0] });
-    $('save').textContent = navigator.canShare?.({ files: [video] }) ? 'Save to Photos' : 'Download video';
-    say(`Your video is ready (${(video.size / 1e6).toFixed(1)} MB). Tap ${$('save').textContent}.`);
+    video = new File(chunks, fileName(ext), { type: type.split(';')[0] });
+    const size = `${(video.size / 1e6).toFixed(1)} MB`;
+    // A phone only opens its share sheet from a tap, so it needs a second one.
+    if (canShare()) { $('save').textContent = 'Save to Photos'; say(`Your video is ready (${size}). Tap Save to Photos.`); } else { download(video); say(`Your video was downloaded (${size}).`); }
   };
   document.addEventListener('visibilitychange', hidden);
   lock(true);
@@ -129,29 +435,32 @@ function record() {
   $('screen').scrollIntoView({ behavior: 'smooth', block: 'center' });
   player.draw(0);
   recorder.start(1000);
-  run(() => setTimeout(() => { if (recorder && recorder.state !== 'inactive') recorder.stop(); }, 300));
+  run({ done: () => setTimeout(() => { if (recorder && recorder.state !== 'inactive') recorder.stop(); }, 300) });
 }
 
-async function handOver() {
-  if (navigator.canShare?.({ files: [video] })) {
-    try {
-      await navigator.share({ files: [video] });
-      say('In the share sheet, Save Video puts it in Photos.');
-    } catch (e) {
-      if (e.name !== 'AbortError') say('Sharing did not work. Try again.', true);
-    }
-    return;
-  }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(video);
-  a.download = video.name;
+const fileName = (ext) => (player.story.title.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'story') + '.' + ext;
+const canShare = () => matchMedia('(pointer: coarse)').matches && Boolean(navigator.canShare?.({ files: [video] }));
+
+function download(file) {
+  const a = el('a', { href: URL.createObjectURL(file), download: file.name });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 }
 
+async function handOver() {
+  if (!canShare()) return download(video);
+  try {
+    await navigator.share({ files: [video] });
+    say('In the share sheet, Save Video puts it in Photos.');
+  } catch (e) {
+    if (e.name !== 'AbortError') say('Sharing did not work. Try again.', true);
+  }
+}
+
 function lock(on) {
-  busy = on;
-  ['generate', 'ideas', 'play', 'save', 'captions', 'logout'].forEach((id) => { $(id).disabled = on; });
+  $('maker').inert = on;
+  $('settings-open').disabled = on;
+  $('maker').classList.toggle('busy', on && !recorder);
 }
 
 /* ---------- logging in ---------- */
@@ -164,8 +473,15 @@ const plain = (error) => (error.status === 400 ? 'That email or password is not 
 
 async function showLogin(message = '', bad = false) {
   stop();
+  $('settings').close();
+  $('settings-open').hidden = true;
   $('maker').hidden = true;
   $('login').hidden = false;
+  projects = [];
+  project = null;
+  dropDraft();
+  clearPhoto();
+  say('');
   $('password').value = '';
   $('change-form').reset();
   say(message, bad, 'login-status');
@@ -174,10 +490,14 @@ async function showLogin(message = '', bad = false) {
   await auth?.signOut({ scope: 'local' });
 }
 
-function showMaker(name) {
+function showMaker(name, id) {
+  userId = id;
+  try { projects = JSON.parse(store.get(key())) || []; } catch { projects = []; }
   $('who').textContent = `Logged in as ${name}`;
   $('login').hidden = true;
   $('maker').hidden = false;
+  $('settings-open').hidden = false;
+  home();
 }
 
 async function enter(event) {
@@ -185,13 +505,13 @@ async function enter(event) {
   $('enter').disabled = true;
   say('Checking…', false, 'login-status');
   try {
-    const { error } = await auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+    const { data, error } = await auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
     if (error) return say(plain(error), true, 'login-status');
     const { name } = await (await post({ mode: 'login' })).json();
     store.set(NAME_KEY, name);
     $('password').value = '';
     say('', false, 'login-status');
-    showMaker(name);
+    showMaker(name, data.user.id);
   } catch (e) {
     await showLogin(e instanceof TypeError ? plain({}) : e.message, true);
   } finally {
@@ -263,25 +583,20 @@ async function ask(body) {
 
 const money = (usd) => (usd < 0.01 ? 'under US$0.01' : `about US$${usd.toFixed(2)} (CA$${(usd * CAD_PER_USD).toFixed(2)})`);
 
-async function generate() {
-  const prompt = $('prompt').value.trim();
-  if (!prompt) { $('prompt').focus(); return say('Type what should happen first, or tap an idea.', true); }
+const model = () => document.querySelector('.model').value;
+
+// Runs one request with a running clock. Gives back nothing if it failed.
+async function work(label, body) {
   lock(true);
   stop();
   const began = Date.now();
-  const timer = setInterval(() => say(`Claude is writing your story… ${Math.round((Date.now() - began) / 1000)}s. Keep this screen open.`), 1000);
-  say('Claude is writing your story…');
+  const tick = () => say(`${label}… ${Math.round((Date.now() - began) / 1000)}s. Keep this page open.`);
+  tick();
+  const timer = setInterval(tick, 1000);
   try {
-    const out = await ask({ mode: 'story', prompt, seconds: Number($('seconds').value), model: $('model').value });
-    clearInterval(timer);
-    show(out.story);
-    const info = `This story cost ${money(out.costUsd)}. The videos are silent with captions, so add sound when you post.`;
-    $('info').textContent = info;
-    store.set(SAVED_KEY, JSON.stringify({ story: out.story, info }));
-    say('Done. Tap Play, then Save video.');
-    $('screen').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return await ask(body);
   } catch (e) {
-    say(e.message, true);
+    say(e instanceof TypeError ? plain({}) : e.message, true);
   } finally {
     clearInterval(timer);
     lock(false);
@@ -289,34 +604,58 @@ async function generate() {
 }
 
 async function suggest() {
-  lock(true);
-  say('Thinking of ideas…');
-  try {
-    const out = await ask({ mode: 'ideas', prompt: $('prompt').value.trim() });
-    chips(out.ideas);
-    say('Tap an idea to use it.');
-  } catch (e) {
-    say(e.message, true);
-  } finally {
-    lock(false);
-  }
+  const out = await work('Thinking of ideas', { mode: 'ideas', prompt: $('prompt').value.trim(), characters: project.characters.map((c) => ({ id: c.id, name: c.name, looks: c.looks, height: tall(c.look) })) });
+  if (!out) return;
+  chips(out.ideas);
+  say('Tap an idea to use it.');
 }
 
 /* ---------- start ---------- */
 async function start() {
-  chips(IDEAS);
+  $('new-story').onsubmit = (e) => {
+    e.preventDefault();
+    const title = $('new-title').value.trim();
+    if (!title) return;
+    $('new-title').value = '';
+    openStory(newStory(title));
+    keep();
+  };
+  $('sample').onclick = () => openStory(projects.find((p) => p.sample) || newStory(SAMPLE.title, { script: SAMPLE, sample: true }));
+  $('back').onclick = home;
+  $('title').onchange = () => {
+    project.title = $('title').value.trim() || project.title;
+    $('title').value = project.title;
+    if (project.script) project.script.title = project.title;
+    if (!$('step-review').hidden) showReview();
+    keep();
+  };
+  document.querySelectorAll('.steps button').forEach((b) => { b.onclick = () => step(b.dataset.step); });
+  $('to-script').onclick = () => step('script');
+  $('to-review').onclick = () => step('review');
+  $('character-form').onsubmit = (e) => { e.preventDefault(); makeCharacter(); };
+  $('c-again').onclick = makeCharacter;
+  $('c-add').onclick = addDraft;
+  $('photo').onchange = pickPhoto;
+  $('photo-remove').onclick = clearPhoto;
+  document.querySelectorAll('.model').forEach((m, _, all) => { m.onchange = () => all.forEach((x) => { x.value = m.value; }); });
+  $('prompt').onchange = () => { project.prompt = $('prompt').value.trim(); keep(); };
+  $('seconds').onchange = () => { project.seconds = Number($('seconds').value); keep(); };
   $('generate').onclick = generate;
   $('ideas').onclick = suggest;
+  $('copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(scriptText()); say('Script copied.'); } catch { say('Copying did not work. Use Download script.', true); }
+  };
+  $('script-save').onclick = () => download(new File([scriptText()], fileName('txt'), { type: 'text/plain' }));
+  $('settings-open').onclick = () => $('settings').showModal();
+  $('settings-close').onclick = () => $('settings').close();
+  $('settings').onclose = () => { $('change-form').reset(); say('', false, 'change-status'); };
   $('login').onsubmit = enter;
   $('logout').onclick = () => showLogin('You are logged out.');
   $('change-form').onsubmit = changePassword;
   store.remove('amidst:password'); // the old shared password
   store.remove('amidst:login');
   if (!auth) { $('login').hidden = false; $('enter').disabled = true; return say('The login could not load. Check your connection and reopen the page.', true, 'login-status'); }
-  const { data: { session } } = await auth.getSession();
-  if (session) showMaker(store.get(NAME_KEY) || session.user.email); else showLogin();
-
-  if (!window.THREE) { lock(true); return say('The player could not load. Check your connection and reopen the page.', true); }
+  if (!window.THREE) { return say('The player could not load. Check your connection and reopen the page.', true); }
   await Promise.race([
     Promise.all([document.fonts.load('700 80px Fredoka'), document.fonts.load('500 40px Fredoka')]),
     new Promise((r) => setTimeout(r, 3000))
@@ -324,19 +663,13 @@ async function start() {
   try {
     player = createPlayer($('screen'), window.THREE);
   } catch {
-    lock(true);
     return say('This browser cannot draw 3D. Open the page in Safari.', true);
   }
-  try {
-    const saved = JSON.parse(store.get(SAVED_KEY));
-    show(saved.story);
-    $('info').textContent = saved.info;
-  } catch {
-    show(SAMPLE);
-  }
-  $('play').onclick = () => { if (!busy) run(); };
-  $('save').onclick = () => { if (!busy) (video ? handOver() : record()); };
-  $('captions').onchange = () => { stop(); player.captions = $('captions').value; player.draw(Math.min(1.5, player.duration)); resetSave(); };
+  $('play').onclick = play;
+  $('save').onclick = () => (video ? handOver() : record());
+  $('captions').onchange = showReview;
+  const { data: { session } } = await auth.getSession();
+  if (session) showMaker(store.get(NAME_KEY) || session.user.email, session.user.id); else showLogin();
 }
 
 start();
