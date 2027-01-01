@@ -1,7 +1,7 @@
 // reysan.ca/amidst: type an idea, Claude writes the story (through the backend,
 // which holds the API key and checks the team password), this page plays it and
 // records it as a video.
-import { createPlayer } from './engine.js?v=1';
+import { createPlayer } from './engine.js?v=2';
 import { SAMPLE } from './sample.js?v=1';
 
 const API = 'https://reysan-ca-backend-77ah.vercel.app/api/me?action=amidst';

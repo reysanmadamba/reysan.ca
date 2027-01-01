@@ -550,7 +550,7 @@ export function createPlayer(canvas, THREE) {
     } else if (long) {
       const robe = c.outfit === 'robe';
       add(cylinder(0.56, robe ? 0.9 : 0.98, robe ? 1.45 : 0.9), mat(c.color1), 0, robe ? 0.92 : 1.2, 0, body);
-      box(1.32, 0.18, 0.8, c.color2, 0, 1.55, 0, body, 0.08);
+      box(1.32, 0.18, 0.8, c.color2, 0, 1.66, 0, body, 0.08);
     } else {
       box(1.3, 0.2, 0.76, c.color2, 0, 1.32, 0, body, 0.08);
       if (c.outfit === 'shirt') box(0.46, 0.14, 0.1, '#ffffff', 0, 2.5, 0.34, body, 0.04);
@@ -588,8 +588,9 @@ export function createPlayer(canvas, THREE) {
 
     const h = c.hairStyle;
     if (h !== 'none') {
-      box(1.26, 0.42, 1.18, c.hair, 0, 0.5, -0.03, head, 0.2);
-      box(1.22, h === 'long' ? 1.75 : 0.9, 0.34, c.hair, 0, h === 'long' ? -0.24 : 0.14, -0.5, head, 0.16);
+      // A cap covers the top of the head, so only the hair below it is needed.
+      if (h !== 'cap') box(1.26, 0.42, 1.18, c.hair, 0, 0.5, -0.03, head, 0.2);
+      box(1.22, h === 'long' ? 1.75 : h === 'cap' ? 0.6 : 0.9, 0.34, c.hair, 0, h === 'long' ? -0.24 : h === 'cap' ? 0 : 0.14, -0.5, head, 0.16);
     }
     if (h === 'short') box(0.8, 0.22, 0.24, c.hair, -0.18, 0.48, 0.5, head, 0.1).rotation.z = 0.12;
     if (h === 'long') [-0.62, 0.62].forEach((x) => add(capsule(0.17, 1.15), mat(c.hair), x, -0.28, -0.08, head));
@@ -598,7 +599,7 @@ export function createPlayer(canvas, THREE) {
     if (h === 'cap') { add(geo('cap', () => new THREE.SphereGeometry(0.7, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2)), mat(c.color2), 0, 0.38, -0.02, head).scale.set(1, 0.85, 1); box(0.8, 0.09, 0.55, c.color2, 0, 0.42, 0.72, head, 0.04); }
     if (c.beard === 'short') { box(1.0, 0.36, 0.3, c.hair, 0, -0.5, 0.44, head, 0.16); box(0.46, 0.1, 0.12, c.hair, 0, -0.18, 0.58, head, 0.05); }
     if (c.beard === 'long') {
-      const b = add(cone(0.56, 1.75), mat(c.hair), 0, -1.22, 0.5, head); b.rotation.x = Math.PI; b.scale.set(1, 1, 0.55);
+      add(sphere(0.5), mat(c.hair), 0, -0.98, 0.46, head).scale.set(1.04, 1.45, 0.5);
       box(1.04, 0.34, 0.3, c.hair, 0, -0.46, 0.44, head, 0.15);
       [-0.22, 0.22].forEach((x, i) => { add(capsule(0.08, 0.28), mat(c.hair), x, -0.19, 0.6, head).rotation.z = i ? -1.15 : 1.15; });
     }
@@ -720,7 +721,7 @@ export function createPlayer(canvas, THREE) {
         break;
       case 'cheer':
         if (a.arms) { a.arms[0].rotation.z = -2.6; a.arms[1].rotation.z = 2.6; }
-        a.body.position.y += Math.abs(Math.sin(t * 7 * slow)) * 0.35;
+        a.body.position.y += Math.abs(Math.sin(t * 7 * slow)) * (heavy ? 0.06 : 0.35);
         break;
       case 'point':
         if (a.arms) a.arms[1].rotation.x = -1.55 * ease(seg(local, 0, 0.35)); else a.body.rotation.x = 0.18 * ease(seg(local, 0, 0.35));
@@ -807,6 +808,7 @@ export function createPlayer(canvas, THREE) {
       p.visible = false;
       if (!list) return;
       p.material = mat(list[i % list.length], 'flat');
+      p.geometry = b.effect === 'smoke' || b.effect === 'sparkle' ? sphere(0.5) : rounded(1, 1, 1, 0.12);
       const a = rnd(i) * Math.PI * 2;
       const r = rnd(i + 70);
       const d = local - rnd(i + 140) * 0.4;
@@ -831,9 +833,10 @@ export function createPlayer(canvas, THREE) {
         p.rotation.set(0, 0, Math.PI / 4);
         p.scale.set(0.26, 0.26, 0.12).multiplyScalar(s0);
       } else {
+        // A puff at the feet, spreading out.
         if (i > 30 || d > 1.3) return;
-        const s = (0.35 + r * 0.7) * (1 - d / 1.3) * s0;
-        p.position.set(ox + Math.cos(a) * (0.4 + d * 1.6) * s0, 0.3 + rnd(i + 210) * top * 0.7 + d * 0.8, oz + Math.sin(a) * (0.4 + d) * s0);
+        const s = (0.3 + r * 0.55) * (1 - d / 1.3) * s0;
+        p.position.set(ox + Math.cos(a) * (0.6 + d * 1.8) * s0, 0.2 * s0 + rnd(i + 210) * top * 0.25 + d * 0.6, oz + Math.sin(a) * (0.4 + d) * s0);
         p.rotation.set(a, a, 0);
         p.scale.set(s, s, s);
       }
