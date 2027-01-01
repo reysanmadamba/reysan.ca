@@ -30,13 +30,14 @@
   .chips { display:flex; flex-wrap:wrap; gap:.5rem; }
   .chips button { min-height:2.5rem; text-align:left; font-size:.92rem; }
   .row { display:grid; grid-template-columns:1fr 1fr; gap:.6rem; }
-  #login, #maker { display:grid; gap:.9rem; min-width:0; }
+  #login, #maker, #change-form { display:grid; gap:.9rem; min-width:0; }
   .who { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
   .status { min-height:1.4rem; color:var(--muted); }
   .status.bad { color:var(--bad); }
   canvas#screen { width:100%; max-width:min(100%,39vh); aspect-ratio:9/16; justify-self:center; border-radius:1rem; background:#000; display:block; }
   details { border:1px solid var(--line); border-radius:.8rem; padding:.7rem .9rem; }
   summary { cursor:pointer; font-weight:600; }
+  #change-form { margin-top:.9rem; }
   #script p { margin-top:.5rem; color:var(--muted); }
 </style>
 </head>
@@ -45,8 +46,8 @@
   <h1>Amidst story maker</h1>
 
   <form id="login" hidden>
-    <label>Name
-      <input id="name" type="text" autocomplete="username" autocapitalize="words" spellcheck="false" required>
+    <label>Email
+      <input id="email" type="email" autocomplete="username" required>
     </label>
     <label>Password
       <input id="password" type="password" autocomplete="current-password" required>
@@ -91,9 +92,26 @@
     <summary>Script</summary>
     <div id="script"></div>
   </details>
+  <details id="change">
+    <summary>Change password</summary>
+    <form id="change-form">
+      <label>Current password
+        <input id="old-password" type="password" autocomplete="current-password" required>
+      </label>
+      <label>New password
+        <input id="new-password" type="password" autocomplete="new-password" minlength="8" placeholder="8 characters or more" required>
+      </label>
+      <label>New password again
+        <input id="new-password-2" type="password" autocomplete="new-password" required>
+      </label>
+      <button id="change-go" type="submit">Change password</button>
+      <p class="status" id="change-status" role="status"></p>
+    </form>
+  </details>
   </div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script type="module" src="app.js?v=3"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>

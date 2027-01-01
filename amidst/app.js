@@ -6,7 +6,9 @@ import { SAMPLE } from './sample.js?v=1';
 
 const API = 'https://reysan-ca-backend-77ah.vercel.app/api/me?action=amidst';
 const SAVED_KEY = 'amidst:last';
-const LOGIN_KEY = 'amidst:login';
+const SUPABASE_URL = 'https://kuxukkknasjlfpahcled.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_-fVzlBpMI2AoynUYjOyvwA_0FkivXts'; // meant to be public
+const NAME_KEY = 'amidst:name';
 const CAD_PER_USD = 1.4;
 const IDEAS = [
   'A giant wakes up under the village because someone is baking cinnamon buns',
@@ -153,50 +155,79 @@ function lock(on) {
 }
 
 /* ---------- logging in ---------- */
-let login = null; // { name, password }
+// Its own storage key, so logging in or out here leaves the other reysan.ca pages alone.
+const auth = window.supabase?.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storageKey: 'amidst-auth', detectSessionInUrl: false } }).auth;
 
-function showLogin(message = '', bad = false) {
+const plain = (error) => (error.status === 400 ? 'That email or password is not right.'
+  : error.status === 429 ? 'Too many tries. Wait a few minutes.'
+    : error.status ? error.message : 'Could not connect. Check your internet and try again.');
+
+async function showLogin(message = '', bad = false) {
   stop();
-  if (login) $('name').value = login.name;
-  login = null;
-  store.remove(LOGIN_KEY);
-  $('password').value = '';
   $('maker').hidden = true;
   $('login').hidden = false;
+  $('password').value = '';
+  $('change-form').reset();
   say(message, bad, 'login-status');
+  say('', false, 'change-status');
+  store.remove(NAME_KEY);
+  await auth?.signOut({ scope: 'local' });
 }
 
-function showMaker() {
-  $('who').textContent = `Logged in as ${login.name}`;
+function showMaker(name) {
+  $('who').textContent = `Logged in as ${name}`;
   $('login').hidden = true;
   $('maker').hidden = false;
 }
 
 async function enter(event) {
   event.preventDefault();
-  const entered = { name: $('name').value.trim(), password: $('password').value.trim() };
   $('enter').disabled = true;
   say('Checking…', false, 'login-status');
   try {
-    await post({ mode: 'login' }, entered);
-    login = entered;
-    store.set(LOGIN_KEY, JSON.stringify(login));
+    const { error } = await auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+    if (error) return say(plain(error), true, 'login-status');
+    const { name } = await (await post({ mode: 'login' })).json();
+    store.set(NAME_KEY, name);
     $('password').value = '';
     say('', false, 'login-status');
-    showMaker();
+    showMaker(name);
   } catch (e) {
-    say(e instanceof TypeError ? 'Could not connect. Check your internet and try again.' : e.message, true, 'login-status');
+    await showLogin(e instanceof TypeError ? plain({}) : e.message, true);
   } finally {
     $('enter').disabled = false;
   }
 }
 
+async function changePassword(event) {
+  event.preventDefault();
+  const tell = (message, bad = true) => say(message, bad, 'change-status');
+  const [old, fresh, again] = ['old-password', 'new-password', 'new-password-2'].map((id) => $(id).value);
+  if (fresh !== again) return tell('The new passwords don’t match.');
+  if (fresh === old) return tell('The new password is the same as the current one.');
+  $('change-go').disabled = true;
+  tell('Changing…', false);
+  try {
+    const { data: { session } } = await auth.getSession();
+    if (!session) return showLogin('Log in again.', true);
+    const check = await auth.signInWithPassword({ email: session.user.email, password: old });
+    if (check.error) return tell(check.error.status === 400 ? 'Your current password is not right.' : plain(check.error));
+    const { error } = await auth.updateUser({ password: fresh });
+    if (error) return tell(error.message);
+    $('change-form').reset();
+    tell('Password changed.', false);
+  } finally {
+    $('change-go').disabled = false;
+  }
+}
+
 /* ---------- talking to Claude ---------- */
-async function post(body, who) {
+async function post(body) {
+  const { data: { session } } = await auth.getSession();
   const res = await fetch(API, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...body, ...who })
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
+    body: JSON.stringify(body)
   });
   if (res.ok) return res;
   const err = await res.json().catch(() => ({}));
@@ -207,9 +238,9 @@ async function post(body, who) {
 async function ask(body) {
   let res;
   try {
-    res = await post(body, login);
+    res = await post(body);
   } catch (e) {
-    if (e.status === 401) showLogin('Your login has changed. Log in again.', true);
+    if (e.status === 401 || e.status === 403) await showLogin(e.message, true);
     throw e;
   }
   const reader = res.body.getReader();
@@ -278,9 +309,12 @@ async function start() {
   $('ideas').onclick = suggest;
   $('login').onsubmit = enter;
   $('logout').onclick = () => showLogin('You are logged out.');
+  $('change-form').onsubmit = changePassword;
   store.remove('amidst:password'); // the old shared password
-  try { login = JSON.parse(store.get(LOGIN_KEY)); } catch { /* log in again */ }
-  if (login?.name && login?.password) showMaker(); else showLogin();
+  store.remove('amidst:login');
+  if (!auth) { $('login').hidden = false; $('enter').disabled = true; return say('The login could not load. Check your connection and reopen the page.', true, 'login-status'); }
+  const { data: { session } } = await auth.getSession();
+  if (session) showMaker(store.get(NAME_KEY) || session.user.email); else showLogin();
 
   if (!window.THREE) { lock(true); return say('The player could not load. Check your connection and reopen the page.', true); }
   await Promise.race([
