@@ -1,12 +1,12 @@
 // reysan.ca/amidst: type an idea, Claude writes the story (through the backend,
-// which holds the API key and checks the team password), this page plays it and
+// which holds the API key and checks each person's login), this page plays it and
 // records it as a video.
 import { createPlayer } from './engine.js?v=2';
 import { SAMPLE } from './sample.js?v=1';
 
 const API = 'https://reysan-ca-backend-77ah.vercel.app/api/me?action=amidst';
 const SAVED_KEY = 'amidst:last';
-const PASSWORD_KEY = 'amidst:password';
+const LOGIN_KEY = 'amidst:login';
 const CAD_PER_USD = 1.4;
 const IDEAS = [
   'A giant wakes up under the village because someone is baking cinnamon buns',
@@ -22,9 +22,9 @@ let busy = false;
 let recorder = null;
 let video = null; // the recorded file, once there is one
 
-function say(message, bad = false) {
-  $('status').textContent = message;
-  $('status').classList.toggle('bad', bad);
+function say(message, bad = false, where = 'status') {
+  $(where).textContent = message;
+  $(where).classList.toggle('bad', bad);
 }
 
 // Private browsing can block storage; the page still works without it.
@@ -149,40 +149,69 @@ async function handOver() {
 
 function lock(on) {
   busy = on;
-  ['generate', 'ideas', 'play', 'save', 'captions'].forEach((id) => { $(id).disabled = on; });
+  ['generate', 'ideas', 'play', 'save', 'captions', 'logout'].forEach((id) => { $(id).disabled = on; });
+}
+
+/* ---------- logging in ---------- */
+let login = null; // { name, password }
+
+function showLogin(message = '', bad = false) {
+  stop();
+  if (login) $('name').value = login.name;
+  login = null;
+  store.remove(LOGIN_KEY);
+  $('password').value = '';
+  $('maker').hidden = true;
+  $('login').hidden = false;
+  say(message, bad, 'login-status');
+}
+
+function showMaker() {
+  $('who').textContent = `Logged in as ${login.name}`;
+  $('login').hidden = true;
+  $('maker').hidden = false;
+}
+
+async function enter(event) {
+  event.preventDefault();
+  const entered = { name: $('name').value.trim(), password: $('password').value.trim() };
+  $('enter').disabled = true;
+  say('Checking…', false, 'login-status');
+  try {
+    await post({ mode: 'login' }, entered);
+    login = entered;
+    store.set(LOGIN_KEY, JSON.stringify(login));
+    $('password').value = '';
+    say('', false, 'login-status');
+    showMaker();
+  } catch (e) {
+    say(e instanceof TypeError ? 'Could not connect. Check your internet and try again.' : e.message, true, 'login-status');
+  } finally {
+    $('enter').disabled = false;
+  }
 }
 
 /* ---------- talking to Claude ---------- */
-function forget() {
-  store.remove(PASSWORD_KEY);
-  $('password').value = '';
-  $('password-box').hidden = false;
-  $('forget').hidden = true;
+async function post(body, who) {
+  const res = await fetch(API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...body, ...who })
+  });
+  if (res.ok) return res;
+  const err = await res.json().catch(() => ({}));
+  throw Object.assign(new Error(err.error || `The writer is unavailable (${res.status}).`), { status: res.status });
 }
 
 // The backend answers with one JSON line at a time, so long writes don't time out.
 async function ask(body) {
-  const password = $('password').value || store.get(PASSWORD_KEY);
-  if (!password) {
-    $('password-box').hidden = false;
-    $('password').focus();
-    throw new Error('Type the team password first.');
+  let res;
+  try {
+    res = await post(body, login);
+  } catch (e) {
+    if (e.status === 401) showLogin('Your login has changed. Log in again.', true);
+    throw e;
   }
-  const res = await fetch(API, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...body, password })
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    if (res.status === 401) forget();
-    throw new Error(err.error || `The writer is unavailable (${res.status}).`);
-  }
-  // The password was accepted, so keep it for next time.
-  store.set(PASSWORD_KEY, password);
-  $('password-box').hidden = true;
-  $('forget').hidden = false;
-
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
@@ -247,8 +276,11 @@ async function start() {
   chips(IDEAS);
   $('generate').onclick = generate;
   $('ideas').onclick = suggest;
-  $('forget').onclick = () => { forget(); say('Password forgotten on this phone.'); };
-  if (store.get(PASSWORD_KEY)) { $('password-box').hidden = true; $('forget').hidden = false; }
+  $('login').onsubmit = enter;
+  $('logout').onclick = () => showLogin('You are logged out.');
+  store.remove('amidst:password'); // the old shared password
+  try { login = JSON.parse(store.get(LOGIN_KEY)); } catch { /* log in again */ }
+  if (login?.name && login?.password) showMaker(); else showLogin();
 
   if (!window.THREE) { lock(true); return say('The player could not load. Check your connection and reopen the page.', true); }
   await Promise.race([
