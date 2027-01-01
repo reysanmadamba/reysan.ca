@@ -4,79 +4,173 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0d1020">
-<title>Amidst story maker</title>
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap">
+<meta name="theme-color" content="#141415">
+<title>AV Studio Creation</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<script>
+  // Before anything is drawn, so the page never flashes the wrong colours.
+  (() => {
+    let theme;
+    try { theme = localStorage.getItem('amidst:theme'); } catch { /* ignore */ }
+    document.documentElement.dataset.theme = theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  })();
+</script>
 <style>
-  :root { --bg:#0d1020; --panel:#171c33; --line:#2c3457; --text:#f4f5fb; --muted:#a8afcb; --sun:#ffd23f; --on-sun:#1d1700; --bad:#ff8a80; color-scheme:dark; }
+  /* Fredoka is for the captions inside the video; the page itself uses Hanken Grotesk. */
+  :root {
+    --bg:#141415; --panel:#1d1d1f; --field:#262629; --line:#363639; --text:#f3f2ef; --muted:#aaa9a5;
+    --edge:#5b5b60; --hint:#8d8c88; --accent:#ff7548; --bad:#ff9d9d; --r:10px; --gap:1rem; color-scheme:dark;
+  }
+  :root[data-theme=light] {
+    --bg:#f3f3f4; --panel:#fff; --field:#fff; --line:#d5d5d9; --text:#1a1a1c; --muted:#5c5c62;
+    --edge:#8c8c93; --hint:#74747a; --accent:#ee5f31; --bad:#b3261e; color-scheme:light;
+  }
+  :root[data-theme=light] .cue.now { background:#fdeee8; }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
-  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; -webkit-text-size-adjust:100%; }
-  main { max-width:44rem; margin:0 auto; padding:max(1rem,env(safe-area-inset-top)) 1rem max(2rem,env(safe-area-inset-bottom)); display:grid; gap:.9rem; }
-  h1 { font:700 1.9rem/1.1 Fredoka,ui-rounded,system-ui,sans-serif; margin:.25rem 0 0; }
-  p { margin:0; }
-  .muted { color:var(--muted); font-size:.92rem; }
-  label { display:grid; gap:.35rem; font-weight:600; }
-  textarea, input, select, button { font:inherit; font-size:1rem; color:inherit; border-radius:.8rem; }
-  textarea, input, select { width:100%; border:1px solid var(--line); background:var(--panel); padding:.75rem .9rem; font-weight:400; }
-  textarea { min-height:7rem; resize:vertical; }
-  button { min-height:3rem; padding:.65rem 1rem; border:1px solid var(--line); background:var(--panel); cursor:pointer; }
-  button.primary { background:var(--sun); border-color:var(--sun); color:var(--on-sun); font-weight:700; font-size:1.1rem; }
-  button.link { min-height:2.5rem; background:none; border:0; color:var(--muted); text-decoration:underline; padding:.25rem 0; justify-self:start; }
-  button:disabled { opacity:.55; cursor:default; }
-  :focus-visible { outline:3px solid var(--sun); outline-offset:2px; }
-  .chips { display:flex; flex-wrap:wrap; gap:.5rem; }
-  .chips button { min-height:2.5rem; text-align:left; font-size:.92rem; }
-  .row { display:grid; grid-template-columns:1fr 1fr; gap:.6rem; }
-  canvas#screen { width:100%; max-width:min(100%,39vh); aspect-ratio:9/16; justify-self:center; border-radius:1rem; background:#000; display:block; }
-  canvas#screen[hidden] { display:none; }
-  #login, #home, #story, .step, .stack, #change-form { display:grid; gap:.9rem; min-width:0; align-content:start; }
-  .status { min-height:1.4rem; color:var(--muted); }
-  .status.bad { color:var(--bad); }
-  header { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
-  header button { min-height:2.5rem; }
-  h2 { font-size:1.15rem; margin:.4rem 0 0; }
-  #toast { position:sticky; bottom:0; z-index:2; margin:0 -1rem; padding:.8rem 1rem max(.8rem,env(safe-area-inset-bottom)); background:var(--bg); border-top:1px solid var(--line); }
-  #toast:empty { display:none; }
-  .busy { opacity:.6; }
-  .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:.5rem; }
-  .steps button { padding:.5rem .25rem; }
-  .steps [aria-current=step] { border-color:var(--sun); color:var(--sun); font-weight:700; }
+  body { margin:0; background:var(--bg); color:var(--text); font:400 1rem/1.5 "Hanken Grotesk",system-ui,sans-serif; -webkit-text-size-adjust:100%; }
+  h1, h2, p { margin:0; }
+  h1 { font-size:1.75rem; line-height:1.2; font-weight:700; letter-spacing:-.015em; text-wrap:balance; }
+  h2 { font-size:1.0625rem; line-height:1.3; font-weight:600; }
+  .muted { color:var(--muted); font-size:.9rem; }
+  .time { font-variant-numeric:tabular-nums; }
+
+  label { display:grid; gap:.35rem; font-size:.9rem; font-weight:500; min-width:0; }
+  textarea, input, select, button { font:inherit; color:inherit; border-radius:var(--r); }
+  textarea, input, select { width:100%; min-width:0; font-size:1rem; font-weight:400; border:1px solid var(--line); background:var(--field); padding:.65rem .8rem; }
+  textarea { min-height:7rem; resize:vertical; display:block; }
+  ::placeholder { color:var(--hint); opacity:1; }
+  input[type=file] { padding:.5rem; font-size:.9rem; }
+  input::file-selector-button { font:inherit; color:var(--text); background:var(--line); border:0; border-radius:6px; padding:.4rem .7rem; margin-right:.7rem; cursor:pointer; }
+  button { min-height:2.75rem; padding:.55rem 1rem; font-weight:500; border:1px solid var(--line); background:var(--field); cursor:pointer; }
+  button.primary { background:var(--text); border-color:var(--text); color:var(--bg); font-weight:600; }
+  button.danger { background:#c4322a; border-color:#c4322a; color:#fff; font-weight:600; }
+  button.quiet { background:none; border-color:transparent; color:var(--muted); }
+  button.small { min-height:2.5rem; padding:.35rem .7rem; font-size:.9rem; }
+  button.wide { width:100%; }
+  @media (hover:hover) {
+    button:hover { border-color:var(--edge); }
+    button.primary:hover { opacity:.88; }
+    button.quiet:hover { color:var(--text); border-color:transparent; }
+  }
+  button:disabled { opacity:.5; cursor:default; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+  #topbar { position:sticky; top:0; z-index:3; display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:max(.6rem,env(safe-area-inset-top)) max(1.25rem,env(safe-area-inset-right)) .6rem max(1.25rem,env(safe-area-inset-left)); background:var(--bg); border-bottom:1px solid var(--line); }
+  .tools { display:flex; gap:.5rem; }
+  .brand { display:inline-flex; align-items:center; gap:.55rem; min-height:2.75rem; color:inherit; text-decoration:none; font-weight:600; font-size:1.0625rem; letter-spacing:-.01em; white-space:nowrap; border-radius:6px; }
+  .brand img { height:1.45rem; width:auto; display:block; }
+  :root[data-theme=dark] .brand img { filter:invert(1); } /* the logo file is black */
+
+  main { max-width:76rem; margin:0 auto; padding:1.75rem max(1.25rem,env(safe-area-inset-right)) 7rem max(1.25rem,env(safe-area-inset-left)); }
+  .stack, .step, #home, #story { display:grid; gap:var(--gap); align-content:start; min-width:0; grid-template-columns:minmax(0,1fr); }
+  #home, #story { gap:1.5rem; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:1.25rem; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:.75rem; }
   .actions { display:flex; flex-wrap:wrap; gap:.6rem; }
   .actions button { flex:1 1 9rem; }
-  .card { border:1px solid var(--line); background:var(--panel); border-radius:.8rem; padding:.7rem; display:flex; align-items:center; gap:.8rem; min-width:0; }
-  .card > :nth-child(2) { flex:1; min-width:0; overflow-wrap:anywhere; }
-  .card img { width:3.6rem; height:4.8rem; object-fit:cover; border-radius:.5rem; background:#000; flex:none; }
-  .card .open { border:0; text-align:left; padding:.2rem; }
-  .small { min-height:2.5rem; padding:.4rem .7rem; font-size:.92rem; }
-  #photo-row img { width:5rem; height:5rem; object-fit:cover; border-radius:.6rem; }
-  .shot { border:1px solid var(--line); border-radius:.8rem; padding:.7rem; display:grid; grid-template-columns:5.6rem minmax(0,1fr); gap:.8rem; }
-  .shot canvas { width:100%; border-radius:.5rem; display:block; background:#000; }
-  .shot .stack { gap:.55rem; }
-  .shot label { font-size:.88rem; gap:.2rem; }
+  .status { color:var(--muted); min-height:1.5rem; font-size:.95rem; }
+  .status.bad { color:var(--bad); }
+  .busy { opacity:.55; }
+
+  #login { width:min(24rem,100%); margin:min(14vh,7rem) auto 0; display:grid; gap:1.1rem; }
+  #login .brand { font-size:1.3rem; }
+  #login .brand img { height:1.8rem; }
+
+  .head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; }
+  .head > div { min-width:0; }
+  #create-open { font-size:1.0625rem; padding-inline:1.25rem; min-height:3rem; }
+  #search { max-width:22rem; }
+  #stories { display:grid; grid-template-columns:repeat(auto-fill,minmax(12.5rem,1fr)); gap:1.5rem 1.1rem; }
+  .tale { display:grid; grid-template-rows:1fr auto; gap:.2rem; min-width:0; }
+  .tale .open { all:unset; box-sizing:border-box; cursor:pointer; display:grid; grid-template-rows:auto 1fr; gap:.7rem; min-width:0; border-radius:12px; }
+  .tale .open:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  .cover { aspect-ratio:4/5; width:100%; object-fit:cover; object-position:50% 45%; border-radius:12px; background:var(--panel); border:1px solid var(--line); display:block; }
+  .cover.blank { display:grid; place-items:center; color:var(--muted); font-size:.9rem; }
+  @media (hover:hover) { .tale .open:hover .cover { border-color:var(--text); } }
+  .tale b { display:block; font-weight:600; line-height:1.3; overflow-wrap:anywhere; }
+  .tale .foot { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+  .tale .foot button { margin-right:-.7rem; }
+  .empty { padding:2.5rem 1.25rem; display:grid; gap:1rem; justify-items:start; }
+
+  #title { background:none; border-color:transparent; padding:.2rem .5rem; margin-left:-.5rem; font-size:1.6rem; font-weight:700; letter-spacing:-.015em; }
+  #title:hover, #title:focus { border-color:var(--line); background:var(--field); }
+  .steps { display:flex; gap:1.5rem; border-bottom:1px solid var(--line); overflow-x:auto; }
+  .steps button { background:none; border:0; border-bottom:2px solid transparent; border-radius:0; padding:.5rem 0; color:var(--muted); white-space:nowrap; }
+  .steps button:focus-visible { outline-offset:-2px; }
+  .steps [aria-current=step] { color:var(--text); border-color:var(--accent); font-weight:600; }
+  #result, #board-box, #screen { scroll-margin-top:5rem; }
+  .split { display:grid; gap:var(--gap); grid-template-columns:minmax(0,1fr); align-items:start; }
+
+  #characters { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr)); gap:.75rem; }
+  .card { display:flex; align-items:center; gap:.8rem; min-width:0; }
+  #characters .card { border:1px solid var(--line); background:var(--panel); border-radius:12px; padding:.6rem; }
+  .card > :nth-child(2) { flex:1; min-width:0; overflow-wrap:anywhere; line-height:1.35; }
+  .card img { width:3.75rem; height:5rem; object-fit:cover; border-radius:8px; background:#000; flex:none; }
+  #photo-row img { width:4.5rem; height:4.5rem; }
+  .chips { display:flex; flex-wrap:wrap; gap:.5rem; }
+  .chips button { min-height:2.5rem; padding:.45rem .8rem; text-align:left; font-size:.9rem; font-weight:400; line-height:1.35; }
+  .waiting { display:none; }
+  canvas#screen { width:100%; max-width:min(100%,39vh); aspect-ratio:9/16; justify-self:center; border-radius:12px; background:#000; display:block; }
+
+  .shot { border-top:1px solid var(--line); padding-top:1rem; display:grid; grid-template-columns:6rem minmax(0,1fr); gap:1rem; }
+  .shot:first-child { border-top:0; padding-top:0; }
+  .shot canvas { width:100%; border-radius:8px; display:block; background:#000; }
+  .shot .stack { gap:.6rem; }
   .shot textarea { min-height:0; field-sizing:content; resize:none; }
-  .shot .row { grid-template-columns:1fr 4.6rem; }
   .shot input, .shot textarea, .shot select { padding:.5rem .6rem; }
-  .cue { border-left:3px solid var(--line); padding:.35rem .8rem; }
-  .cue.now { border-color:var(--sun); background:var(--panel); }
-  .cue b { color:var(--sun); }
-  dialog { width:min(26rem,calc(100vw - 2rem)); border:1px solid var(--line); border-radius:1rem; background:var(--bg); color:var(--text); padding:1.1rem; }
-  dialog::backdrop { background:rgb(0 0 0 / .6); }
-  #change-form { margin:1rem 0; }
-  .wide { width:100%; }
-  .clip { overflow:hidden; }
+  .shot .row { grid-template-columns:1fr 5rem; }
+  .cue { padding:.7rem .8rem; border-radius:8px; }
+  .cue + .cue { border-top:1px solid var(--line); }
+  .cue.now { background:var(--field); box-shadow:inset 3px 0 var(--accent); }
+  .cue b { font-weight:600; }
+  #voice { gap:0; }
+
+  #toast { position:fixed; z-index:4; left:50%; translate:-50% 0; bottom:max(1rem,env(safe-area-inset-bottom)); width:max-content; max-width:min(34rem,calc(100vw - 2rem)); padding:.75rem 1.1rem; min-height:0; background:var(--text); color:var(--bg); border-radius:var(--r); font-weight:500; }
+  #toast.bad { background:#ffd3cf; color:#4a0d08; }
+  #toast:empty { display:none; }
+
+  dialog { width:min(26rem,calc(100vw - 2rem)); border:1px solid var(--line); border-radius:14px; background:var(--panel); color:var(--text); padding:1.25rem; }
+  dialog::backdrop { background:rgb(0 0 0 / .65); }
+  dialog .stack { margin-top:1rem; }
+  #change-form { padding-bottom:1rem; margin-bottom:1rem; border-bottom:1px solid var(--line); }
+
+  @media (min-width:60rem) {
+    main { padding-top:2.25rem; }
+    #step-characters .split { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+    #step-script .split { grid-template-columns:22rem minmax(0,1fr); }
+    #step-review .split { grid-template-columns:minmax(0,26rem) minmax(0,1fr); }
+    .pin { position:sticky; top:5.5rem; }
+    .waiting { display:grid; place-items:center; min-height:24rem; color:var(--muted); text-align:center; }
+    #result:not([hidden]) ~ .waiting, #board-box:not([hidden]) ~ .waiting { display:none; }
+    .shot { grid-template-columns:8.5rem minmax(0,1fr); }
+    .words { grid-template-columns:1fr 1fr; }
+  }
+  @media (max-width:34rem) {
+    #topbar { gap:.5rem; padding-inline:1rem; }
+    #topbar .brand { font-size:1rem; }
+    .tools { gap:.35rem; }
+    .tools button { padding-inline:.6rem; }
+    #create-open { width:100%; }
+    #stories { grid-template-columns:1fr 1fr; gap:1.25rem .8rem; }
+  }
+  .words { display:grid; gap:.6rem; }
 </style>
 </head>
 <body>
+<header id="topbar" hidden>
+  <a class="brand" id="brand" href="/amidst/" title="All stories"><img src="logo.png" alt="AV" width="866" height="464"><span>Studio Creation</span></a>
+  <div class="tools">
+    <button id="theme" class="small" type="button"></button>
+    <button id="settings-open" class="small" type="button">Settings</button>
+  </div>
+</header>
 <main>
-  <header>
-    <h1>Amidst story maker</h1>
-    <button id="settings-open" type="button" hidden>Settings</button>
-  </header>
-
   <form id="login" hidden>
+    <h1 class="brand"><img src="logo.png" alt="AV" width="866" height="464"><span>Studio Creation</span></h1>
     <label>Email
       <input id="email" type="email" autocomplete="username" required>
     </label>
@@ -89,23 +183,20 @@
 
   <div id="maker" hidden>
     <section id="home">
-      <form id="new-story" class="stack">
-        <label>Story title
-          <input id="new-title" maxlength="60" placeholder="The cat who ran a coffee shop" required>
-        </label>
-        <button class="primary" type="submit">Create story</button>
-      </form>
-      <h2>Your stories</h2>
-      <div class="stack" id="stories"></div>
-      <button id="sample" type="button">Open the sample story</button>
-      <p class="muted">Stories are saved in this browser only.</p>
+      <div class="head">
+        <div><h1>Stories</h1><p class="muted" id="count"></p></div>
+        <button id="create-open" class="primary" type="button">+ Create a new story</button>
+      </div>
+      <input id="search" type="search" placeholder="Find a story" aria-label="Find a story">
+      <div id="stories"></div>
+      <div class="head">
+        <p class="muted">Stories are saved in this browser only.</p>
+        <button id="sample" class="small" type="button">Open the sample story</button>
+      </div>
     </section>
 
     <section id="story" hidden>
-      <button id="back" class="link" type="button">All stories</button>
-      <label>Story title
-        <input id="title" maxlength="60">
-      </label>
+      <input id="title" maxlength="60" aria-label="Story title">
       <nav class="steps" aria-label="Steps">
         <button type="button" data-step="characters">1. Characters</button>
         <button type="button" data-step="script">2. Script</button>
@@ -113,92 +204,141 @@
       </nav>
 
       <div class="step" id="step-characters">
-        <div class="stack" id="characters"></div>
+        <div id="cast-box" class="stack">
+          <h2>In this story</h2>
+          <div id="characters"></div>
+        </div>
         <div id="saved-box" class="stack">
-          <p class="muted">Use one from your other stories:</p>
+          <p class="muted">Use one from your other stories</p>
           <div class="chips" id="saved"></div>
         </div>
-        <h2>New character</h2>
-        <form id="character-form" class="stack">
-          <label>Name
-            <input id="c-name" maxlength="28" placeholder="Mochi" required>
-          </label>
-          <label>What do they look like?
-            <textarea id="c-prompt" maxlength="1500" placeholder="A chubby orange cat with a white chest and a blue scarf"></textarea>
-          </label>
-          <label>Or add a photo to copy the look
-            <input id="photo" type="file" accept="image/*">
-          </label>
-          <div class="card" id="photo-row" hidden><img id="photo-img" alt="Your photo"><span class="muted" id="photo-info"></span><button id="photo-remove" class="small" type="button">Remove</button></div>
-          <label>Quality
-            <select class="model"><option value="cheapest">Cheapest (Haiku)</option><option value="cheaper">Better (Sonnet)</option><option value="best">Best (Opus)</option></select>
-          </label>
-          <button id="c-make" class="primary" type="submit">Make character</button>
-        </form>
-        <div id="result" class="stack" hidden>
-          <div class="slot stack" id="slot-character"></div>
-          <p class="muted" id="c-info"></p>
-          <div class="actions">
-            <button id="c-again" type="button">Regenerate</button>
-            <button id="c-add" class="primary" type="button">Add as character</button>
+        <div class="split">
+          <form id="character-form" class="panel stack">
+            <h2>New character</h2>
+            <label>Name
+              <input id="c-name" maxlength="28" placeholder="Mochi" required>
+            </label>
+            <label>What do they look like?
+              <textarea id="c-prompt" maxlength="1500" placeholder="A chubby orange cat with a white chest and a blue scarf"></textarea>
+            </label>
+            <label>Or add a photo to copy the look
+              <input id="photo" type="file" accept="image/*">
+            </label>
+            <div class="card" id="photo-row" hidden><img id="photo-img" alt="Your photo"><span class="muted" id="photo-info"></span><button id="photo-remove" class="small" type="button">Remove</button></div>
+            <label>Quality
+              <select class="model"><option value="cheapest">Cheapest (Haiku)</option><option value="cheaper">Better (Sonnet)</option><option value="best">Best (Opus)</option></select>
+            </label>
+            <button id="c-make" class="primary" type="submit">Make character</button>
+          </form>
+          <div>
+            <div id="result" class="panel stack" hidden>
+              <div class="slot stack" id="slot-character"></div>
+              <p class="muted" id="c-info"></p>
+              <div class="actions">
+                <button id="c-again" type="button">Regenerate</button>
+                <button id="c-add" class="primary" type="button">Add as character</button>
+              </div>
+            </div>
+            <div class="panel waiting"><p>Your character will show up here.</p></div>
           </div>
         </div>
-        <button id="to-script" type="button">Next: the script</button>
+        <div><button id="to-script" type="button">Next: the script</button></div>
       </div>
 
       <div class="step" id="step-script">
-        <p class="muted" id="cast-line"></p>
-        <label>How does the story go?
-          <textarea id="prompt" maxlength="1500" placeholder="Mochi gets hired at the coffee shop, takes it far too seriously, and falls asleep on the till"></textarea>
-        </label>
-        <div class="chips" id="chips"></div>
-        <button id="ideas" type="button">Suggest story ideas</button>
-        <div class="row">
-          <label>Length
-            <select id="seconds"><option value="20">20 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select>
-          </label>
-          <label>Quality
-            <select class="model"><option value="cheapest">Cheapest (Haiku)</option><option value="cheaper">Better (Sonnet)</option><option value="best">Best (Opus)</option></select>
-          </label>
-        </div>
-        <button id="generate" class="primary" type="button">Write the script</button>
-        <div id="board-box" class="stack" hidden>
-          <h2>Shots</h2>
-          <p class="muted">Change any words, camera or length here for free. A shot gets longer if its words need the time.</p>
-          <div class="stack" id="board"></div>
-          <button id="to-review" class="primary" type="button">Next: review</button>
+        <div class="split">
+          <div class="panel stack pin">
+            <p class="muted" id="cast-line"></p>
+            <label>How does the story go?
+              <textarea id="prompt" maxlength="1500" placeholder="Mochi gets hired at the coffee shop, takes it far too seriously, and falls asleep on the till"></textarea>
+            </label>
+            <div class="chips" id="chips"></div>
+            <div><button id="ideas" class="small" type="button">Suggest story ideas</button></div>
+            <div class="row">
+              <label>Length
+                <select id="seconds"><option value="20">20 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select>
+              </label>
+              <label>Quality
+                <select class="model"><option value="cheapest">Cheapest (Haiku)</option><option value="cheaper">Better (Sonnet)</option><option value="best">Best (Opus)</option></select>
+              </label>
+            </div>
+            <button id="generate" class="primary" type="button">Write the script</button>
+          </div>
+          <div>
+            <div id="board-box" class="panel stack" hidden>
+              <h2>Shots</h2>
+              <p class="muted">Change any words, camera or length here for free. A shot gets longer if its words need the time.</p>
+              <div class="stack" id="board"></div>
+              <button id="to-review" class="primary" type="button">Next: review</button>
+            </div>
+            <div class="panel waiting"><p>Your shots and script will show up here.</p></div>
+          </div>
         </div>
       </div>
 
       <div class="step" id="step-review">
-        <div class="slot stack" id="slot-review"></div>
-        <div class="actions">
-          <button id="play" type="button">Play</button>
-          <button id="save" class="primary" type="button">Download video</button>
-        </div>
-        <label>Captions
-          <select id="captions"><option value="words" selected>Big words</option><option value="lines">Full lines</option></select>
-        </label>
-        <p class="muted" id="info"></p>
-        <h2>Voice script</h2>
-        <p class="muted" id="voice-info"></p>
-        <div class="stack" id="voice"></div>
-        <div class="actions">
-          <button id="copy" type="button">Copy script</button>
-          <button id="script-save" type="button">Download script</button>
+        <div class="split">
+          <div class="panel stack pin">
+            <div class="slot stack" id="slot-review"></div>
+            <div class="actions">
+              <button id="play" type="button">Play</button>
+              <button id="save" class="primary" type="button">Download video</button>
+            </div>
+            <label>Captions
+              <select id="captions"><option value="words" selected>Big words</option><option value="lines">Full lines</option></select>
+            </label>
+            <p class="muted" id="info"></p>
+          </div>
+          <div class="panel stack">
+            <h2>Voice script</h2>
+            <p class="muted" id="voice-info"></p>
+            <div class="stack" id="voice"></div>
+            <div class="actions">
+              <button id="copy" type="button">Copy script</button>
+              <button id="script-save" type="button">Download script</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
   </div>
-  <p class="status" id="toast" role="status"></p>
 </main>
+<p class="status" id="toast" role="status"></p>
 
 <canvas id="screen" aria-label="Your animation" hidden></canvas>
 
+<dialog id="create" aria-labelledby="create-title">
+  <h2 id="create-title">New story</h2>
+  <form id="new-story" class="stack">
+    <label>Title
+      <input id="new-title" maxlength="60" placeholder="The cat who ran a coffee shop" required>
+    </label>
+    <div class="actions">
+      <button id="create-close" type="button">Cancel</button>
+      <button class="primary" type="submit">Create story</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="delete" aria-labelledby="delete-title">
+  <h2 id="delete-title"></h2>
+  <form id="delete-form" class="stack">
+    <p class="muted">This cannot be undone. Enter your password to confirm.</p>
+    <label>Password
+      <input id="delete-password" type="password" autocomplete="current-password" required>
+    </label>
+    <p class="status" id="delete-status" role="status"></p>
+    <div class="actions">
+      <button id="delete-close" type="button">Keep it</button>
+      <button id="delete-go" class="danger" type="submit">Delete story</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="settings" aria-labelledby="settings-title">
-  <header><h2 id="settings-title">Settings</h2><button id="settings-close" class="small" type="button">Close</button></header>
+  <div class="head"><h2 id="settings-title">Settings</h2><button id="settings-close" class="small" type="button">Close</button></div>
   <p class="muted" id="who"></p>
-  <form id="change-form">
+  <form id="change-form" class="stack">
     <label>Current password
       <input id="old-password" type="password" autocomplete="current-password" required>
     </label>
@@ -215,6 +355,6 @@
 </dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=6"></script>
 </body>
 </html>

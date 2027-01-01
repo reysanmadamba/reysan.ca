@@ -1,4 +1,4 @@
-// reysan.ca/amidst: make a story in three steps. Design characters (from words or
+// reysan.ca/amidst (AV Studio Creation): make a story in three steps. Design characters (from words or
 // a photo), have Claude write the script, then review it, record it as a video and
 // get a timed script for the voice. The backend holds the API key and checks each
 // person's login.
@@ -26,11 +26,16 @@ let project = null; // the open story
 let draft = null; // a character that has been made but not added
 let photo = ''; // base64 JPEG, kept only until the page closes
 let recorder = null;
+let toastTimer = 0;
 let video = null; // the recorded file, once there is one
 
 function say(message, bad = false, where = 'toast') {
   $(where).textContent = message;
   $(where).classList.toggle('bad', bad);
+  if (where !== 'toast') return;
+  // Good news fades; errors and a running recording stay up.
+  clearTimeout(toastTimer);
+  if (message && !bad) toastTimer = setTimeout(() => { if (!recorder) $('toast').textContent = ''; }, 6000);
 }
 
 // Private browsing can block storage; the page still works without it.
@@ -93,44 +98,120 @@ function snapshot(time, width) {
 
 /* ---------- stories ---------- */
 const key = () => 'amidst:stories:' + userId;
+function save() {
+  if (!store.set(key(), JSON.stringify(projects))) say('This browser is out of space, so changes are not being saved. Delete an old story.', true);
+}
 function keep() {
   project.updated = Date.now();
-  if (!store.set(key(), JSON.stringify(projects))) say('This browser is out of space, so changes are not being saved. Delete an old story.', true);
+  save();
 }
 
 const clock = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 
+const ago = (time) => {
+  const min = Math.round((Date.now() - time) / 60000);
+  if (min < 1) return 'just now';
+  if (min < 60) return `${min} min ago`;
+  if (min < 24 * 60) return `${Math.round(min / 60)} h ago`;
+  return new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
+// A small picture of the story for the home page.
+function makeCover(p) {
+  player.captions = 'none';
+  player.load(p.script);
+  // Prefer a shot of the first character the person made.
+  const star = p.characters[0]?.id;
+  const near = player.beats.filter((x) => ['medium', 'orbit', 'close'].includes(x.shot));
+  const b = near.find((x) => x.focus === star) || near[0] || player.beats[0];
+  p.cover = snapshot(b.t0 + b.seconds * 0.6, 300).toDataURL('image/jpeg', 0.75);
+}
+
 function home() {
   stop();
   project = null;
+  dropDraft();
   say('');
   $('story').hidden = true;
   $('home').hidden = false;
+  const bare = projects.filter((p) => p.script && !p.cover);
+  for (const p of bare) { try { makeCover(p); } catch { p.cover = ''; } }
+  if (bare.length) save();
   projects.sort((a, b) => b.updated - a.updated);
-  $('stories').replaceChildren(...projects.map((p) => {
-    const open = el('button', { type: 'button', className: 'open' }, el('b', { textContent: p.title }), el('br'),
-      el('span', { className: 'muted', textContent: `${p.script ? 'Script written' : 'No script yet'}, ${(p.script || p).cast?.length ?? p.characters.length} characters` }));
+  $('search').value = '';
+  $('search').hidden = projects.length < 7;
+  $('count').textContent = projects.length ? `${projects.length} ${projects.length === 1 ? 'story' : 'stories'}. Open one to carry on.` : '';
+  showStories();
+  scrollTo(0, 0);
+}
+
+function showStories() {
+  const find = $('search').value.trim().toLowerCase();
+  const list = projects.filter((p) => p.title.toLowerCase().includes(find));
+  $('stories').replaceChildren(...list.map((p) => {
+    const src = p.cover || p.characters[0]?.thumb;
+    const open = el('button', { type: 'button', className: 'open' },
+      src ? el('img', { className: 'cover', src, alt: '' }) : el('span', { className: 'cover blank', textContent: 'No picture yet' }),
+      el('span', {}, el('b', { textContent: p.title }), el('span', { className: 'muted', textContent: p.script ? 'Ready to review' : p.characters.length ? 'Needs a script' : 'Needs characters' })));
     open.onclick = () => openStory(p);
-    const remove = el('button', { type: 'button', className: 'small', textContent: 'Delete' });
-    remove.onclick = () => {
-      if (!confirm(`Delete “${p.title}”? This cannot be undone.`)) return;
-      projects = projects.filter((x) => x !== p);
-      store.set(key(), JSON.stringify(projects));
-      home();
-    };
-    return el('div', { className: 'card' }, el('span'), open, remove);
+    const remove = el('button', { type: 'button', className: 'small quiet', textContent: 'Delete', ariaLabel: `Delete ${p.title}` });
+    remove.onclick = () => askDelete(p);
+    return el('div', { className: 'tale' }, open, el('div', { className: 'foot' }, el('span', { className: 'muted', textContent: ago(p.updated) }), remove));
   }));
-  if (!projects.length) $('stories').append(el('p', { className: 'muted', textContent: 'Nothing here yet. Give your first story a title above.' }));
+  if (list.length) return;
+  $('stories').append(el('p', { className: 'muted', textContent: projects.length ? 'No story has that title.' : 'No stories yet. Create your first one, or open the sample to see how it works.' }));
+}
+
+let doomed = null; // the story waiting for a password before it is deleted
+function askDelete(p) {
+  doomed = p;
+  $('delete-title').textContent = `Delete “${p.title}”?`;
+  $('delete').showModal();
+  $('delete-password').focus();
+}
+
+async function confirmDelete(event) {
+  event.preventDefault();
+  const p = doomed;
+  const tell = (message, bad = true) => say(message, bad, 'delete-status');
+  $('delete-go').disabled = true;
+  tell('Checking…', false);
+  try {
+    const error = await wrongPassword($('delete-password').value);
+    if (error) return tell(error);
+    if (doomed !== p) return; // closed while checking
+    projects = projects.filter((x) => x !== p);
+    save();
+    $('delete').close();
+    home();
+    say(`“${p.title}” was deleted.`);
+  } finally {
+    $('delete-go').disabled = false;
+  }
+}
+
+// The browser's Back button goes from a story to the home page, and a reload
+// stays on the story that was open.
+function route() {
+  const p = projects.find((x) => x.id === history.state?.story);
+  if (p) openStory(p, false); else home();
+}
+
+function goHome() {
+  if (draft && !confirm(`${draft.name} has not been added to the story. Leave anyway?`)) return;
+  if (history.state?.story) history.pushState(null, '');
+  home();
 }
 
 function newStory(title, more = {}) {
-  const p = { title, characters: [], prompt: '', seconds: 30, script: null, info: '', updated: Date.now(), ...more };
+  const p = { id: crypto.randomUUID(), title, characters: [], prompt: '', seconds: 30, script: null, info: '', updated: Date.now(), ...more };
   projects.push(p);
   return p;
 }
 
-function openStory(p) {
+function openStory(p, push = true) {
   project = p;
+  if (push) history.pushState({ story: p.id }, '');
   $('home').hidden = true;
   $('story').hidden = false;
   $('title').value = p.title;
@@ -140,12 +221,14 @@ function openStory(p) {
   clearPhoto();
   dropDraft();
   chips(IDEAS);
-  step(p.script ? 'review' : 'characters');
+  step(p.step || (p.script ? 'review' : 'characters'));
 }
 
 function step(name) {
   if (name === 'review' && !project.script) { say('Write the script first.', true); name = 'script'; } else say('');
   stop();
+  project.step = name;
+  save();
   for (const s of ['characters', 'script', 'review']) $('step-' + s).hidden = s !== name;
   document.querySelectorAll('.steps button').forEach((b) => {
     if (b.dataset.step === name) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
@@ -161,6 +244,7 @@ const PERSON = { kind: 'person', scale: 1, parts: [] };
 const tall = (look) => (look.kind === 'person' ? 3.9 : Math.max(0.6, ...look.parts.map((p) => p.y + p.h / 2))) * (look.scale || 1);
 
 function showCharacters() {
+  $('cast-box').hidden = !project.characters.length;
   $('characters').replaceChildren(...project.characters.map((c) => {
     const remove = el('button', { type: 'button', className: 'small', textContent: 'Remove' });
     remove.onclick = () => { project.characters = project.characters.filter((x) => x !== c); keep(); showCharacters(); };
@@ -297,6 +381,7 @@ async function generate() {
   } catch (e) {
     return say(e.message, true);
   }
+  makeCover(project);
   project.info = `This script cost ${money(out.costUsd)}.`;
   keep();
   showBoard();
@@ -332,10 +417,10 @@ function showBoard() {
     };
     [narration, line, speaker, shot, seconds].forEach((input) => { input.onchange = change; });
     return el('div', { className: 'shot' },
-      el('div', { className: 'stack' }, snapshot(b.t0 + b.seconds * 0.6, 216), el('span', { className: 'muted', textContent: `${clock(b.t0)} to ${clock(b.t1)}` })),
+      el('div', { className: 'stack' }, snapshot(b.t0 + b.seconds * 0.6, 216), el('span', { className: 'muted time', textContent: `${clock(b.t0)} to ${clock(b.t1)}` })),
       el('div', { className: 'stack' }, el('b', { textContent: `Shot ${i + 1}` }), el('p', { className: 'muted', textContent: b.note }),
-        field('Narrator says', narration), field('Character says', line), field('Who says it', speaker),
-        el('div', { className: 'row' }, field('Camera', shot), field('Seconds', seconds))));
+        el('div', { className: 'words' }, field('Narrator says', narration), field('Character says', line), field('Who says it', speaker),
+          el('div', { className: 'row' }, field('Camera', shot), field('Seconds', seconds)))));
   }));
 }
 
@@ -358,7 +443,7 @@ function showReview() {
   $('voice-info').textContent = list.length ? `The video is ${player.duration.toFixed(1)} seconds. Wait ${list[0].start.toFixed(1)} seconds, then start. Tap Play to practise: the line to say lights up.` : 'Nobody speaks in this story.';
   $('voice').replaceChildren(...list.map((c) => el('div', { className: 'cue' },
     el('p', {}, el('b', { textContent: c.who }), `: ${c.words}`),
-    el('p', { className: 'muted', textContent: `Start at ${clock(c.start)}, talk for ${(c.end - c.start).toFixed(1)}s, then pause ${c.pause.toFixed(1)}s` }))));
+    el('p', { className: 'muted time', textContent: `Start at ${clock(c.start)}, talk for ${(c.end - c.start).toFixed(1)}s, then pause ${c.pause.toFixed(1)}s` }))));
 }
 
 function play() {
@@ -459,7 +544,7 @@ async function handOver() {
 
 function lock(on) {
   $('maker').inert = on;
-  $('settings-open').disabled = on;
+  $('topbar').inert = on;
   $('maker').classList.toggle('busy', on && !recorder);
 }
 
@@ -474,7 +559,9 @@ const plain = (error) => (error.status === 400 ? 'That email or password is not 
 async function showLogin(message = '', bad = false) {
   stop();
   $('settings').close();
-  $('settings-open').hidden = true;
+  $('create').close();
+  $('delete').close();
+  $('topbar').hidden = true;
   $('maker').hidden = true;
   $('login').hidden = false;
   projects = [];
@@ -496,8 +583,9 @@ function showMaker(name, id) {
   $('who').textContent = `Logged in as ${name}`;
   $('login').hidden = true;
   $('maker').hidden = false;
-  $('settings-open').hidden = false;
-  home();
+  $('topbar').hidden = false;
+  projects.forEach((p) => { p.id ||= crypto.randomUUID(); });
+  route();
 }
 
 async function enter(event) {
@@ -519,6 +607,14 @@ async function enter(event) {
   }
 }
 
+// Checks the password of whoever is logged in. Gives back what went wrong, if anything.
+async function wrongPassword(password) {
+  const { data: { session } } = await auth.getSession();
+  if (!session) { showLogin('Log in again.', true); return 'Log in again.'; }
+  const { error } = await auth.signInWithPassword({ email: session.user.email, password });
+  return error ? (error.status === 400 ? 'That password is not right.' : plain(error)) : '';
+}
+
 async function changePassword(event) {
   event.preventDefault();
   const tell = (message, bad = true) => say(message, bad, 'change-status');
@@ -528,10 +624,8 @@ async function changePassword(event) {
   $('change-go').disabled = true;
   tell('Changing…', false);
   try {
-    const { data: { session } } = await auth.getSession();
-    if (!session) return showLogin('Log in again.', true);
-    const check = await auth.signInWithPassword({ email: session.user.email, password: old });
-    if (check.error) return tell(check.error.status === 400 ? 'Your current password is not right.' : plain(check.error));
+    const wrong = await wrongPassword(old);
+    if (wrong) return tell(wrong);
     const { error } = await auth.updateUser({ password: fresh });
     if (error) return tell(error.message);
     $('change-form').reset();
@@ -617,11 +711,35 @@ async function start() {
     const title = $('new-title').value.trim();
     if (!title) return;
     $('new-title').value = '';
+    $('create').close();
     openStory(newStory(title));
-    keep();
   };
   $('sample').onclick = () => openStory(projects.find((p) => p.sample) || newStory(SAMPLE.title, { script: SAMPLE, sample: true }));
-  $('back').onclick = home;
+  $('create-open').onclick = () => $('create').showModal();
+  $('create-close').onclick = () => $('create').close();
+  $('delete-form').onsubmit = confirmDelete;
+  $('delete-close').onclick = () => $('delete').close();
+  $('delete').onclose = () => { doomed = null; $('delete-form').reset(); say('', false, 'delete-status'); };
+  const root = document.documentElement;
+  const nameTheme = () => { $('theme').textContent = root.dataset.theme === 'light' ? 'Dark mode' : 'Light mode'; };
+  $('theme').onclick = () => {
+    root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+    store.set('amidst:theme', root.dataset.theme);
+    nameTheme();
+  };
+  nameTheme();
+  $('search').oninput = showStories;
+  $('brand').onclick = (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return; // open in a new tab as usual
+    e.preventDefault();
+    goHome();
+  };
+  addEventListener('popstate', () => {
+    if ($('maker').hidden) return;
+    // Don't leave a story while Claude is writing or a video is being made.
+    if ($('maker').inert) { history.pushState({ story: project.id }, ''); return; }
+    route();
+  });
   $('title').onchange = () => {
     project.title = $('title').value.trim() || project.title;
     $('title').value = project.title;
