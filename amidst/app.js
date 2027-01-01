@@ -3,6 +3,7 @@
 // get a timed script for the voice. The backend holds the API key and checks each
 // person's login.
 import { createPlayer } from './engine.js?v=3';
+import { createSync } from './sync.js?v=1';
 import { SAMPLE } from './sample.js?v=1';
 
 const API = 'https://reysan-ca-backend-77ah.vercel.app/api/me?action=amidst';
@@ -20,14 +21,17 @@ const IDEAS = [
 const $ = (id) => document.getElementById(id);
 let player = null;
 let raf = 0;
-let userId = '';
-let projects = [];
+const projects = []; // this person's stories, kept in step with their account by sync
 let project = null; // the open story
 let draft = null; // a character that has been made but not added
 let photo = ''; // base64 JPEG, kept only until the page closes
 let recorder = null;
 let toastTimer = 0;
 let video = null; // the recorded file, once there is one
+let stopRecording = null; // ends a recording that is running
+let playing = false; // the review is playing
+let at = 0; // where the review is, in seconds
+let lines = []; // the voice script: see cues()
 
 function say(message, bad = false, where = 'toast') {
   $(where).textContent = message;
@@ -42,7 +46,8 @@ function say(message, bad = false, where = 'toast') {
 const store = {
   get(key) { try { return localStorage.getItem(key); } catch { return null; } },
   set(key, value) { try { localStorage.setItem(key, value); return true; } catch { return false; } },
-  remove(key) { try { localStorage.removeItem(key); } catch { /* ignore */ } }
+  remove(key) { try { localStorage.removeItem(key); } catch { /* ignore */ } },
+  keys(start) { try { return Object.keys(localStorage).filter((k) => k.startsWith(start)); } catch { return []; } }
 };
 
 function chips(list) {
@@ -65,14 +70,16 @@ const el = (tag, props = {}, ...kids) => {
 function stop() {
   cancelAnimationFrame(raf);
   raf = 0;
+  playing = false;
+  $('play').textContent = 'Play';
   document.querySelectorAll('.cue.now').forEach((c) => c.classList.remove('now'));
 }
-function run({ done, each, loop } = {}) {
+function run({ done, each, loop, from = 0 } = {}) {
   stop();
   let start = null;
   let drawn = -1;
   const tick = (now) => {
-    if (start === null) start = now;
+    if (start === null) start = now - from * 1000;
     const t = Math.min((now - start) / 1000, player.duration);
     // 30 frames a second is what gets recorded, and it is easier on a phone.
     if (t - drawn >= 1 / 31 || t >= player.duration) { player.draw(t); drawn = t; each?.(t); }
@@ -97,14 +104,9 @@ function snapshot(time, width) {
 }
 
 /* ---------- stories ---------- */
-const key = () => 'amidst:stories:' + userId;
-function save() {
-  if (!store.set(key(), JSON.stringify(projects))) say('This browser is out of space, so changes are not being saved. Delete an old story.', true);
-}
-function keep() {
-  project.updated = Date.now();
-  save();
-}
+const SYNC = { saved: 'Saved to your account', saving: 'Saving…', waiting: 'Not saved to your account yet. It is kept on this device and will be sent when the connection is back.', loading: 'Still loading your stories…', unreached: 'Your account can’t be reached. These are the stories kept on this device. Trying again…' };
+// Call after changing the open story.
+const keep = () => sync.edited(project);
 
 const clock = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 
@@ -128,21 +130,26 @@ function makeCover(p) {
 }
 
 function home() {
+  document.activeElement?.blur(); // finishes what was being typed
   stop();
   project = null;
   dropDraft();
   say('');
   $('story').hidden = true;
   $('home').hidden = false;
-  const bare = projects.filter((p) => p.script && !p.cover);
-  for (const p of bare) { try { makeCover(p); } catch { p.cover = ''; } }
-  if (bare.length) save();
-  projects.sort((a, b) => b.updated - a.updated);
   $('search').value = '';
+  listStories();
+  scrollTo(0, 0);
+  sync.refresh();
+}
+
+function listStories() {
+  for (const p of projects.filter((x) => x.script && !x.cover)) { try { makeCover(p); sync.here(p); } catch { p.cover = ''; } }
+  projects.sort((a, b) => b.updated - a.updated);
   $('search').hidden = projects.length < 7;
+  if ($('search').hidden) $('search').value = '';
   $('count').textContent = projects.length ? `${projects.length} ${projects.length === 1 ? 'story' : 'stories'}. Open one to carry on.` : '';
   showStories();
-  scrollTo(0, 0);
 }
 
 function showStories() {
@@ -153,13 +160,26 @@ function showStories() {
     const open = el('button', { type: 'button', className: 'open' },
       src ? el('img', { className: 'cover', src, alt: '' }) : el('span', { className: 'cover blank', textContent: 'No picture yet' }),
       el('span', {}, el('b', { textContent: p.title }), el('span', { className: 'muted', textContent: p.script ? 'Ready to review' : p.characters.length ? 'Needs a script' : 'Needs characters' })));
-    open.onclick = () => openStory(p);
+    open.onclick = () => { open.classList.add('opening'); openLatest(p); };
     const remove = el('button', { type: 'button', className: 'small quiet', textContent: 'Delete', ariaLabel: `Delete ${p.title}` });
     remove.onclick = () => askDelete(p);
     return el('div', { className: 'tale' }, open, el('div', { className: 'foot' }, el('span', { className: 'muted', textContent: ago(p.updated) }), remove));
   }));
   if (list.length) return;
-  $('stories').append(el('p', { className: 'muted', textContent: projects.length ? 'No story has that title.' : 'No stories yet. Create your first one, or open the sample to see how it works.' }));
+  $('stories').append(el('p', { className: 'muted', textContent: projects.length ? 'No story has that title.' : !sync.reached ? 'Your stories could not be loaded yet.' : 'No stories yet. Create your first one, or open the sample to see how it works.' }));
+}
+
+// Another device may have changed this story, so check that first.
+let opening = false;
+async function openLatest(p) {
+  if (opening) return;
+  opening = true;
+  sync.refresh();
+  await sync.ready();
+  opening = false;
+  document.querySelector('.opening')?.classList.remove('opening');
+  if (project || $('home').hidden || $('maker').hidden) return;
+  if (projects.includes(p)) openStory(p); else say('That story was deleted on another device.', true);
 }
 
 let doomed = null; // the story waiting for a password before it is deleted
@@ -180,13 +200,22 @@ async function confirmDelete(event) {
     const error = await wrongPassword($('delete-password').value);
     if (error) return tell(error);
     if (doomed !== p) return; // closed while checking
-    projects = projects.filter((x) => x !== p);
-    save();
+    tell('Deleting…', false);
+    const gone = await sync.remove(p, () => {
+      if (doomed !== p) return false;
+      $('delete-close').disabled = true; // from here it is too late to keep it
+      return true;
+    });
+    if (!gone) return;
     $('delete').close();
-    home();
+    $('search').value = '';
+    if (project === p) { history.replaceState(null, ''); home(); } else if (!project) listStories();
     say(`“${p.title}” was deleted.`);
+  } catch {
+    tell('It could not be deleted. Check your internet and try again.');
   } finally {
     $('delete-go').disabled = false;
+    $('delete-close').disabled = false;
   }
 }
 
@@ -206,11 +235,14 @@ function goHome() {
 function newStory(title, more = {}) {
   const p = { id: crypto.randomUUID(), title, characters: [], prompt: '', seconds: 30, script: null, info: '', updated: Date.now(), ...more };
   projects.push(p);
+  sync.edited(p);
   return p;
 }
 
 function openStory(p, push = true) {
+  document.activeElement?.blur();
   project = p;
+  $('notice').hidden = true;
   if (push) history.pushState({ story: p.id }, '');
   $('home').hidden = true;
   $('story').hidden = false;
@@ -222,13 +254,31 @@ function openStory(p, push = true) {
   dropDraft();
   chips(IDEAS);
   step(p.step || (p.script ? 'review' : 'characters'));
+  sync.refresh();
+}
+
+// Shows the open story again after another device or tab changed it.
+let redrawTimer = 0;
+function redraw(otherDevice) {
+  clearTimeout(redrawTimer);
+  redrawTimer = setTimeout(() => {
+    if (!project || $('maker').hidden) return;
+    if ($('maker').inert) return redraw(otherDevice); // after Claude or the recording is done
+    const y = scrollY;
+    $('title').value = project.title;
+    $('prompt').value = project.prompt;
+    $('seconds').value = project.seconds;
+    step(['characters', 'script', 'review'].find((s) => !$('step-' + s).hidden));
+    scrollTo(0, y);
+    if (otherDevice) say('This story was changed on your other device, so this is the newest version.');
+  }, otherDevice && !$('maker').inert ? 0 : 400);
 }
 
 function step(name) {
   if (name === 'review' && !project.script) { say('Write the script first.', true); name = 'script'; } else say('');
   stop();
   project.step = name;
-  save();
+  sync.here(project); // only on this device, so that looking around is not an edit
   for (const s of ['characters', 'script', 'review']) $('step-' + s).hidden = s !== name;
   document.querySelectorAll('.steps button').forEach((b) => {
     if (b.dataset.step === name) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
@@ -243,6 +293,9 @@ function step(name) {
 const PERSON = { kind: 'person', scale: 1, parts: [] };
 const tall = (look) => (look.kind === 'person' ? 3.9 : Math.max(0.6, ...look.parts.map((p) => p.y + p.h / 2))) * (look.scale || 1);
 
+// The database changes the order of the fields, so compare without it.
+const sameLook = (look) => JSON.stringify(look, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+
 function showCharacters() {
   $('cast-box').hidden = !project.characters.length;
   $('characters').replaceChildren(...project.characters.map((c) => {
@@ -250,10 +303,10 @@ function showCharacters() {
     remove.onclick = () => { project.characters = project.characters.filter((x) => x !== c); keep(); showCharacters(); };
     return el('div', { className: 'card' }, el('img', { src: c.thumb, alt: '' }), el('span', {}, el('b', { textContent: c.name }), el('br'), el('span', { className: 'muted', textContent: c.looks })), remove);
   }));
-  const have = new Set(project.characters.map((c) => JSON.stringify(c.look)));
+  const have = new Set(project.characters.map((c) => sameLook(c.look)));
   const others = [];
   for (const c of projects.flatMap((p) => p.characters)) {
-    const k = JSON.stringify(c.look);
+    const k = sameLook(c.look);
     if (!have.has(k)) { have.add(k); others.push(c); }
   }
   $('saved-box').hidden = !others.length;
@@ -298,8 +351,9 @@ async function makeCharacter() {
   const prompt = $('c-prompt').value.trim();
   if (!name) { $('c-name').focus(); return say('Give the character a name first.', true); }
   if (!prompt && !photo) { $('c-prompt').focus(); return say('Describe the character or add a photo first.', true); }
+  const mine = project;
   const out = await work('Claude is designing ' + name, { mode: 'character', name, prompt, image: photo, model: model() });
-  if (!out) return;
+  if (!out || project !== mine) return;
   const { looks, ...look } = out.character;
   draft = { name, looks, look };
   $('result').hidden = false;
@@ -371,11 +425,12 @@ async function generate() {
   const prompt = $('prompt').value.trim();
   if (!prompt) { $('prompt').focus(); return say('Type how the story goes first, or tap an idea.', true); }
   if (project.script && !confirm('Write a new script? It replaces the one you have.')) return;
+  const mine = project;
   const out = await work('Claude is writing your script', {
     mode: 'story', title: project.title, prompt, seconds: Number($('seconds').value), model: model(),
     characters: project.characters.map((c) => ({ id: c.id, name: c.name, looks: c.looks, height: tall(c.look) }))
   });
-  if (!out) return;
+  if (!out || project !== mine) return;
   try {
     project.script = player.load(assemble(out.story));
   } catch (e) {
@@ -405,17 +460,21 @@ function showBoard() {
     const speaker = options(el('select'), [['', 'Nobody'], ...project.script.cast.map((c) => [c.id, c.name])], b.speaker);
     const shot = options(el('select'), Object.entries(SHOT_NAMES), b.shot);
     const seconds = el('input', { type: 'number', min: 1.2, max: 12, step: 0.1, value: b.seconds });
-    const change = () => {
+    const keepShot = () => {
       // Words need a speaker; fall back to whoever the shot is about.
       const who = speaker.value || (line.value.trim() ? (b.focus !== 'all' ? b.focus : project.script.cast[0].id) : '');
+      const was = JSON.stringify(project.script.beats[i]);
       Object.assign(project.script.beats[i], { narration: narration.value, line: line.value, speaker: who, shot: shot.value, seconds: Number(seconds.value) || b.seconds });
-      keep();
+      if (JSON.stringify(project.script.beats[i]) !== was) keep();
+    };
+    const change = () => {
+      keepShot();
       const at = document.activeElement?.closest('.shot') ? [...document.activeElement.closest('.shot').querySelectorAll('input,textarea,select')].indexOf(document.activeElement) : -1;
       const row = at >= 0 ? [...$('board').children].indexOf(document.activeElement.closest('.shot')) : -1;
       showBoard();
       if (row >= 0) $('board').children[row].querySelectorAll('input,textarea,select')[at].focus();
     };
-    [narration, line, speaker, shot, seconds].forEach((input) => { input.onchange = change; });
+    [narration, line, speaker, shot, seconds].forEach((input) => { input.oninput = keepShot; input.onchange = change; });
     return el('div', { className: 'shot' },
       el('div', { className: 'stack' }, snapshot(b.t0 + b.seconds * 0.6, 216), el('span', { className: 'muted time', textContent: `${clock(b.t0)} to ${clock(b.t1)}` })),
       el('div', { className: 'stack' }, el('b', { textContent: `Shot ${i + 1}` }), el('p', { className: 'muted', textContent: b.note }),
@@ -433,27 +492,72 @@ function cues() {
   return list;
 }
 
-function showReview() {
+function showReview(from = 0) {
+  stop();
   player.captions = $('captions').value;
   project.script = player.load(project.script);
   screenIn('slot-review');
   resetSave();
   $('info').textContent = [project.info, 'The video has no sound, so you can add the voice to it.'].filter(Boolean).join(' ');
-  const list = cues();
-  $('voice-info').textContent = list.length ? `The video is ${player.duration.toFixed(1)} seconds. Wait ${list[0].start.toFixed(1)} seconds, then start. Tap Play to practise: the line to say lights up.` : 'Nobody speaks in this story.';
+  const list = lines = cues();
+  $('voice-info').textContent = list.length ? `The video is ${player.duration.toFixed(1)} seconds. Wait ${list[0].start.toFixed(1)} seconds, then start. Tap Play to practise: the line to say lights up. Tap Pause to hold it there.` : 'Nobody speaks in this story.';
   $('voice').replaceChildren(...list.map((c) => el('div', { className: 'cue' },
     el('p', {}, el('b', { textContent: c.who }), `: ${c.words}`),
     el('p', { className: 'muted time', textContent: `Start at ${clock(c.start)}, talk for ${(c.end - c.start).toFixed(1)}s, then pause ${c.pause.toFixed(1)}s` }))));
+  $('seek').max = player.duration;
+  if (from) player.draw(Math.min(from, player.duration));
+  moved(Math.min(from, player.duration));
+}
+
+// Keeps the slider, the time and the voice script in step with the picture.
+function moved(t) {
+  at = t;
+  $('seek').value = t;
+  $('at').textContent = clock(t);
+  [...$('voice').children].forEach((row, i) => row.classList.toggle('now', t >= lines[i].start && t < lines[i].end));
+}
+
+function playFrom(from) {
+  run({ from, each: moved, done: stop });
+  playing = true;
+  $('play').textContent = 'Pause';
 }
 
 function play() {
-  const list = cues();
-  const rows = [...$('voice').children];
+  if (playing) return pause();
   $('screen').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  run({
-    each: (t) => list.forEach((c, i) => rows[i].classList.toggle('now', t >= c.start && t < c.end)),
-    done: () => rows.forEach((r) => r.classList.remove('now'))
-  });
+  playFrom(at >= player.duration ? 0 : at);
+}
+
+// Holds the picture and the line that is being said.
+function pause() {
+  cancelAnimationFrame(raf);
+  raf = 0;
+  playing = false;
+  $('play').textContent = 'Play';
+}
+
+function seek() {
+  const t = Number($('seek').value);
+  if (playing) return playFrom(t);
+  player.draw(t);
+  moved(t);
+}
+
+// Everything is saved as it changes; this makes sure of it and goes to the list.
+async function saveForLater() {
+  const p = project;
+  $('later').disabled = true;
+  $('later').textContent = 'Saving…';
+  await Promise.race([sync.flush(), new Promise((r) => { setTimeout(r, 5000); })]);
+  $('later').disabled = false;
+  $('later').textContent = 'Save for later';
+  if (project !== p) return;
+  const copied = $('notice').hidden ? '' : $('notice').textContent;
+  goHome();
+  if (project) return; // chose to stay
+  if (copied) say(copied, true);
+  else say(p.dirty ? `“${p.title}” is in your list. ${SYNC.waiting}` : `“${p.title}” is saved. Open it from this list to change it or download the video.`);
 }
 
 function scriptText() {
@@ -495,17 +599,19 @@ function record() {
     return say('This browser cannot make a video file. Start your phone’s screen recording, then tap Play.', true);
   }
   let cancelled = false;
-  const hidden = () => {
-    if (!document.hidden || !recorder) return;
+  stopRecording = () => {
     cancelled = true;
     stop();
-    recorder.stop();
+    if (recorder.state !== 'inactive') recorder.stop();
   };
+  const hidden = () => { if (document.hidden) stopRecording?.(); };
   recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
   recorder.onstop = () => {
     document.removeEventListener('visibilitychange', hidden);
     stream.getTracks().forEach((t) => t.stop());
     recorder = null;
+    stopRecording = null;
+    if ($('maker').hidden) return; // logged out meanwhile
     lock(false);
     if (cancelled || !chunks.length) { resetSave(); return say('Recording stopped. Keep this screen open and try Download again.', true); }
     const ext = type.startsWith('video/mp4') ? 'mp4' : 'webm';
@@ -520,7 +626,7 @@ function record() {
   $('screen').scrollIntoView({ behavior: 'smooth', block: 'center' });
   player.draw(0);
   recorder.start(1000);
-  run({ done: () => setTimeout(() => { if (recorder && recorder.state !== 'inactive') recorder.stop(); }, 300) });
+  run({ each: moved, done: () => setTimeout(() => { if (recorder && recorder.state !== 'inactive') recorder.stop(); }, 300) });
 }
 
 const fileName = (ext) => (player.story.title.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'story') + '.' + ext;
@@ -550,13 +656,50 @@ function lock(on) {
 
 /* ---------- logging in ---------- */
 // Its own storage key, so logging in or out here leaves the other reysan.ca pages alone.
-const auth = window.supabase?.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storageKey: 'amidst-auth', detectSessionInUrl: false } }).auth;
+const AUTH_KEY = 'amidst-auth';
+const db = window.supabase?.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storageKey: AUTH_KEY, detectSessionInUrl: false } });
+const auth = db?.auth;
+
+let lastState = '';
+const sync = createSync({
+  db,
+  store,
+  list: projects,
+  opened: () => project,
+  busy: () => playing || $('maker').inert,
+  changed: () => { if (!$('maker').hidden && !$('home').hidden) listStories(); },
+  updated: redraw,
+  state(name, risky) {
+    const text = risky && name === 'waiting' ? 'Not saved yet. Keep this page open until it is.' : SYNC[name];
+    document.querySelectorAll('.sync').forEach((x) => { x.textContent = text; x.classList.toggle('bad', name === 'waiting' || name === 'unreached'); });
+    // The line at the top may be off the screen, so say it once.
+    if (name === 'waiting' && lastState !== name && !$('maker').inert && !$('maker').hidden) say(text);
+    if (name === 'saved' && $('toast').textContent === SYNC.waiting) say('');
+    lastState = name;
+  },
+  copied(p) {
+    const text = `This story was also changed on another device, so both were kept. Yours is now “${p.title}”.`;
+    if (p === project) {
+      history.replaceState({ story: p.id }, '');
+      $('title').value = p.title;
+      $('notice').textContent = text; // stays there until you leave the story
+      $('notice').hidden = false;
+    } else if (!$('home').hidden) listStories();
+    say(text, true);
+  },
+  signedOut(someoneElse) {
+    if (someoneElse) { sync.close(); location.reload(); } else showLogin('Log in again.', true, false);
+  }
+});
 
 const plain = (error) => (error.status === 400 ? 'That email or password is not right.'
   : error.status === 429 ? 'Too many tries. Wait a few minutes.'
     : error.status ? error.message : 'Could not connect. Check your internet and try again.');
 
-async function showLogin(message = '', bad = false) {
+// end is false when the login has already ended.
+let leaving = Promise.resolve();
+async function showLogin(message = '', bad = false, end = true) {
+  document.activeElement?.blur();
   stop();
   $('settings').close();
   $('create').close();
@@ -564,7 +707,10 @@ async function showLogin(message = '', bad = false) {
   $('topbar').hidden = true;
   $('maker').hidden = true;
   $('login').hidden = false;
-  projects = [];
+  $('loading').hidden = true;
+  stopRecording?.();
+  lock(false);
+  sync.close();
   project = null;
   dropDraft();
   clearPhoto();
@@ -574,18 +720,40 @@ async function showLogin(message = '', bad = false) {
   say(message, bad, 'login-status');
   say('', false, 'change-status');
   store.remove(NAME_KEY);
-  await auth?.signOut({ scope: 'local' });
+  if (!end || !auth) return;
+  // Forget the login here first, so that it is gone even without a connection,
+  // and then end it on the server.
+  let was = null;
+  try { was = JSON.parse(store.get(AUTH_KEY)); } catch { /* none */ }
+  store.remove(AUTH_KEY);
+  // Removed again after it, in case the login was just being renewed.
+  leaving = auth.signOut({ scope: 'local' }).catch(() => {}).then(() => store.remove(AUTH_KEY));
+  await leaving;
+  if (was?.access_token) auth.admin.signOut(was.access_token, 'local').catch(() => {});
 }
 
-function showMaker(name, id) {
-  userId = id;
-  try { projects = JSON.parse(store.get(key())) || []; } catch { projects = []; }
+async function showMaker(name, id) {
   $('who').textContent = `Logged in as ${name}`;
   $('login').hidden = true;
+  $('loading').hidden = false;
+  await sync.open(id);
+  if ($('loading').hidden) return; // logged out meanwhile
+  $('loading').hidden = true;
   $('maker').hidden = false;
   $('topbar').hidden = false;
-  projects.forEach((p) => { p.id ||= crypto.randomUUID(); });
   route();
+}
+
+async function logOut() {
+  $('logout').disabled = true;
+  $('logout').textContent = 'Saving and logging out…';
+  await Promise.race([sync.flush(), new Promise((r) => { setTimeout(r, 5000); })]);
+  const left = sync.waiting;
+  $('logout').disabled = false;
+  $('logout').textContent = 'Log out';
+  const lost = sync.atRisk;
+  if (lost && !confirm('Your last changes could not be sent to your account, and there is no room to keep them on this device. Log out and lose them?')) return;
+  showLogin(left && !lost ? `You are logged out. ${left === 1 ? 'One story is' : `${left} stories are`} not in your account yet. Log in again on this device to finish saving.` : 'You are logged out.', left > 0 && !lost);
 }
 
 async function enter(event) {
@@ -593,13 +761,15 @@ async function enter(event) {
   $('enter').disabled = true;
   say('Checking…', false, 'login-status');
   try {
+    await leaving;
     const { data, error } = await auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
     if (error) return say(plain(error), true, 'login-status');
     const { name } = await (await post({ mode: 'login' })).json();
     store.set(NAME_KEY, name);
     $('password').value = '';
     say('', false, 'login-status');
-    showMaker(name, data.user.id);
+    history.replaceState(null, ''); // logging in always starts at the list of stories
+    await showMaker(name, data.user.id);
   } catch (e) {
     await showLogin(e instanceof TypeError ? plain({}) : e.message, true);
   } finally {
@@ -609,8 +779,9 @@ async function enter(event) {
 
 // Checks the password of whoever is logged in. Gives back what went wrong, if anything.
 async function wrongPassword(password) {
-  const { data: { session } } = await auth.getSession();
-  if (!session) { showLogin('Log in again.', true); return 'Log in again.'; }
+  const { data: { session }, error: offline } = await auth.getSession();
+  if (!session && offline?.name === 'AuthRetryableFetchError') return plain({});
+  if (!session) { showLogin('Log in again.', true, false); return 'Log in again.'; }
   const { error } = await auth.signInWithPassword({ email: session.user.email, password });
   return error ? (error.status === 400 ? 'That password is not right.' : plain(error)) : '';
 }
@@ -719,6 +890,7 @@ async function start() {
   $('create-close').onclick = () => $('create').close();
   $('delete-form').onsubmit = confirmDelete;
   $('delete-close').onclick = () => $('delete').close();
+  $('delete').oncancel = (e) => { if ($('delete-close').disabled) e.preventDefault(); };
   $('delete').onclose = () => { doomed = null; $('delete-form').reset(); say('', false, 'delete-status'); };
   const root = document.documentElement;
   const nameTheme = () => { $('theme').textContent = root.dataset.theme === 'light' ? 'Dark mode' : 'Light mode'; };
@@ -738,14 +910,22 @@ async function start() {
     if ($('maker').hidden) return;
     // Don't leave a story while Claude is writing or a video is being made.
     if ($('maker').inert) { history.pushState({ story: project.id }, ''); return; }
+    document.querySelectorAll('dialog[open]').forEach((d) => d.close());
     route();
   });
-  $('title').onchange = () => {
-    project.title = $('title').value.trim() || project.title;
-    $('title').value = project.title;
-    if (project.script) project.script.title = project.title;
-    if (!$('step-review').hidden) showReview();
+  // Typing is saved as it goes, because a phone can close the page at any time.
+  const retitle = () => {
+    const title = $('title').value.trim() || project.title;
+    if (title === project.title) return;
+    project.title = title;
+    if (project.script) project.script.title = title;
     keep();
+  };
+  $('title').oninput = retitle;
+  $('title').onchange = () => {
+    retitle();
+    $('title').value = project.title;
+    if (!$('step-review').hidden) showReview(at);
   };
   document.querySelectorAll('.steps button').forEach((b) => { b.onclick = () => step(b.dataset.step); });
   $('to-script').onclick = () => step('script');
@@ -756,7 +936,7 @@ async function start() {
   $('photo').onchange = pickPhoto;
   $('photo-remove').onclick = clearPhoto;
   document.querySelectorAll('.model').forEach((m, _, all) => { m.onchange = () => all.forEach((x) => { x.value = m.value; }); });
-  $('prompt').onchange = () => { project.prompt = $('prompt').value.trim(); keep(); };
+  $('prompt').oninput = () => { project.prompt = $('prompt').value; keep(); };
   $('seconds').onchange = () => { project.seconds = Number($('seconds').value); keep(); };
   $('generate').onclick = generate;
   $('ideas').onclick = suggest;
@@ -768,12 +948,23 @@ async function start() {
   $('settings-close').onclick = () => $('settings').close();
   $('settings').onclose = () => { $('change-form').reset(); say('', false, 'change-status'); };
   $('login').onsubmit = enter;
-  $('logout').onclick = () => showLogin('You are logged out.');
+  $('logout').onclick = logOut;
+  addEventListener('online', () => sync.online());
+  addEventListener('focus', () => sync.refresh());
+  // Another tab logged in or out, or changed a story.
+  addEventListener('storage', (e) => { if (e.key === AUTH_KEY) sync.stillMe(); else sync.heard(e.key, e.newValue); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return sync.refresh();
+    if (playing) pause();
+    sync.flush();
+  });
+  addEventListener('beforeunload', (e) => { if (sync.atRisk) { e.preventDefault(); e.returnValue = ''; } });
   $('change-form').onsubmit = changePassword;
   store.remove('amidst:password'); // the old shared password
   store.remove('amidst:login');
   if (!auth) { $('login').hidden = false; $('enter').disabled = true; return say('The login could not load. Check your connection and reopen the page.', true, 'login-status'); }
   if (!window.THREE) { return say('The player could not load. Check your connection and reopen the page.', true); }
+  $('loading').hidden = !store.get(AUTH_KEY);
   await Promise.race([
     Promise.all([document.fonts.load('700 80px Fredoka'), document.fonts.load('500 40px Fredoka')]),
     new Promise((r) => setTimeout(r, 3000))
@@ -781,13 +972,20 @@ async function start() {
   try {
     player = createPlayer($('screen'), window.THREE);
   } catch {
+    $('loading').hidden = true;
     return say('This browser cannot draw 3D. Open the page in Safari.', true);
   }
   $('play').onclick = play;
   $('save').onclick = () => (video ? handOver() : record());
-  $('captions').onchange = showReview;
-  const { data: { session } } = await auth.getSession();
-  if (session) showMaker(store.get(NAME_KEY) || session.user.email, session.user.id); else showLogin();
+  $('captions').onchange = () => { const on = playing; showReview(at); if (on) playFrom(at); };
+  $('seek').oninput = seek;
+  $('screen').onclick = () => { if (!$('step-review').hidden) play(); };
+  $('later').onclick = saveForLater;
+  // Don't wait for the login to be checked, because without a connection that can
+  // take a minute. Sync checks it before it does anything.
+  let user = null;
+  try { user = JSON.parse(store.get(AUTH_KEY)).user; } catch { /* not logged in */ }
+  if (user) await showMaker(store.get(NAME_KEY) || user.email, user.id); else showLogin('', false, false);
 }
 
 start();

@@ -89,6 +89,7 @@
   .tale .open { all:unset; box-sizing:border-box; cursor:pointer; display:grid; grid-template-rows:auto 1fr; gap:.7rem; min-width:0; border-radius:12px; }
   .tale .open:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
   .cover { aspect-ratio:4/5; width:100%; object-fit:cover; object-position:50% 45%; border-radius:12px; background:var(--panel); border:1px solid var(--line); display:block; }
+  .tale .opening { opacity:.55; }
   .cover.blank { display:grid; place-items:center; color:var(--muted); font-size:.9rem; }
   @media (hover:hover) { .tale .open:hover .cover { border-color:var(--text); } }
   .tale b { display:block; font-weight:600; line-height:1.3; overflow-wrap:anywhere; }
@@ -96,7 +97,10 @@
   .tale .foot button { margin-right:-.7rem; }
   .empty { padding:2.5rem 1.25rem; display:grid; gap:1rem; justify-items:start; }
 
-  #title { background:none; border-color:transparent; padding:.2rem .5rem; margin-left:-.5rem; font-size:1.6rem; font-weight:700; letter-spacing:-.015em; }
+  .sync { max-width:26rem; }
+  .sync.bad { color:var(--bad); }
+  #story .head { gap:.25rem 1rem; }
+  #title { flex:1 1 18rem; width:auto; background:none; border-color:transparent; padding:.2rem .5rem; margin-left:-.5rem; font-size:1.6rem; font-weight:700; letter-spacing:-.015em; }
   #title:hover, #title:focus { border-color:var(--line); background:var(--field); }
   .steps { display:flex; gap:1.5rem; border-bottom:1px solid var(--line); overflow-x:auto; }
   .steps button { background:none; border:0; border-bottom:2px solid transparent; border-radius:0; padding:.5rem 0; color:var(--muted); white-space:nowrap; }
@@ -115,6 +119,11 @@
   .chips button { min-height:2.5rem; padding:.45rem .8rem; text-align:left; font-size:.9rem; font-weight:400; line-height:1.35; }
   .waiting { display:none; }
   canvas#screen { width:100%; max-width:min(100%,39vh); aspect-ratio:9/16; justify-self:center; border-radius:12px; background:#000; display:block; }
+
+  #slot-review canvas { cursor:pointer; }
+  .player { display:flex; align-items:center; gap:.75rem; }
+  .player button { min-width:5.5rem; }
+  .player input { flex:1; padding:0; border:0; background:none; accent-color:var(--accent); min-height:2.75rem; cursor:pointer; }
 
   .shot { border-top:1px solid var(--line); padding-top:1rem; display:grid; grid-template-columns:6rem minmax(0,1fr); gap:1rem; }
   .shot:first-child { border-top:0; padding-top:0; }
@@ -149,7 +158,9 @@
     .shot { grid-template-columns:8.5rem minmax(0,1fr); }
     .words { grid-template-columns:1fr 1fr; }
   }
+  @media (min-width:22.5rem) { .tools button, .actions button { white-space:nowrap; } }
   @media (max-width:34rem) {
+    #step-review .actions button { flex-basis:auto; padding-inline:.6rem; }
     #topbar { gap:.5rem; padding-inline:1rem; }
     #topbar .brand { font-size:1rem; }
     .tools { gap:.35rem; }
@@ -181,22 +192,25 @@
     <p class="status" id="login-status" role="status"></p>
   </form>
 
+  <p id="loading" class="muted" role="status" hidden>Loading your stories…</p>
+
   <div id="maker" hidden>
     <section id="home">
       <div class="head">
-        <div><h1>Stories</h1><p class="muted" id="count"></p></div>
+        <div><h1>Stories</h1><p class="muted" id="count"></p><p class="muted sync"></p></div>
         <button id="create-open" class="primary" type="button">+ Create a new story</button>
       </div>
       <input id="search" type="search" placeholder="Find a story" aria-label="Find a story">
       <div id="stories"></div>
-      <div class="head">
-        <p class="muted">Stories are saved in this browser only.</p>
-        <button id="sample" class="small" type="button">Open the sample story</button>
-      </div>
+      <div><button id="sample" class="small" type="button">Open the sample story</button></div>
     </section>
 
     <section id="story" hidden>
-      <input id="title" maxlength="60" aria-label="Story title">
+      <div class="head">
+        <input id="title" maxlength="60" aria-label="Story title">
+        <p class="muted sync"></p>
+      </div>
+      <p class="status bad" id="notice" hidden></p>
       <nav class="steps" aria-label="Steps">
         <button type="button" data-step="characters">1. Characters</button>
         <button type="button" data-step="script">2. Script</button>
@@ -226,7 +240,7 @@
             </label>
             <div class="card" id="photo-row" hidden><img id="photo-img" alt="Your photo"><span class="muted" id="photo-info"></span><button id="photo-remove" class="small" type="button">Remove</button></div>
             <label>Quality
-              <select class="model"><option value="cheapest">Cheapest (Haiku)</option><option value="cheaper">Better (Sonnet)</option><option value="best">Best (Opus)</option></select>
+              <select class="model"><option value="cheapest">Cheapest (Haiku)</option><option value="cheaper">Better (Sonnet)</option></select>
             </label>
             <button id="c-make" class="primary" type="submit">Make character</button>
           </form>
@@ -259,7 +273,7 @@
                 <select id="seconds"><option value="20">20 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option></select>
               </label>
               <label>Quality
-                <select class="model"><option value="cheapest">Cheapest (Haiku)</option><option value="cheaper">Better (Sonnet)</option><option value="best">Best (Opus)</option></select>
+                <select class="model"><option value="cheapest">Cheapest (Haiku)</option><option value="cheaper">Better (Sonnet)</option></select>
               </label>
             </div>
             <button id="generate" class="primary" type="button">Write the script</button>
@@ -280,8 +294,13 @@
         <div class="split">
           <div class="panel stack pin">
             <div class="slot stack" id="slot-review"></div>
-            <div class="actions">
+            <div class="player">
               <button id="play" type="button">Play</button>
+              <input id="seek" type="range" min="0" step="any" value="0" aria-label="Place in the video">
+              <span class="muted time" id="at"></span>
+            </div>
+            <div class="actions">
+              <button id="later" type="button">Save for later</button>
               <button id="save" class="primary" type="button">Download video</button>
             </div>
             <label>Captions
@@ -355,6 +374,6 @@
 </dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>
