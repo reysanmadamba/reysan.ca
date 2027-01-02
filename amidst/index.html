@@ -106,7 +106,12 @@
   .steps button { background:none; border:0; border-bottom:2px solid transparent; border-radius:0; padding:.5rem 0; color:var(--muted); white-space:nowrap; }
   .steps button:focus-visible { outline-offset:-2px; }
   .steps [aria-current=step] { color:var(--text); border-color:var(--accent); font-weight:600; }
-  #result, #board-box, #screen { scroll-margin-top:5rem; }
+  #result, #board-box, #made-box, #final-box, #screen { scroll-margin-top:5rem; }
+  .about { display:grid; gap:.3rem; }
+  #plan { min-height:11rem; }
+  #made, #prompt { min-height:18rem; }
+  .ask { border-top:1px solid var(--line); padding-top:1rem; }
+  #final-info:empty { display:none; }
   .split { display:grid; gap:var(--gap); grid-template-columns:minmax(0,1fr); align-items:start; }
 
   #characters { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr)); gap:.75rem; }
@@ -149,18 +154,19 @@
 
   @media (min-width:60rem) {
     main { padding-top:2.25rem; }
-    #step-characters .split { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
-    #step-script .split { grid-template-columns:22rem minmax(0,1fr); }
+    #step-characters .split, #step-script .split { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
     #step-review .split { grid-template-columns:minmax(0,26rem) minmax(0,1fr); }
     .pin { position:sticky; top:5.5rem; }
     .waiting { display:grid; place-items:center; min-height:24rem; color:var(--muted); text-align:center; }
-    #result:not([hidden]) ~ .waiting, #board-box:not([hidden]) ~ .waiting { display:none; }
+    #result:not([hidden]) ~ .waiting { display:none; }
     .shot { grid-template-columns:8.5rem minmax(0,1fr); }
     .words { grid-template-columns:1fr 1fr; }
   }
   @media (min-width:22.5rem) { .tools button, .actions button { white-space:nowrap; } }
   @media (max-width:34rem) {
     #step-review .actions button { flex-basis:auto; padding-inline:.6rem; }
+    #step-script .panel > .row { grid-template-columns:minmax(0,4fr) minmax(0,5fr); }
+    #step-script .row select { padding-inline:.6rem .2rem; }
     #topbar { gap:.5rem; padding-inline:1rem; }
     #topbar .brand { font-size:1rem; }
     .tools { gap:.35rem; }
@@ -260,12 +266,18 @@
       </div>
 
       <div class="step" id="step-script">
+        <p class="muted" id="cast-line"></p>
         <div class="split">
-          <div class="panel stack pin">
-            <p class="muted" id="cast-line"></p>
-            <label>How does the story go?
-              <textarea id="prompt" maxlength="1500" placeholder="Mochi gets hired at the coffee shop, takes it far too seriously, and falls asleep on the till"></textarea>
-            </label>
+          <section class="panel stack" aria-labelledby="ideas-title">
+            <div class="about">
+              <h2 id="ideas-title">1. Your ideas</h2>
+              <p class="muted" id="ideas-about">Tell Claude the story, how it flows, what each shot shows and who says what. It can be messy. You get a clean script back.</p>
+            </div>
+            <textarea id="plan" aria-labelledby="ideas-title" aria-describedby="ideas-about" placeholder="Mochi gets a job at the coffee shop.
+First shot wide, he walks in with a tiny apron.
+Close up, Bea says just watch the till.
+He takes it way too seriously.
+Funny ending: he falls asleep on the till."></textarea>
             <div class="chips" id="chips"></div>
             <div><button id="ideas" class="small" type="button">Suggest story ideas</button></div>
             <div class="row">
@@ -276,17 +288,52 @@
                 <select class="model"><option value="cheapest">Cheapest (Haiku)</option><option value="cheaper">Better (Sonnet)</option></select>
               </label>
             </div>
-            <button id="generate" class="primary" type="button">Write the script</button>
-          </div>
-          <div>
-            <div id="board-box" class="panel stack" hidden>
-              <h2>Shots</h2>
-              <p class="muted">Change any words, camera or length here for free. A shot gets longer if its words need the time.</p>
-              <div class="stack" id="board"></div>
-              <button id="to-review" class="primary" type="button">Next: review</button>
+            <button id="write" class="primary" type="button">Write my script</button>
+            <div id="made-box" class="stack" hidden>
+              <label>Script from Claude. You can change any words here.
+                <textarea id="made"></textarea>
+              </label>
+              <p class="muted" id="made-info"></p>
+              <div class="stack ask">
+                <h2>Happy with this script?</h2>
+                <div class="actions">
+                  <button id="made-use" class="primary" type="button">Yes, use it</button>
+                  <button id="made-change" type="button" aria-expanded="false" aria-controls="change-box">Change something</button>
+                  <button id="made-copy" type="button">Copy</button>
+                </div>
+                <form id="change-box" class="stack" hidden>
+                  <label>What should Claude change?
+                    <input id="change" maxlength="500" placeholder="Make the ending funnier" autocomplete="off">
+                  </label>
+                  <button type="submit">Send the change</button>
+                </form>
+              </div>
             </div>
-            <div class="panel waiting"><p>Your shots and script will show up here.</p></div>
-          </div>
+          </section>
+          <section class="panel stack" id="final-box" aria-labelledby="final-title">
+            <div class="about">
+              <h2 id="final-title">2. Final script</h2>
+              <p class="muted" id="final-about">The video is made from this box. Tap “Yes, use it”, or paste a finished script here. Its words stay exactly as they are.</p>
+            </div>
+            <textarea id="prompt" aria-labelledby="final-title" aria-describedby="final-about" placeholder="SHOT 1 (Wide shot, 3 seconds)
+We see: Mochi walks in wearing a tiny apron.
+Narrator: Mochi just got a job.
+
+SHOT 2 (Close-up, 3 seconds)
+We see: Bea smiles at the till.
+Bea: Easy first shift. Just watch the till."></textarea>
+            <p class="muted" id="final-info"></p>
+            <label>Quality
+              <select class="model"><option value="cheapest">Cheapest (Haiku)</option><option value="cheaper">Better (Sonnet)</option></select>
+            </label>
+            <button id="generate" class="primary" type="button">Generate the video</button>
+          </section>
+        </div>
+        <div id="board-box" class="panel stack" hidden>
+          <h2>Shots</h2>
+          <p class="muted">Change any words, camera or length here for free. A shot gets longer if its words need the time.</p>
+          <div class="stack" id="board"></div>
+          <button id="to-review" class="primary" type="button">Next: review</button>
         </div>
       </div>
 
@@ -374,6 +421,6 @@
 </dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>

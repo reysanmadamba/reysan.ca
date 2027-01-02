@@ -4,6 +4,7 @@
 // person's login.
 import { createPlayer } from './engine.js?v=3';
 import { createSync } from './sync.js?v=1';
+import { readScript } from './script.js?v=1';
 import { SAMPLE } from './sample.js?v=1';
 
 const API = 'https://reysan-ca-backend-77ah.vercel.app/api/me?action=amidst';
@@ -50,12 +51,21 @@ const store = {
   keys(start) { try { return Object.keys(localStorage).filter((k) => k.startsWith(start)); } catch { return []; } }
 };
 
+let tapped = ''; // the suggestion that was put in the ideas box last
 function chips(list) {
   $('chips').replaceChildren(...list.map((idea) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = idea;
-    b.onclick = () => { $('prompt').value = idea; project.prompt = idea; keep(); };
+    b.onclick = () => {
+      // Goes under what someone typed; only another suggestion is replaced.
+      const now = $('plan').value.trim();
+      const last = [tapped, ...list].find((i) => i && now.endsWith(i)) || '';
+      const typed = now.slice(0, now.length - last.length).trim();
+      project.plan = $('plan').value = typed ? `${typed}\n${idea}` : idea;
+      tapped = idea;
+      keep();
+    };
     return b;
   }));
 }
@@ -152,6 +162,8 @@ function listStories() {
   showStories();
 }
 
+const progress = (p) => p.script ? 'Ready to review' : p.prompt?.trim() ? 'Ready to generate' : p.made ? 'Script to check' : p.characters.length ? 'Needs a script' : 'Needs characters';
+
 function showStories() {
   const find = $('search').value.trim().toLowerCase();
   const list = projects.filter((p) => p.title.toLowerCase().includes(find));
@@ -159,7 +171,7 @@ function showStories() {
     const src = p.cover || p.characters[0]?.thumb;
     const open = el('button', { type: 'button', className: 'open' },
       src ? el('img', { className: 'cover', src, alt: '' }) : el('span', { className: 'cover blank', textContent: 'No picture yet' }),
-      el('span', {}, el('b', { textContent: p.title }), el('span', { className: 'muted', textContent: p.script ? 'Ready to review' : p.characters.length ? 'Needs a script' : 'Needs characters' })));
+      el('span', {}, el('b', { textContent: p.title }), el('span', { className: 'muted', textContent: progress(p) })));
     open.onclick = () => { open.classList.add('opening'); openLatest(p); };
     const remove = el('button', { type: 'button', className: 'small quiet', textContent: 'Delete', ariaLabel: `Delete ${p.title}` });
     remove.onclick = () => askDelete(p);
@@ -247,8 +259,7 @@ function openStory(p, push = true) {
   $('home').hidden = true;
   $('story').hidden = false;
   $('title').value = p.title;
-  $('prompt').value = p.prompt;
-  $('seconds').value = p.seconds;
+  fillScript();
   $('character-form').reset();
   clearPhoto();
   dropDraft();
@@ -266,8 +277,7 @@ function redraw(otherDevice) {
     if ($('maker').inert) return redraw(otherDevice); // after Claude or the recording is done
     const y = scrollY;
     $('title').value = project.title;
-    $('prompt').value = project.prompt;
-    $('seconds').value = project.seconds;
+    fillScript();
     step(['characters', 'script', 'review'].find((s) => !$('step-' + s).hidden));
     scrollTo(0, y);
     if (otherDevice) say('This story was changed on your other device, so this is the newest version.');
@@ -275,7 +285,7 @@ function redraw(otherDevice) {
 }
 
 function step(name) {
-  if (name === 'review' && !project.script) { say('Write the script first.', true); name = 'script'; } else say('');
+  if (name === 'review' && !project.script) { say('Generate the video first.', true); name = 'script'; } else say('');
   stop();
   project.step = name;
   sync.here(project); // only on this device, so that looking around is not an edit
@@ -421,15 +431,87 @@ function assemble(story) {
   return { ...story, title: project.title, cast };
 }
 
+// How the final script will be understood, read the same way as the server does it.
+function understood(text) {
+  const names = project.characters.map((c) => c.name);
+  const script = readScript(text, names);
+  if (!script) return 'This is not a finished script yet, so Claude will write the words for you.';
+  const who = new Map();
+  for (const s of script.shots) {
+    if (s.narration) who.set('narrator', 'Narrator');
+    if (s.line) who.set(s.who.toLowerCase(), names.find((n) => n.toLowerCase() === s.who.toLowerCase()) || s.who);
+  }
+  const list = new Intl.ListFormat('en').format(who.values());
+  return `Finished script with ${script.shots.length === 1 ? '1 shot' : script.shots.length + ' shots'}. ${list ? 'Who speaks: ' + list : 'Nobody speaks'}. No words will be changed.`;
+}
+
+// project.plan is the rough ideas, project.made the script Claude wrote from them
+// and project.prompt the final script that the video is made from.
+function fillScript() {
+  $('plan').value = project.plan || '';
+  $('made').value = project.made || '';
+  $('prompt').value = project.prompt;
+  $('seconds').value = project.seconds;
+  $('made-info').textContent = '';
+  $('change').value = '';
+  openChange(false);
+  scriptState();
+}
+
+function scriptState() {
+  const final = $('prompt').value.trim();
+  $('made-box').hidden = !project.made;
+  $('write').textContent = project.made ? 'Write it again' : 'Write my script';
+  $('final-info').textContent = final && understood(final);
+  $('generate').textContent = project.script ? 'Generate it again' : 'Generate the video';
+}
+
+function openChange(open) {
+  $('change-box').hidden = !open;
+  $('made-change').setAttribute('aria-expanded', open);
+  if (open) $('change').focus();
+}
+
+const castList = () => project.characters.map((c) => ({ id: c.id, name: c.name, looks: c.looks, height: tall(c.look) }));
+
+// Turns the ideas into a script, or makes one change to the script.
+async function writeScript(change = '') {
+  const text = $(change ? 'made' : 'plan').value.trim();
+  if (!text) { $(change ? 'made' : 'plan').focus(); return say(change ? 'The script box is empty. Tap “Write it again” first.' : 'Write your ideas first, or tap one of the suggestions.', true); }
+  if (!change && project.made && !confirm('Write a new script? It replaces the one Claude made before.')) return;
+  const mine = project;
+  const out = await work(change ? 'Claude is changing your script' : 'Claude is writing your script', { mode: 'script', title: project.title, prompt: text, change, seconds: project.seconds, model: model(), characters: castList() });
+  if (!out || project !== mine) return;
+  project.made = $('made').value = out.script;
+  keep();
+  $('change').value = '';
+  openChange(false);
+  scriptState();
+  $('made-info').textContent = `${out.shots} shots, about ${out.seconds} seconds. Cost ${money(out.costUsd)}.`;
+  say(change ? 'Changed. Read it again below.' : 'Your script is ready. Read it below.');
+  $('made-box').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// "Yes, use it": moves the script to the final box.
+function useScript() {
+  const text = $('made').value.trim();
+  const now = $('prompt').value.trim();
+  if (!text) { $('made').focus(); return say('The script box is empty. Tap “Write it again” first.', true); }
+  if (now && now !== text && !confirm('Replace what is in the Final script box?')) return;
+  project.prompt = $('prompt').value = text;
+  keep();
+  scriptState();
+  say('It is in the Final script box. Tap Generate the video when you are ready.');
+  $('final-box').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('generate').focus({ preventScroll: true });
+}
+
 async function generate() {
   const prompt = $('prompt').value.trim();
-  if (!prompt) { $('prompt').focus(); return say('Type how the story goes first, or tap an idea.', true); }
-  if (project.script && !confirm('Write a new script? It replaces the one you have.')) return;
+  if (!prompt) { $('prompt').focus(); return say('Put your final script in this box first.', true); }
+  if (project.script && !confirm('Generate it again? It replaces the shots you have now.')) return;
   const mine = project;
-  const out = await work('Claude is writing your script', {
-    mode: 'story', title: project.title, prompt, seconds: Number($('seconds').value), model: model(),
-    characters: project.characters.map((c) => ({ id: c.id, name: c.name, looks: c.looks, height: tall(c.look) }))
-  });
+  const out = await work('Claude is making your shots', { mode: 'story', title: project.title, prompt, seconds: project.seconds, model: model(), characters: castList() });
   if (!out || project !== mine) return;
   try {
     project.script = player.load(assemble(out.story));
@@ -437,17 +519,17 @@ async function generate() {
     return say(e.message, true);
   }
   makeCover(project);
-  project.info = `This script cost ${money(out.costUsd)}.`;
+  project.info = `This video cost ${money(out.costUsd)}.`;
   keep();
   showBoard();
-  say('Your script is ready. Check each shot below.');
+  say('Your shots are ready. Check each one below, then go to Review to play it.');
   $('board-box').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function showBoard() {
   const names = project.characters.map((c) => c.name);
   $('cast-line').textContent = names.length ? 'In this story: ' + names.join(', ') + '.' : 'No characters added, so Claude will make them up.';
-  $('generate').textContent = project.script ? 'Write it again' : 'Write the script';
+  scriptState();
   $('board-box').hidden = !project.script;
   if (!project.script) return;
   player.captions = 'none';
@@ -869,7 +951,7 @@ async function work(label, body) {
 }
 
 async function suggest() {
-  const out = await work('Thinking of ideas', { mode: 'ideas', prompt: $('prompt').value.trim(), characters: project.characters.map((c) => ({ id: c.id, name: c.name, looks: c.looks, height: tall(c.look) })) });
+  const out = await work('Thinking of ideas', { mode: 'ideas', prompt: $('plan').value.trim(), characters: castList() });
   if (!out) return;
   chips(out.ideas);
   say('Tap an idea to use it.');
@@ -936,10 +1018,23 @@ async function start() {
   $('photo').onchange = pickPhoto;
   $('photo-remove').onclick = clearPhoto;
   document.querySelectorAll('.model').forEach((m, _, all) => { m.onchange = () => all.forEach((x) => { x.value = m.value; }); });
-  $('prompt').oninput = () => { project.prompt = $('prompt').value; keep(); };
+  $('plan').oninput = () => { project.plan = $('plan').value; keep(); };
+  $('made').oninput = () => { project.made = $('made').value; keep(); };
+  $('prompt').oninput = () => { project.prompt = $('prompt').value; keep(); scriptState(); };
   $('seconds').onchange = () => { project.seconds = Number($('seconds').value); keep(); };
   $('generate').onclick = generate;
   $('ideas').onclick = suggest;
+  $('write').onclick = () => writeScript();
+  $('made-use').onclick = useScript;
+  $('made-change').onclick = () => openChange($('change-box').hidden);
+  $('made-copy').onclick = async () => {
+    try { await navigator.clipboard.writeText($('made').value); say('Script copied. Paste it in the Final script box.'); } catch { $('made').select(); say('Copying did not work. The script is selected, so copy it yourself.', true); }
+  };
+  $('change-box').onsubmit = (e) => {
+    e.preventDefault();
+    const change = $('change').value.trim();
+    if (change) writeScript(change); else $('change').focus();
+  };
   $('copy').onclick = async () => {
     try { await navigator.clipboard.writeText(scriptText()); say('Script copied.'); } catch { say('Copying did not work. Use Download script.', true); }
   };
